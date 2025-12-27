@@ -1,0 +1,36 @@
+{
+  "type": "FeatureCollection",
+  "name": "Berlin Points (UTM Zone 32N - EPSG:32632)",
+  "_note": "Coordinates in meters, UTM Zone 32N projection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Brandenburg Gate", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [389068, 5819650] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Berlin TV Tower", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [391600, 5820200] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Reichstag", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [389300, 5820100] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Tiergarten", "type": "park" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [386000, 5818500],
+          [390000, 5818500],
+          [390000, 5820500],
+          [386000, 5820500],
+          [386000, 5818500]
+        ]]
+      }
+    }
+  ]
+}

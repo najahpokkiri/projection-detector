@@ -1,0 +1,50 @@
+{
+  "type": "FeatureCollection",
+  "name": "London Points (British National Grid - EPSG:27700)",
+  "_note": "Coordinates in meters, British National Grid projection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Big Ben", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [530273, 179757] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Tower Bridge", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [533600, 180200] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Buckingham Palace", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [528900, 179800] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Hyde Park", "type": "park" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [526800, 180500],
+          [529200, 180500],
+          [529200, 181100],
+          [526800, 181100],
+          [526800, 180500]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "City of London", "type": "area" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [531000, 180000],
+          [533500, 180000],
+          [533500, 182000],
+          [531000, 182000],
+          [531000, 180000]
+        ]]
+      }
+    }
+  ]
+}

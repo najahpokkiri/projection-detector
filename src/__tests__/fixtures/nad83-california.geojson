@@ -1,0 +1,22 @@
+{
+  "type": "FeatureCollection",
+  "name": "San Francisco Points (NAD83 California Zone 3 Feet - EPSG:2227)",
+  "_note": "Coordinates in US Survey Feet, NAD83 / California zone 3",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Golden Gate Bridge", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [5988400, 2115200] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Alcatraz Island", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [5994800, 2121500] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Fisherman's Wharf", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [5998200, 2118800] }
+    }
+  ]
+}

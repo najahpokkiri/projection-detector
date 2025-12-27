@@ -1,0 +1,361 @@
+import { useCallback, useState } from 'react'
+import { useFileParser } from '@/hooks/useFileParser'
+import { FileDropzone } from '@/components/features/FileDropzone'
+import { CRSDisplay } from '@/components/features/CRSDisplay'
+import { MapPreview } from '@/components/features/MapPreview'
+import { transformFeaturesToWGS84 } from '@/services/transformService'
+import {
+  downloadPrjFile,
+  downloadCaseReport,
+  getWKT,
+  getProj4,
+  copyWKT,
+  copyProj4,
+} from '@/services/exportService'
+import { getCRSDefinition } from '@/crs/registry'
+import type { CRSCandidate } from '@/types'
+
+// Icons as components
+const CopyIcon = () => (
+  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"
+    />
+  </svg>
+)
+
+const DownloadIcon = () => (
+  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+    />
+  </svg>
+)
+
+const DocumentIcon = () => (
+  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+    />
+  </svg>
+)
+
+const GlobeIcon = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"
+    />
+  </svg>
+)
+
+function App() {
+  const {
+    result,
+    isLoading,
+    error,
+    fileName,
+    selectedCandidate,
+    parseFile,
+    selectCandidate,
+    reset,
+  } = useFileParser()
+
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null)
+
+  const handleFileSelect = useCallback(
+    async (file: File) => {
+      await parseFile(file)
+    },
+    [parseFile]
+  )
+
+  const handleSelectCandidate = useCallback(
+    (candidate: CRSCandidate) => {
+      selectCandidate(candidate)
+    },
+    [selectCandidate]
+  )
+
+  const showFeedback = (message: string) => {
+    setCopyFeedback(message)
+    setTimeout(() => setCopyFeedback(null), 2000)
+  }
+
+  const handleCopyWKT = useCallback(async () => {
+    if (result) {
+      const wkt = getWKT(result, selectedCandidate ?? undefined)
+      if (wkt) {
+        const success = await copyWKT(wkt)
+        showFeedback(success ? 'WKT copied to clipboard' : 'Failed to copy')
+      }
+    }
+  }, [result, selectedCandidate])
+
+  const handleCopyProj4 = useCallback(async () => {
+    if (result) {
+      const proj4Str = getProj4(result, selectedCandidate ?? undefined)
+      if (proj4Str) {
+        const success = await copyProj4(proj4Str)
+        showFeedback(success ? 'PROJ4 copied to clipboard' : 'Failed to copy')
+      }
+    }
+  }, [result, selectedCandidate])
+
+  const handleDownloadPrj = useCallback(() => {
+    if (result) {
+      const wkt = getWKT(result, selectedCandidate ?? undefined)
+      const epsg = result.crs.epsg ?? selectedCandidate?.epsg
+      if (wkt) {
+        downloadPrjFile(wkt, epsg)
+        showFeedback('Downloaded .prj file')
+      }
+    }
+  }, [result, selectedCandidate])
+
+  const handleDownloadReport = useCallback(() => {
+    if (result && fileName) {
+      downloadCaseReport(result, fileName, selectedCandidate ?? undefined)
+      showFeedback('Downloaded report')
+    }
+  }, [result, fileName, selectedCandidate])
+
+  // Get features for map preview
+  const previewFeatures = result?.features
+    ? result.crs.status === 'FOUND' && result.crs.epsg
+      ? transformFeaturesToWGS84(result.features, result.crs.epsg)
+      : selectedCandidate
+        ? transformFeaturesToWGS84(result.features, selectedCandidate.epsg)
+        : result.features
+    : undefined
+
+  // Get CRS info for display
+  const displayEpsg = result?.crs.epsg ?? selectedCandidate?.epsg
+  const displayCRS = displayEpsg ? getCRSDefinition(displayEpsg) : undefined
+
+  return (
+    <div className="topo-pattern topo-pattern-animated min-h-screen bg-[var(--cream-50)]">
+      {/* Header */}
+      <header className="relative border-b border-slate-200 bg-white/80 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-6 py-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-lg shadow-teal-500/20">
+                <GlobeIcon />
+              </div>
+              <div>
+                <h1 className="font-display text-2xl tracking-tight text-slate-800">
+                  Projection Detector
+                </h1>
+                <p className="text-sm text-slate-500">
+                  CRS detection for GIS files <span className="text-teal-600">— browser-only</span>
+                </p>
+              </div>
+            </div>
+            {result && (
+              <button
+                onClick={reset}
+                className="btn-secondary group flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all"
+              >
+                <svg
+                  className="h-4 w-4 transition-transform group-hover:-rotate-45"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                New File
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        {!result ? (
+          <div className="animate-fade-in">
+            <FileDropzone
+              onFileSelect={handleFileSelect}
+              isLoading={isLoading}
+              error={error ?? undefined}
+            />
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* File Info Bar */}
+            <div className="animate-fade-in card rounded-xl px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-orange-100 to-orange-50 text-orange-600 ring-1 ring-orange-200">
+                    <DocumentIcon />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">{fileName}</h2>
+                    <div className="flex items-center gap-3 text-sm text-slate-500">
+                      <span className="font-mono text-xs uppercase tracking-wider text-teal-600">
+                        {result.format}
+                      </span>
+                      {typeof result.metadata?.featureCount === 'number' && (
+                        <>
+                          <span className="text-slate-300">•</span>
+                          <span>{result.metadata.featureCount} features</span>
+                        </>
+                      )}
+                      {typeof result.metadata?.width === 'number' && (
+                        <>
+                          <span className="text-slate-300">•</span>
+                          <span>
+                            {result.metadata.width} × {String(result.metadata.height)}px
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {result.bbox && (
+                  <div className="coord-display rounded-lg bg-slate-50 px-4 py-2 ring-1 ring-slate-200">
+                    <span className="text-slate-400">Extent:</span>{' '}
+                    <span className="text-teal-600">[</span>
+                    {result.bbox[0].toFixed(2)}, {result.bbox[1].toFixed(2)}
+                    <span className="text-teal-600">]</span>
+                    <span className="mx-1 text-slate-300">→</span>
+                    <span className="text-teal-600">[</span>
+                    {result.bbox[2].toFixed(2)}, {result.bbox[3].toFixed(2)}
+                    <span className="text-teal-600">]</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Main Grid */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* CRS Detection Result */}
+              <div className="animate-fade-in animate-delay-100 card rounded-xl p-6">
+                <div className="section-divider mb-5">
+                  <h3 className="font-display text-lg tracking-tight text-slate-800">
+                    CRS Detection
+                  </h3>
+                </div>
+                <CRSDisplay
+                  result={result.crs}
+                  selectedCandidate={selectedCandidate ?? undefined}
+                  onSelectCandidate={handleSelectCandidate}
+                />
+              </div>
+
+              {/* Map Preview */}
+              <div className="animate-fade-in animate-delay-200 card rounded-xl p-6">
+                <div className="section-divider mb-5">
+                  <h3 className="font-display text-lg tracking-tight text-slate-800">
+                    Map Preview
+                  </h3>
+                </div>
+                <MapPreview features={previewFeatures} bbox={result.bbox} isLoading={isLoading} />
+                {displayCRS && (
+                  <p className="mt-3 text-center font-mono text-xs text-slate-500">
+                    Transformed to WGS84 from{' '}
+                    <span className="text-teal-600">EPSG:{displayEpsg}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Export Options */}
+            <div className="animate-fade-in animate-delay-300 card rounded-xl p-6">
+              <div className="section-divider mb-5">
+                <h3 className="font-display text-lg tracking-tight text-slate-800">Export</h3>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={handleCopyWKT}
+                  disabled={!getWKT(result, selectedCandidate ?? undefined)}
+                  className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <CopyIcon />
+                  Copy WKT
+                </button>
+
+                <button
+                  onClick={handleCopyProj4}
+                  disabled={!getProj4(result, selectedCandidate ?? undefined)}
+                  className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <CopyIcon />
+                  Copy PROJ4
+                </button>
+
+                <button
+                  onClick={handleDownloadPrj}
+                  disabled={!getWKT(result, selectedCandidate ?? undefined)}
+                  className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <DownloadIcon />
+                  Download .prj
+                </button>
+
+                <button
+                  onClick={handleDownloadReport}
+                  className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
+                >
+                  <DocumentIcon />
+                  Download Report
+                </button>
+              </div>
+
+              {/* Copy feedback toast */}
+              {copyFeedback && (
+                <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700 ring-1 ring-teal-200">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  {copyFeedback}
+                </div>
+              )}
+
+              {/* WKT Preview */}
+              {(result.crs.wkt ||
+                (selectedCandidate && getCRSDefinition(selectedCandidate.epsg)?.wkt)) && (
+                <div className="mt-6">
+                  <p className="mb-3 font-mono text-xs uppercase tracking-wider text-slate-500">
+                    WKT Definition
+                  </p>
+                  <pre className="max-h-32 overflow-auto rounded-lg bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-600 ring-1 ring-slate-200">
+                    {getWKT(result, selectedCandidate ?? undefined)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="mt-auto border-t border-slate-200 bg-white/60 py-6">
+        <div className="mx-auto max-w-7xl px-6 text-center">
+          <p className="text-sm text-slate-500">
+            <span className="text-teal-500">●</span> All processing happens locally in your browser
+            — files never leave your device.
+          </p>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+export default App

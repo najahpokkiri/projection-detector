@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "name": "London Points (WGS84)",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Big Ben", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [-0.1246, 51.5007] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Tower Bridge", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [-0.0754, 51.5055] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Buckingham Palace", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [-0.1419, 51.5014] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Hyde Park", "type": "park" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-0.1867, 51.5073],
+          [-0.1525, 51.5073],
+          [-0.1525, 51.5125],
+          [-0.1867, 51.5125],
+          [-0.1867, 51.5073]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Thames Path", "type": "path" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-0.1246, 51.5007],
+          [-0.1100, 51.5050],
+          [-0.0754, 51.5055],
+          [-0.0500, 51.5080]
+        ]
+      }
+    }
+  ]
+}

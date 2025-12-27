@@ -1,0 +1,17 @@
+{
+  "type": "FeatureCollection",
+  "name": "Points with Swapped Axes (lat/lon instead of lon/lat)",
+  "_note": "Common mistake - coordinates are [lat, lon] instead of [lon, lat]",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Sydney Opera House", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [-33.8568, 151.2153] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Harbour Bridge", "type": "landmark" },
+      "geometry": { "type": "Point", "coordinates": [-33.8523, 151.2108] }
+    }
+  ]
+}
