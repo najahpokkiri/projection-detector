@@ -1,8 +1,8 @@
 # Fixes Tracker - Projection Detector
 
 ## Summary
-- **Total Issues**: 11
-- **Fixed**: 11
+- **Total Issues**: 16
+- **Fixed**: 16
 - **In Progress**: 0
 - **Pending**: 0
 
@@ -100,6 +100,54 @@
 | 2025-12-28 | #9 Typo | Verified not present |
 | 2025-12-28 | #10 Copy WKT Feedback | Fixed |
 | 2025-12-28 | #11 Keyboard Focus | Already implemented |
+
+---
+
+---
+
+## QA Round 2 (2025-12-28)
+
+### 12. Toast Notifications for Copy Actions
+**Status**: [x] COMPLETED
+**Issue**: No visual feedback when clicking "Copy WKT" or "Copy PROJ4" buttons
+**Solution**: Created new Toast component with fixed position at bottom-center, slide animation, success/error states, and auto-dismiss after 2.5s.
+**Files Changed**: `src/components/common/Toast.tsx`, `src/App.tsx`
+
+### 13. Hover States for Format Tags
+**Status**: [x] COMPLETED
+**Issue**: Format tags in dropzone have no hover feedback
+**Solution**: Added teal highlight on hover with 150ms transition, cursor-not-allowed for disabled GeoPackage.
+**Files Changed**: `src/components/features/FileDropzone.tsx`
+
+### 14. Vercel Speed Insights 503 Error
+**Status**: [x] COMPLETED
+**Issue**: `/_vercel/speed-insights/vitals` returns 503 in dev console
+**Solution**: Wrapped SpeedInsights with `import.meta.env.PROD` check to only render in production.
+**Files Changed**: `src/App.tsx`
+
+### 15. Loading State for File Processing
+**Status**: [x] ALREADY IMPLEMENTED
+**Issue**: Need spinner/progress during file analysis
+**Solution**: Verified already fully implemented with spinner, "Analyzing File" text, pulsing dots animation, and disabled dropzone.
+**Files Changed**: None needed
+
+### 16. epsg.io Link More Prominent
+**Status**: [x] COMPLETED
+**Issue**: epsg.io link exists but is subtle
+**Solution**: Enhanced with globe icon, teal button styling, better tooltip explaining usefulness, animated arrow on hover.
+**Files Changed**: `src/components/features/CRSDisplay.tsx`
+
+---
+
+## Completed Fixes Log (QA Round 2)
+
+| Date | Issue | Status |
+|------|-------|--------|
+| 2025-12-28 | #12 Toast Notifications | Fixed |
+| 2025-12-28 | #13 Format Tag Hover States | Fixed |
+| 2025-12-28 | #14 Speed Insights 503 | Fixed |
+| 2025-12-28 | #15 Loading State | Already implemented |
+| 2025-12-28 | #16 epsg.io Link Prominence | Fixed |
 
 ---
 

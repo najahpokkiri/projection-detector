@@ -248,46 +248,6 @@ Unlike vectors where you just transform coordinate pairs, raster reprojection re
 
 ---
 
-## QA Fixes (2025-12-28)
+## QA Fixes
 
-### Issues
-
-| # | Issue | Priority | Status |
-|---|-------|----------|--------|
-| 1 | Add Toast Notifications for Copy Actions | Minor | ✅ Done |
-| 2 | Add Hover States to Format Tags | Minor | ✅ Done |
-| 3 | Fix Vercel Speed Insights 503 Error | Minor | ✅ Done |
-
-### Improvements
-
-| # | Improvement | Status |
-|---|-------------|--------|
-| 4 | Add Loading State for File Processing | ✅ Already implemented |
-| 5 | Make epsg.io Link More Prominent | ✅ Done |
-
-### Details
-
-**1. Toast Notifications for Copy Actions**
-- No visual feedback when clicking "Copy WKT" or "Copy PROJ4"
-- Add toast showing "Copied to clipboard!" for 2-3 seconds
-- Position: bottom-center or top-right
-- Handle clipboard API errors gracefully
-
-**2. Hover States for Format Tags**
-- Format tags in dropzone have no hover feedback
-- Add subtle background color change on hover
-- Smooth 150-200ms transition
-- Maintain disabled state for "GeoPackage (soon)"
-
-**3. Vercel Speed Insights 503 Error**
-- `/_vercel/speed-insights/vitals` returns 503
-- Check vercel.json config or remove if not needed
-
-**4. Loading State for File Processing**
-- Show spinner/progress during file analysis
-- Disable upload zone while processing
-- Show "Analyzing file..." text
-
-**5. epsg.io Link More Prominent**
-- Current link is subtle
-- Consider more visible styling or tooltip
+See `FIXES_TRACKER.md` for all bug fixes and QA improvements.

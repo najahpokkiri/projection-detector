@@ -1,290 +1,146 @@
-# Projection Detector - Development Guide
+# Projection Finder
 
-## Project Overview
+> Browser-only tool for detecting CRS/projections in GIS files. Live at [projectionfinder.com](https://projectionfinder.com)
 
-Browser-only tool for detecting CRS/projections in GIS files. Extracts metadata when present, ranks candidates when missing.
+## Quick Reference
 
-**Key Principle:** Never claim certainty when CRS is missing. Always show "FOUND" vs "GUESSED" status.
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start dev server (localhost:5173) |
+| `npm run validate` | Full validation (format + lint + types + tests) |
+| `npm run build` | Production build |
+
+## Key Principle
+
+**Never claim certainty when CRS is missing.** Always show:
+- `FOUND` - CRS extracted from metadata (deterministic)
+- `GUESSED` - CRS inferred from coordinates (heuristic)
+- `UNKNOWN` - Cannot determine, user must select
+
+---
+
+## Documentation Index
+
+| Document | Purpose |
+|----------|---------|
+| [FIXES_TRACKER.md](./FIXES_TRACKER.md) | Bug fixes and QA improvements |
+| [SEO_IMPLEMENTATION.md](./SEO_IMPLEMENTATION.md) | SEO tasks and feature roadmap |
+| [docs/PRD.md](./docs/PRD.md) | Product requirements |
+| [docs/adr/](./docs/adr/) | Architecture decision records |
+
+---
+
+## Claude Code Configuration
+
+### Slash Commands
+
+| Command | Description |
+|---------|-------------|
+| `/validate` | Run full validation pipeline |
+| `/tdd` | Start TDD cycle for a feature |
+| `/auto-tdd` | Autonomous TDD loop until tests pass |
+| `/test-watch` | Start Vitest in watch mode |
+| `/e2e` | Run Playwright E2E tests |
+| `/build-preview` | Build and preview production |
+| `/gis-validate` | Validate transforms with Python |
+| `/deploy` | Deploy to Vercel |
+
+### Skills
+
+| Skill | Description |
+|-------|-------------|
+| `react-patterns` | Production-grade React components |
+| `tdd-workflow` | Test-Driven Development patterns |
+| `gis-detection` | GIS parsing and CRS detection logic |
+
+### Hooks
+
+| Hook | Trigger | Action |
+|------|---------|--------|
+| `protect-files.js` | Before Edit/Write | Prevents edits to protected files |
+| `auto-test.js` | After Edit/Write | Runs relevant tests automatically |
+| `autonomous-stop.js` | Loop detection | Stops runaway processes |
+
+### Permissions
+
+**Allowed:**
+- npm/node commands, git operations, Python
+- Edit: `src/`, `e2e/`, `docs/`, `scripts/`, `.claude/`
+- Read/Search: All files
+
+**Denied:**
+- `rm -rf`, `git reset --hard`, `sudo`
+- Edit: `.env*`, `package-lock.json`
+
+---
 
 ## Tech Stack
 
-| Layer | Technology | Why |
-|-------|------------|-----|
-| Framework | React 18 + TypeScript | Type safety, component model |
-| Build | Vite 5 | Fast dev, native WASM/Worker support |
-| Styling | Tailwind CSS | Rapid UI development |
-| Testing | Vitest + Playwright | TDD workflow, E2E for PWA |
-| Map | Leaflet + react-leaflet | Lightweight preview |
-| GIS Parsing | shpjs, geotiff.js, proj4 | Browser-native |
-| Hosting | Vercel (free tier) | Zero config, auto-deploy |
+| Layer | Technology |
+|-------|------------|
+| Framework | React 18 + TypeScript |
+| Build | Vite 5 |
+| Styling | Tailwind CSS |
+| Testing | Vitest + Playwright |
+| Map | Leaflet + react-leaflet |
+| GIS Parsing | shpjs, geotiff.js, proj4 |
+| Hosting | Vercel |
 
-## Development Workflow
-
-### TDD Cycle (Always Follow)
-```
-1. Write failing test first
-2. Run: npm run test:unit -- --run
-3. See it fail (RED)
-4. Write minimal code to pass
-5. Run tests (GREEN)
-6. Refactor while tests pass
-7. npm run validate before commit
-```
-
-### Commands
-```bash
-npm run dev          # Start dev server (http://localhost:5173)
-npm run test:unit    # Vitest watch mode
-npm run test:e2e     # Playwright E2E tests
-npm run validate     # Full validation (format + lint + type-check + test)
-npm run build        # Production build
-npm run preview      # Preview production build
-```
-
-### Slash Commands Available
-- `/tdd` - Start TDD cycle for a feature
-- `/validate` - Run full validation
-- `/test-watch` - Start continuous testing
-- `/build-preview` - Build and preview production
-- `/e2e` - Run E2E tests
-- `/gis-validate` - Validate transforms with Python
+---
 
 ## File Structure
 
 ```
 src/
 ├── components/
-│   ├── common/           # Reusable: Button, Card, Modal
-│   ├── features/         # Feature: FileDropzone, CRSDisplay, MapPreview
-│   └── layout/           # Layout: Header, Sidebar
-├── hooks/                # Custom React hooks
-├── services/             # Business logic
-│   ├── parsers/          # File format parsers
-│   └── detection/        # CRS detection logic
-├── workers/              # Web Workers for heavy ops
-├── crs/                  # CRS definitions and registry
-├── types/                # TypeScript types
-├── __tests__/            # Test utilities and fixtures
-│   └── fixtures/         # Sample GIS files
-└── App.tsx
-
-docs/
-├── PRD.md                # Product requirements
-├── adr/                  # Architecture decisions
-└── research/             # Technical research
-
-scripts/
-├── validate_transforms.py  # Python reference validation
-└── generate_test_fixtures.py
+│   ├── common/       # Toast, shared UI
+│   └── features/     # FileDropzone, CRSDisplay, MapPreview
+├── services/
+│   ├── parsers/      # Shapefile, GeoTIFF, GeoJSON, CSV
+│   └── detection/    # Coordinate analysis
+├── crs/              # EPSG registry
+├── hooks/            # useFileParser
+└── types/            # TypeScript definitions
 
 .claude/
-├── settings.json         # Permissions and hooks
-├── hooks/                # Auto-test, file protection
-├── skills/               # TDD, React, GIS patterns
-└── commands/             # Slash commands
+├── settings.json     # Permissions & hooks config
+├── commands/         # Slash command definitions
+├── skills/           # Skill definitions
+└── hooks/            # Hook scripts
 ```
 
-## CRS Detection Logic
+---
 
-### Status Types
-- **FOUND**: CRS extracted from file metadata (deterministic)
-- **GUESSED**: CRS inferred from coordinate analysis (heuristic)
-- **UNKNOWN**: Cannot determine, user must select
+## CRS Detection Flow
 
-### Detection Flow
 ```
 File → Parse → Has CRS metadata?
                     │
         ┌───────────┴───────────┐
-        ▼                       ▼
-      YES                      NO
+        YES                     NO
         │                       │
-   Status: FOUND          Analyze coords
+   Status: FOUND          Analyze coordinates
         │                       │
    Return EPSG            Rank candidates
                                 │
                           Status: GUESSED
 ```
 
-### Coordinate Analysis
-```typescript
-// Detect if coordinates look like degrees or meters
-if (Math.abs(x) <= 180 && Math.abs(y) <= 90) {
-  // Likely geographic (degrees)
-  candidates = [4326, 4269, 4258]  // WGS84, NAD83, ETRS89
-} else if (Math.abs(x) > 100000) {
-  // Likely projected (meters/feet)
-  // Check region hints, test transformations
-}
-```
-
-## Key Patterns
-
-### Web Worker for Heavy Operations
-```typescript
-// src/workers/gis.worker.ts
-self.onmessage = async (e) => {
-  const { type, payload } = e.data
-  switch (type) {
-    case 'PARSE_SHAPEFILE':
-      const result = await parseShapefile(payload)
-      self.postMessage({ type: 'PARSED', result })
-      break
-  }
-}
-```
-
-### CRS Registry (Tiered Loading)
-```typescript
-// Tier 1: Always bundled (~100 codes)
-// Tier 2: Lazy load by region
-// Tier 3: Fetch single code from epsg.io
-await crsRegistry.loadRegion('europe')  // Lazy load
-await crsRegistry.loadByCode(27700)     // Single fetch
-```
-
-### React Component Pattern
-```typescript
-interface Props {
-  onResult: (result: CRSResult) => void
-}
-
-export function FileDropzone({ onResult }: Props) {
-  const [loading, setLoading] = useState(false)
-  // ...
-}
-```
-
-## Testing Guidelines
-
-### Unit Tests (Vitest)
-```typescript
-describe('CoordinateAnalyzer', () => {
-  it('detects degree-like coordinates', () => {
-    const result = analyzeCoordinates([[0.5, 51.5]])
-    expect(result.looksLikeDegrees).toBe(true)
-  })
-})
-```
-
-### Component Tests (React Testing Library)
-```typescript
-it('shows loading state while parsing', async () => {
-  render(<FileDropzone onResult={vi.fn()} />)
-  // simulate file drop
-  expect(screen.getByTestId('loading')).toBeInTheDocument()
-})
-```
-
-### E2E Tests (Playwright)
-```typescript
-test('detects CRS from Shapefile', async ({ page }) => {
-  await page.goto('/')
-  await page.setInputFiles('[data-testid="file-input"]', 'fixtures/with-prj.zip')
-  await expect(page.locator('[data-testid="crs-status"]')).toHaveText('FOUND')
-})
-```
-
-## Python Environment (for validation)
-
-```bash
-# Setup
-python -m venv .venv
-source .venv/bin/activate  # or .venv\Scripts\activate on Windows
-pip install -r requirements.txt
-
-# Validate transforms against pyproj
-python scripts/validate_transforms.py
-
-# Generate test fixtures
-python scripts/generate_test_fixtures.py
-```
-
-## Deployment
-
-- **Platform:** Vercel (free tier)
-- **Auto-deploy:** Push to main → deploys automatically
-- **Preview:** Every PR gets a preview URL
-- **Domain:** Use Vercel subdomain (projection-detector.vercel.app)
-
-```bash
-# Manual deploy
-vercel --prod
-
-# Or just push to GitHub
-git push origin main
-```
+---
 
 ## Conventions
 
-### Naming
-- Components: PascalCase (`FileDropzone.tsx`)
-- Hooks: camelCase with `use` prefix (`useFileParser.ts`)
-- Utils: camelCase (`coordinateAnalyzer.ts`)
-- Tests: Same name + `.test.tsx`
+- **Components**: PascalCase (`FileDropzone.tsx`)
+- **Hooks**: camelCase with `use` prefix (`useFileParser.ts`)
+- **Tests**: Same name + `.test.tsx`
+- **Commits**: `type: description` (feat, fix, test, docs, refactor)
 
-### Git Commits
-- Format: `type: description`
-- Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`
-- Example: `feat: add British National Grid to tier 1 CRS`
-
-### Code Style
-- Prettier for formatting (auto-runs on save)
-- ESLint for linting
-- TypeScript strict mode
-- No `any` types (use `unknown` + type guards)
-
-## Common Issues
-
-### WASM Loading Errors
-Check `vite.config.ts` has correct WASM handling:
-```typescript
-optimizeDeps: { exclude: ['sql.js'] }
-```
-
-### Web Worker Import Errors
-Use correct import syntax:
-```typescript
-new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-```
-
-### Tests Hanging
-Ensure workers are terminated in `afterEach`:
-```typescript
-afterEach(() => worker.terminate())
-```
-
-### Map Not Rendering
-Import Leaflet CSS:
-```typescript
-import 'leaflet/dist/leaflet.css'
-```
-
-## Resources
-
-- [Vite Docs](https://vitejs.dev/)
-- [Vitest Docs](https://vitest.dev/)
-- [React Testing Library](https://testing-library.com/react)
-- [proj4js](https://github.com/proj4js/proj4js)
-- [geotiff.js](https://geotiffjs.github.io/)
-- [EPSG.io](https://epsg.io/)
+---
 
 ## Emergency Commands
 
 ```bash
-# Node modules corrupted
-rm -rf node_modules && npm install
-
-# TypeScript errors
-npm run type-check
-
-# Clear Vite cache
-rm -rf node_modules/.vite
-
-# Reset test database
-rm -rf coverage
+rm -rf node_modules && npm install  # Reset node_modules
+rm -rf node_modules/.vite           # Clear Vite cache
+npm run type-check                  # Check TypeScript
 ```
-
----
-
-**Remember:** Always write tests first. Never claim CRS certainty when guessing.
