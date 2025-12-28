@@ -12,43 +12,130 @@ vi.mock('shpjs', () => ({
   default: vi.fn(),
 }))
 
-// Mock the extractPrjFromZip function
-let mockPrjContent: string | null = null
-vi.mock('./shapefileParser', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./shapefileParser')>()
-  return {
-    ...original,
-    parseShapefile: async (buffer: ArrayBuffer) => {
-      // Use the original but inject our mock .prj content
-      const shpjs = await import('shpjs')
-      const geojson = await shpjs.default(buffer)
+async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
+  const cs = new CompressionStream('deflate-raw')
+  const writer = cs.writable.getWriter()
+  await writer.write(bytes)
+  await writer.close()
 
-      // Normalize to FeatureCollection
-      const fc = Array.isArray(geojson) ? geojson[0] : geojson
-      const featureCount =
-        fc && 'features' in fc ? (fc as GeoJSON.FeatureCollection).features.length : 0
-
-      // Determine CRS based on mock .prj content
-      if (mockPrjContent) {
-        const prjResult = original.parsePrjContent(mockPrjContent)
-        return {
-          format: 'shapefile' as const,
-          crs: {
-            status: 'FOUND' as const,
-            epsg: prjResult.epsg ?? undefined,
-            wkt: prjResult.wkt,
-            evidence: ['CRS extracted from .prj file'],
-          },
-          features: fc as GeoJSON.FeatureCollection,
-          metadata: { featureCount },
-        }
-      }
-
-      // No .prj - call original for GUESSED behavior
-      return original.parseShapefile(buffer)
-    },
+  const reader = cs.readable.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    if (value) {
+      chunks.push(value)
+      total += value.length
+    }
   }
-})
+
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const c of chunks) {
+    out.set(c, offset)
+    offset += c.length
+  }
+  return out
+}
+
+function u16le(n: number): Uint8Array {
+  return new Uint8Array([n & 0xff, (n >>> 8) & 0xff])
+}
+
+function u32le(n: number): Uint8Array {
+  return new Uint8Array([n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff])
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((s, p) => s + p.length, 0)
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const p of parts) {
+    out.set(p, offset)
+    offset += p.length
+  }
+  return out
+}
+
+/**
+ * Build a minimal ZIP containing a single .prj entry that uses:
+ * - DEFLATE compression
+ * - data descriptor flag (sizes in local header are zero)
+ *
+ * This matches a common ZIP variant that our shapefile parser must support.
+ */
+async function buildZipWithPrjDataDescriptor(fileName: string, prjText: string): Promise<ArrayBuffer> {
+  const enc = new TextEncoder()
+  const nameBytes = enc.encode(fileName)
+  const contentBytes = enc.encode(prjText)
+  const compressed = await deflateRaw(contentBytes)
+
+  const localHeaderOffset = 0
+
+  // Local file header (sizes set to 0, data descriptor flag set)
+  const localHeader = concat([
+    new Uint8Array([0x50, 0x4b, 0x03, 0x04]), // signature
+    u16le(20), // version needed
+    u16le(0x0008), // general purpose bit flag: data descriptor present
+    u16le(8), // compression method: deflate
+    u16le(0), // mod time
+    u16le(0), // mod date
+    u32le(0), // crc32 (ignored by our parser)
+    u32le(0), // compressed size (0 because data descriptor)
+    u32le(0), // uncompressed size (0 because data descriptor)
+    u16le(nameBytes.length),
+    u16le(0), // extra length
+    nameBytes,
+  ])
+
+  // Data descriptor (we include the optional signature)
+  const dataDescriptor = concat([
+    new Uint8Array([0x50, 0x4b, 0x07, 0x08]), // signature
+    u32le(0), // crc32
+    u32le(compressed.length),
+    u32le(contentBytes.length),
+  ])
+
+  const localRecord = concat([localHeader, compressed, dataDescriptor])
+
+  const centralDirOffset = localRecord.length
+
+  // Central directory file header
+  const centralDir = concat([
+    new Uint8Array([0x50, 0x4b, 0x01, 0x02]), // signature
+    u16le(20), // version made by
+    u16le(20), // version needed
+    u16le(0x0008), // flags (data descriptor)
+    u16le(8), // deflate
+    u16le(0),
+    u16le(0),
+    u32le(0), // crc32
+    u32le(compressed.length),
+    u32le(contentBytes.length),
+    u16le(nameBytes.length),
+    u16le(0), // extra
+    u16le(0), // comment
+    u16le(0), // disk start
+    u16le(0), // internal attrs
+    u32le(0), // external attrs
+    u32le(localHeaderOffset),
+    nameBytes,
+  ])
+
+  const eocd = concat([
+    new Uint8Array([0x50, 0x4b, 0x05, 0x06]), // signature
+    u16le(0), // disk number
+    u16le(0), // central dir start disk
+    u16le(1), // entries on disk
+    u16le(1), // total entries
+    u32le(centralDir.length), // central dir size
+    u32le(centralDirOffset), // central dir offset
+    u16le(0), // comment length
+  ])
+
+  return concat([localRecord, centralDir, eocd]).buffer
+}
 
 describe('Shapefile Parser', () => {
   describe('parsePrjContent', () => {
@@ -257,29 +344,14 @@ describe('Shapefile Parser', () => {
   describe('parseShapefile', () => {
     beforeEach(() => {
       vi.resetAllMocks()
-      mockPrjContent = null
     })
 
-    it('parses shapefile with .prj and returns FOUND status', async () => {
-      const shpjs = await import('shpjs')
-      const mockGeojson: GeoJSON.FeatureCollection = {
-        type: 'FeatureCollection',
-        features: [
-          {
-            type: 'Feature',
-            properties: { name: 'Test' },
-            geometry: { type: 'Point', coordinates: [-0.1246, 51.5007] },
-          },
-        ],
-      }
+    it('extracts .prj from ZIP even when local header sizes are zero (data descriptor)', async () => {
+      const wkt =
+        'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["Degree",0.017453292519943295],AUTHORITY["EPSG","4326"]]'
+      const buffer = await buildZipWithPrjDataDescriptor('GazaStrip_MunicipalBoundaries.prj', wkt)
 
-      vi.mocked(shpjs.default).mockResolvedValue(mockGeojson)
-
-      // Set mock .prj content
-      mockPrjContent = `GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["Degree",0.017453292519943295],AUTHORITY["EPSG","4326"]]`
-
-      const mockZipBuffer = new ArrayBuffer(100)
-      const result = await parseShapefile(mockZipBuffer)
+      const result = await parseShapefile(buffer, { lightweight: true })
 
       expect(result.format).toBe('shapefile')
       expect(result.crs.status).toBe('FOUND')
@@ -300,12 +372,8 @@ describe('Shapefile Parser', () => {
       }
 
       vi.mocked(shpjs.default).mockResolvedValue(mockGeojson)
-
-      // No .prj content
-      mockPrjContent = null
-
-      const mockZipBuffer = new ArrayBuffer(100)
-      const result = await parseShapefile(mockZipBuffer)
+      const mockZipBuffer = new ArrayBuffer(100) // not a real ZIP; extraction will fail and fall back to guessing
+      const result = await parseShapefile(mockZipBuffer as ArrayBuffer)
 
       expect(result.format).toBe('shapefile')
       expect(result.crs.status).toBe('GUESSED')
