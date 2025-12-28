@@ -49,3 +49,4 @@ pnpm-debug.log*
 # Generated
 scripts/transform_results.json
 scripts/crs_definitions.json
+.vercel
