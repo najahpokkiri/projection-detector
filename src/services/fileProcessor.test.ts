@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { detectFileType, validateFileSize, formatFileSize } from './fileProcessor'
+import {
+  detectFileType,
+  validateFileSize,
+  formatFileSize,
+  shouldUseLightweightMode,
+} from './fileProcessor'
 
 describe('fileProcessor', () => {
   describe('detectFileType', () => {
@@ -55,15 +60,16 @@ describe('fileProcessor', () => {
   })
 
   describe('validateFileSize', () => {
-    it('accepts files under 100MB', () => {
+    it('accepts files under 100MB in normal mode', () => {
       const file = new File(['x'.repeat(1024)], 'test.zip')
       const result = validateFileSize(file)
       expect(result.valid).toBe(true)
+      expect(result.lightweight).toBeUndefined()
       expect(result.error).toBeUndefined()
     })
 
-    it('rejects files over 100MB', () => {
-      // Create a mock file with size > 100MB
+    it('accepts files 100MB-2GB in lightweight mode', () => {
+      // Create a mock file with size > 100MB but < 2GB
       const file = {
         name: 'test.zip',
         size: 150 * 1024 * 1024, // 150MB
@@ -71,8 +77,40 @@ describe('fileProcessor', () => {
       } as File
 
       const result = validateFileSize(file)
+      expect(result.valid).toBe(true)
+      expect(result.lightweight).toBe(true)
+      expect(result.warning).toContain('Large file')
+      expect(result.warning).toContain('lightweight mode')
+    })
+
+    it('rejects files over 2GB', () => {
+      // Create a mock file with size > 2GB
+      const file = {
+        name: 'test.zip',
+        size: 2.5 * 1024 * 1024 * 1024, // 2.5GB
+        type: 'application/zip',
+      } as File
+
+      const result = validateFileSize(file)
       expect(result.valid).toBe(false)
       expect(result.error).toContain('File too large')
+      expect(result.error).toContain('2GB')
+    })
+  })
+
+  describe('shouldUseLightweightMode', () => {
+    it('returns false for files under 100MB', () => {
+      const file = new File(['x'.repeat(1024)], 'test.zip')
+      expect(shouldUseLightweightMode(file)).toBe(false)
+    })
+
+    it('returns true for files over 100MB', () => {
+      const file = {
+        name: 'test.zip',
+        size: 150 * 1024 * 1024, // 150MB
+        type: 'application/zip',
+      } as File
+      expect(shouldUseLightweightMode(file)).toBe(true)
     })
   })
 

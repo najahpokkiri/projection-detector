@@ -82,7 +82,15 @@ describe('FileDropzone', () => {
 
     const input = screen.getByTestId('file-input')
 
-    expect(input).toHaveAttribute('accept', '.zip,.shp,.geojson,.json,.tif,.tiff,.gpkg')
+    // Check that accept attribute contains key extensions
+    const accept = input.getAttribute('accept') || ''
+    expect(accept).toContain('.zip')
+    expect(accept).toContain('.csv')
+    expect(accept).toContain('.xlsx')
+    expect(accept).toContain('.geojson')
+    expect(accept).toContain('.json')
+    expect(accept).toContain('.tif')
+    expect(accept).toContain('.shp')
   })
 
   it('displays privacy message', () => {

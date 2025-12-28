@@ -202,11 +202,15 @@ function App() {
       <header className="relative border-b border-slate-200 bg-white/80 backdrop-blur-sm">
         <div className="mx-auto max-w-7xl px-6 py-5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-lg shadow-teal-500/20">
+            <button
+              onClick={reset}
+              className="group flex items-center gap-4 rounded-lg transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+              title="Go to home"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-lg shadow-teal-500/20 transition-transform group-hover:scale-105">
                 <GlobeIcon />
               </div>
-              <div>
+              <div className="text-left">
                 <h1 className="font-display text-2xl tracking-tight text-slate-800">
                   Projection Finder
                 </h1>
@@ -215,7 +219,7 @@ function App() {
                   <span className="text-teal-600">— 100% in-browser</span>
                 </p>
               </div>
-            </div>
+            </button>
             {result && (
               <button
                 onClick={reset}
@@ -351,23 +355,53 @@ function App() {
                     Map Preview
                   </h3>
                 </div>
-                <MapPreview
-                  features={previewFeatures}
-                  bbox={previewBBox}
-                  isLoading={isLoading}
-                  isRaster={result.format === 'geotiff'}
-                  rasterDimensions={
-                    result.format === 'geotiff' &&
-                    typeof result.metadata?.width === 'number' &&
-                    typeof result.metadata?.height === 'number'
-                      ? {
-                          width: result.metadata.width,
-                          height: result.metadata.height as number,
-                        }
-                      : undefined
-                  }
-                />
-                {displayCRS && (
+                {result.metadata?.lightweightMode ? (
+                  <div className="flex flex-col items-center justify-center rounded-lg bg-amber-50 p-8 text-center ring-1 ring-amber-200">
+                    <svg
+                      className="mb-3 h-12 w-12 text-amber-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
+                      />
+                    </svg>
+                    <p className="font-medium text-amber-800">Large File Mode</p>
+                    <p className="mt-1 text-sm text-amber-700">
+                      Features not loaded to prevent browser memory issues.
+                    </p>
+                    <p className="mt-2 text-xs text-amber-600">
+                      CRS detection works from the .prj file and shapefile header only.
+                    </p>
+                    {result.bbox && (
+                      <p className="mt-3 font-mono text-xs text-amber-700">
+                        Extent: [{result.bbox.map((v) => v.toFixed(2)).join(', ')}]
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <MapPreview
+                    features={previewFeatures}
+                    bbox={previewBBox}
+                    isLoading={isLoading}
+                    isRaster={result.format === 'geotiff'}
+                    rasterDimensions={
+                      result.format === 'geotiff' &&
+                      typeof result.metadata?.width === 'number' &&
+                      typeof result.metadata?.height === 'number'
+                        ? {
+                            width: result.metadata.width,
+                            height: result.metadata.height as number,
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+                {displayCRS && !result.metadata?.lightweightMode && (
                   <p className="mt-3 text-center font-mono text-xs text-slate-500">
                     {result.format === 'geotiff' ? 'Raster extent' : 'Transformed to WGS84 from'}{' '}
                     <span className="text-teal-600">EPSG:{displayEpsg}</span>
@@ -480,8 +514,53 @@ function App() {
         )}
       </main>
 
+      {/* Axis Spatial Branding Section */}
+      <section className="border-t border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 py-12">
+        <div className="mx-auto max-w-4xl px-6 text-center">
+          <img
+            src="/axis-spatial-logo-banner.png"
+            alt="Axis Spatial"
+            className="mx-auto mb-6 h-12 w-auto"
+          />
+          <h2 className="font-display text-2xl tracking-tight text-slate-800">
+            Need Help with Complex Geospatial Challenges?
+          </h2>
+          <p className="mx-auto mt-3 max-w-2xl text-slate-600">
+            Axis Spatial is a geospatial consultancy specializing in custom GIS development, data
+            processing pipelines, and enterprise solutions. We built Projection Finder to help our
+            fellow professionals work more efficiently.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+            <a
+              href="https://axisspatial.com/services"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-500 to-teal-600 px-6 py-3 font-medium text-white shadow-lg shadow-teal-500/20 transition-all hover:shadow-xl hover:shadow-teal-500/30"
+            >
+              Explore Our Services
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M14 5l7 7m0 0l-7 7m7-7H3"
+                />
+              </svg>
+            </a>
+            <a
+              href="https://axisspatial.com/contact"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 font-medium text-slate-700 transition-all hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
+            >
+              Get a Quote
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-200 bg-white/60 py-6">
+      <footer className="border-t border-slate-200 bg-white/60 py-6">
         <div className="mx-auto max-w-7xl px-6">
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="text-sm text-slate-500">
@@ -500,8 +579,8 @@ function App() {
               </svg>
               Data sourced from EPSG Registry & PROJ
             </p>
-            <p className="text-sm text-slate-400">
-              A free tool by{' '}
+            <p className="text-xs text-slate-400">
+              © {new Date().getFullYear()} Projection Finder — A free tool by{' '}
               <a
                 href="https://axisspatial.com"
                 target="_blank"

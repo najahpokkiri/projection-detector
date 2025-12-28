@@ -10,11 +10,12 @@ import { parseShapefile } from '@/services/parsers/shapefileParser'
 import { parseGeoJSON } from '@/services/parsers/geojsonParser'
 import { parseGeoTiff } from '@/services/parsers/geotiffParser'
 import { parseCSV } from '@/services/parsers/csvParser'
+import { parseXLSX } from '@/services/parsers/xlsxParser'
 
 /**
  * Supported file types
  */
-export type FileType = 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv' | 'unknown'
+export type FileType = 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv' | 'xlsx' | 'unknown'
 
 /**
  * Detect file type from file extension and MIME type
@@ -52,18 +53,36 @@ export function detectFileType(file: File): FileType {
     return 'csv'
   }
 
+  // XLSX/XLS (Excel)
+  if (
+    name.endsWith('.xlsx') ||
+    name.endsWith('.xls') ||
+    type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    type === 'application/vnd.ms-excel'
+  ) {
+    return 'xlsx'
+  }
+
   return 'unknown'
+}
+
+/**
+ * Options for file processing
+ */
+export interface ProcessOptions {
+  lightweight?: boolean
 }
 
 /**
  * Process a GIS file and return CRS detection results
  */
-export async function processFile(file: File): Promise<ParseResult> {
+export async function processFile(file: File, options?: ProcessOptions): Promise<ParseResult> {
   const fileType = detectFileType(file)
+  const lightweight = options?.lightweight ?? shouldUseLightweightMode(file)
 
   switch (fileType) {
     case 'shapefile':
-      return processShapefile(file)
+      return processShapefile(file, lightweight)
 
     case 'geojson':
       return processGeoJSON(file)
@@ -77,9 +96,12 @@ export async function processFile(file: File): Promise<ParseResult> {
     case 'csv':
       return processCSVFile(file)
 
+    case 'xlsx':
+      return processXLSXFile(file)
+
     default:
       throw new Error(
-        `Unsupported file type: ${file.name}. Supported formats: Shapefile (.zip), GeoJSON, GeoTIFF, CSV`
+        `Unsupported file type: ${file.name}. Supported formats: Shapefile (.zip), GeoJSON, GeoTIFF, CSV, Excel (.xlsx/.xls)`
       )
   }
 }
@@ -87,9 +109,9 @@ export async function processFile(file: File): Promise<ParseResult> {
 /**
  * Process a Shapefile ZIP
  */
-async function processShapefile(file: File): Promise<ParseResult> {
+async function processShapefile(file: File, lightweight: boolean): Promise<ParseResult> {
   const buffer = await file.arrayBuffer()
-  return parseShapefile(buffer)
+  return parseShapefile(buffer, { lightweight })
 }
 
 /**
@@ -117,19 +139,51 @@ async function processCSVFile(file: File): Promise<ParseResult> {
 }
 
 /**
- * Validate file size (max 100MB)
+ * Process an XLSX/XLS file
  */
-export function validateFileSize(file: File): { valid: boolean; error?: string } {
-  const MAX_SIZE = 100 * 1024 * 1024 // 100MB
+async function processXLSXFile(file: File): Promise<ParseResult> {
+  const buffer = await file.arrayBuffer()
+  return parseXLSX(buffer)
+}
 
+/**
+ * Size thresholds for file processing
+ */
+const LIGHTWEIGHT_THRESHOLD = 100 * 1024 * 1024 // 100MB - use lightweight mode above this
+const MAX_SIZE = 2 * 1024 * 1024 * 1024 // 2GB - absolute maximum
+
+/**
+ * Validate file size and determine processing mode
+ */
+export function validateFileSize(file: File): {
+  valid: boolean
+  error?: string
+  lightweight?: boolean
+  warning?: string
+} {
   if (file.size > MAX_SIZE) {
     return {
       valid: false,
-      error: `File too large (${formatFileSize(file.size)}). Maximum allowed size is 100MB.`,
+      error: `File too large (${formatFileSize(file.size)}). Maximum supported size is 2GB.`,
+    }
+  }
+
+  if (file.size > LIGHTWEIGHT_THRESHOLD) {
+    return {
+      valid: true,
+      lightweight: true,
+      warning: `Large file (${formatFileSize(file.size)}). Using lightweight mode - CRS will be detected but features won't be loaded for map preview.`,
     }
   }
 
   return { valid: true }
+}
+
+/**
+ * Check if file should use lightweight mode
+ */
+export function shouldUseLightweightMode(file: File): boolean {
+  return file.size > LIGHTWEIGHT_THRESHOLD
 }
 
 /**

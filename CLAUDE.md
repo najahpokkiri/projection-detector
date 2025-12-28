@@ -137,6 +137,14 @@ File → Parse → Has CRS metadata?
 
 ---
 
+## External AI Consultation
+
+When needing design advice, UX recommendations, or a second opinion:
+- Use the `/gemini3` skill with `gemini-3-pro-preview` model
+- Do NOT use `mcp__gemini-cli__ask-gemini` directly - use the Skill tool instead
+
+---
+
 ## Emergency Commands
 
 ```bash

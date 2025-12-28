@@ -7,6 +7,9 @@
  * - Attribute data from .dbf file
  *
  * Status is FOUND if .prj exists, GUESSED otherwise.
+ *
+ * Lightweight mode: Only extracts .prj and .shp header (bbox) without loading features.
+ * This allows CRS detection for very large files (100MB+) that would crash the browser.
  */
 
 import shp from 'shpjs'
@@ -20,17 +23,33 @@ import {
 import { analyzeCoordinates, extractCoordinates } from '@/services/detection/coordinateAnalyzer'
 
 /**
+ * Options for shapefile parsing
+ */
+export interface ShapefileParseOptions {
+  /** If true, only extract CRS info without loading features (for large files) */
+  lightweight?: boolean
+}
+
+/**
  * Parse a Shapefile from a ZIP ArrayBuffer
  */
-export async function parseShapefile(buffer: ArrayBuffer): Promise<ParseResult> {
-  // Parse the shapefile using shpjs
-  const geojson = await parseShpBuffer(buffer)
+export async function parseShapefile(
+  buffer: ArrayBuffer,
+  options?: ShapefileParseOptions
+): Promise<ParseResult> {
+  const lightweight = options?.lightweight ?? false
 
-  // Normalize to FeatureCollection
-  const featureCollection = normalizeToFeatureCollection(geojson)
-
-  // Try to extract .prj content from the ZIP
+  // Try to extract .prj content from the ZIP first (this is always lightweight)
   const prjContent = await extractPrjFromZip(buffer)
+
+  // In lightweight mode, skip loading full features
+  if (lightweight) {
+    return parseLightweight(buffer, prjContent)
+  }
+
+  // Full parsing mode: load all features
+  const geojson = await parseShpBuffer(buffer)
+  const featureCollection = normalizeToFeatureCollection(geojson)
 
   // Determine CRS
   let crs: CRSResult
@@ -158,14 +177,361 @@ function normalizeToFeatureCollection(geojson: GeoJSON.GeoJsonObject): GeoJSON.F
 }
 
 /**
+ * Lightweight parsing mode - only extract CRS and bbox from headers
+ * Does not load features into memory (safe for large files)
+ */
+async function parseLightweight(
+  buffer: ArrayBuffer,
+  prjContent: string | null
+): Promise<ParseResult> {
+  // Extract .shp header for bounding box
+  const shpHeader = await extractShpHeaderFromZip(buffer)
+  const bbox = shpHeader?.bbox
+
+  let crs: CRSResult
+
+  if (prjContent) {
+    // Parse the .prj WKT content - we have a definitive CRS
+    const prjResult = parsePrjContent(prjContent)
+    const crsDef = prjResult.epsg ? getCRSDefinition(prjResult.epsg) : undefined
+
+    crs = {
+      status: 'FOUND',
+      epsg: prjResult.epsg ?? undefined,
+      wkt: prjResult.wkt,
+      proj4: crsDef?.proj4,
+      evidence: ['CRS extracted from .prj file'],
+    }
+  } else if (bbox) {
+    // No .prj but we have bbox - use it to guess CRS
+    const centroid: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2]
+    const looksLikeDegrees =
+      Math.abs(bbox[0]) <= 180 &&
+      Math.abs(bbox[2]) <= 180 &&
+      Math.abs(bbox[1]) <= 90 &&
+      Math.abs(bbox[3]) <= 90
+    const analysis = {
+      bbox,
+      centroid,
+      looksLikeDegrees,
+      looksLikeMeters: !looksLikeDegrees,
+      looksLikeFeet: false,
+      sampleCount: 0, // No samples in lightweight mode
+      possibleAxisSwap: false,
+      withinWGS84Bounds: looksLikeDegrees,
+    }
+
+    if (analysis.looksLikeDegrees) {
+      const candidates = generateGeographicCandidates(analysis)
+      crs = {
+        status: 'GUESSED',
+        candidates,
+        evidence: [
+          'No .prj file found',
+          'Coordinates appear to be geographic (degrees)',
+          `Bounding box: [${bbox.join(', ')}]`,
+          '(Lightweight mode - features not loaded)',
+        ],
+      }
+    } else {
+      const candidates = generateProjectedCandidates(analysis)
+      crs = {
+        status: 'GUESSED',
+        candidates,
+        evidence: [
+          'No .prj file found',
+          'Coordinates appear to be projected',
+          `Bounding box: [${bbox.join(', ')}]`,
+          '(Lightweight mode - features not loaded)',
+        ],
+      }
+    }
+  } else {
+    // No .prj and no bbox - can't determine anything
+    crs = {
+      status: 'UNKNOWN',
+      evidence: ['No .prj file found', 'Could not extract bounding box from .shp header'],
+    }
+  }
+
+  return {
+    format: 'shapefile',
+    crs,
+    features: { type: 'FeatureCollection', features: [] }, // Empty - lightweight mode
+    bbox,
+    metadata: {
+      featureCount: shpHeader?.featureCount ?? 0,
+      lightweightMode: true,
+    },
+  }
+}
+
+/**
+ * Extract .shp header from ZIP to get bounding box without loading features
+ * .shp header format (first 100 bytes):
+ * - Bytes 0-3: File code (9994 big-endian)
+ * - Bytes 24-27: File length
+ * - Bytes 28-31: Version (1000)
+ * - Bytes 32-35: Shape type
+ * - Bytes 36-67: Bounding box (Xmin, Ymin, Xmax, Ymax as 8-byte doubles, little-endian)
+ */
+async function extractShpHeaderFromZip(
+  buffer: ArrayBuffer
+): Promise<{ bbox: [number, number, number, number]; featureCount: number } | null> {
+  try {
+    const uint8 = new Uint8Array(buffer)
+    const shpData = await findFileInZipAsync(uint8, '.shp')
+
+    if (!shpData || shpData.length < 100) {
+      return null
+    }
+
+    // Read bounding box from header (bytes 36-67, little-endian doubles)
+    const view = new DataView(shpData.buffer, shpData.byteOffset, shpData.byteLength)
+    const xMin = view.getFloat64(36, true)
+    const yMin = view.getFloat64(44, true)
+    const xMax = view.getFloat64(52, true)
+    const yMax = view.getFloat64(60, true)
+
+    // Validate bbox values (should be reasonable numbers)
+    if (!isFinite(xMin) || !isFinite(yMin) || !isFinite(xMax) || !isFinite(yMax)) {
+      return null
+    }
+
+    // Estimate feature count from file length (very rough)
+    // File length is in 16-bit words (bytes 24-27, big-endian)
+    const fileLength = view.getInt32(24, false) * 2 // Convert to bytes
+    const estimatedFeatures = Math.max(1, Math.floor(fileLength / 500)) // Rough estimate
+
+    return {
+      bbox: [xMin, yMin, xMax, yMax],
+      featureCount: estimatedFeatures,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Cross-platform metadata file patterns to skip
+ * These files are created by various operating systems and applications
+ * and should not be treated as actual GIS data files.
+ *
+ * Edge cases handled:
+ * - macOS: __MACOSX/, .DS_Store, ._* (AppleDouble), .Spotlight-V100/, .fseventsd/, .Trashes/
+ * - Windows: Thumbs.db, Desktop.ini, $RECYCLE.BIN/, System Volume Information/, ~$* (Office temp)
+ * - Linux/General: .git/, hidden files, backup files (.bak, ~), temp files (.tmp), lock files
+ * - Archives: Nested problematic paths
+ */
+function shouldSkipFile(fileName: string): boolean {
+  const lowerName = fileName.toLowerCase()
+  const baseName = fileName.split('/').pop() || fileName
+
+  // === macOS metadata ===
+  // __MACOSX/ - Resource fork storage (contains ._* files with binary metadata)
+  if (lowerName.includes('__macosx/') || lowerName.includes('__macosx\\')) return true
+
+  // .DS_Store - Finder folder metadata
+  if (baseName === '.ds_store' || baseName.toLowerCase() === '.ds_store') return true
+
+  // ._filename - AppleDouble resource fork files (can appear outside __MACOSX too)
+  if (baseName.startsWith('._')) return true
+
+  // .Spotlight-V100/, .fseventsd/, .Trashes/ - macOS system directories
+  if (lowerName.includes('.spotlight-v100/')) return true
+  if (lowerName.includes('.fseventsd/')) return true
+  if (lowerName.includes('.trashes/')) return true
+
+  // === Windows metadata ===
+  // Thumbs.db - Thumbnail cache
+  if (baseName.toLowerCase() === 'thumbs.db') return true
+
+  // Desktop.ini - Folder customization
+  if (baseName.toLowerCase() === 'desktop.ini') return true
+
+  // $RECYCLE.BIN/ - Recycle bin
+  if (lowerName.includes('$recycle.bin/') || lowerName.includes('$recycle.bin\\')) return true
+
+  // System Volume Information/ - System restore data
+  if (lowerName.includes('system volume information/')) return true
+
+  // ~$filename - Microsoft Office temporary files
+  if (baseName.startsWith('~$')) return true
+
+  // Zone.Identifier - Windows Alternate Data Streams (shouldn't be in ZIP but just in case)
+  if (lowerName.endsWith(':zone.identifier')) return true
+
+  // === General/Linux ===
+  // .git/ directory
+  if (lowerName.includes('.git/') || lowerName.includes('.git\\')) return true
+
+  // Backup files
+  if (lowerName.endsWith('.bak') || lowerName.endsWith('.backup') || lowerName.endsWith('.orig')) {
+    return true
+  }
+  if (baseName.endsWith('~')) return true
+
+  // Temporary files
+  if (lowerName.endsWith('.tmp') || lowerName.endsWith('.temp')) return true
+
+  // Lock files
+  if (baseName.startsWith('.~lock.') || lowerName.endsWith('.lock')) return true
+
+  // node_modules (unlikely but possible)
+  if (lowerName.includes('node_modules/')) return true
+
+  return false
+}
+
+/**
+ * Validate that text content looks like valid WKT projection data
+ * Returns null if content is invalid, cleaned content otherwise
+ */
+function validateAndCleanPrjContent(content: string): string | null {
+  if (!content || content.length === 0) {
+    return null // Empty file
+  }
+
+  // Remove BOM (Byte Order Mark) if present
+  // UTF-8 BOM: EF BB BF, UTF-16 LE: FF FE, UTF-16 BE: FE FF
+  let cleaned = content
+  if (cleaned.charCodeAt(0) === 0xfeff) {
+    cleaned = cleaned.slice(1) // Remove UTF-16/UTF-8 BOM
+  }
+  if (cleaned.charCodeAt(0) === 0xef && cleaned.charCodeAt(1) === 0xbb && cleaned.charCodeAt(2) === 0xbf) {
+    cleaned = cleaned.slice(3) // Remove UTF-8 BOM (as bytes)
+  }
+
+  // Trim whitespace and normalize line endings
+  cleaned = cleaned.trim().replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+
+  if (cleaned.length === 0) {
+    return null // Empty after trimming
+  }
+
+  // Check for binary garbage - WKT should start with GEOGCS, PROJCS, GEOCCS, or similar
+  // Valid WKT must start with a keyword followed by [
+  const validWktStarts = [
+    'GEOGCS[',
+    'PROJCS[',
+    'GEOCCS[',
+    'COMPD_CS[',
+    'LOCAL_CS[',
+    'VERT_CS[',
+    'ENGCRS[',
+    'GEOGCRS[',
+    'PROJCRS[',
+    'GEODCRS[',
+    'VERTCRS[',
+    'TIMECRS[',
+    'PARAMETRICCRS[',
+    'ENGINEERINGCRS[',
+    'BOUNDCRS[',
+    'DERIVEDPROJCRS[',
+  ]
+
+  const upperCleaned = cleaned.toUpperCase()
+  const hasValidStart = validWktStarts.some((start) => upperCleaned.startsWith(start))
+
+  if (!hasValidStart) {
+    // Check for obvious binary content - high ratio of non-printable characters
+    let nonPrintable = 0
+    for (let i = 0; i < Math.min(cleaned.length, 100); i++) {
+      const code = cleaned.charCodeAt(i)
+      // Non-printable: control chars (except newline/tab) or > 127 without being valid UTF-8
+      if ((code < 32 && code !== 10 && code !== 13 && code !== 9) || code === 127) {
+        nonPrintable++
+      }
+    }
+
+    // If more than 10% non-printable in first 100 chars, it's likely binary
+    if (nonPrintable > 10) {
+      return null
+    }
+
+    // Might be valid but unusual format - log warning but allow
+    console.warn('PRJ content does not start with standard WKT keyword:', cleaned.substring(0, 50))
+  }
+
+  return cleaned
+}
+
+/**
+ * Find and extract a file from ZIP by extension
+ */
+async function findFileInZipAsync(data: Uint8Array, extension: string): Promise<Uint8Array | null> {
+  let offset = 0
+  let bestMatch: Uint8Array | null = null
+  let bestMatchName = ''
+
+  while (offset < data.length - 30) {
+    if (
+      data[offset] === 0x50 &&
+      data[offset + 1] === 0x4b &&
+      data[offset + 2] === 0x03 &&
+      data[offset + 3] === 0x04
+    ) {
+      const compressionMethod = data[offset + 8] | (data[offset + 9] << 8)
+      const compressedSize = readUint32LE(data, offset + 18)
+      const uncompressedSize = readUint32LE(data, offset + 22)
+      const fileNameLength = data[offset + 26] | (data[offset + 27] << 8)
+      const extraFieldLength = data[offset + 28] | (data[offset + 29] << 8)
+
+      const fileNameBytes = data.slice(offset + 30, offset + 30 + fileNameLength)
+      const fileName = new TextDecoder().decode(fileNameBytes)
+
+      const dataOffset = offset + 30 + fileNameLength + extraFieldLength
+
+      // Check extension match and skip metadata files
+      if (fileName.toLowerCase().endsWith(extension) && !shouldSkipFile(fileName)) {
+        // Skip empty files
+        if (uncompressedSize === 0) {
+          offset = dataOffset + compressedSize
+          continue
+        }
+
+        let fileData: Uint8Array | null = null
+
+        if (compressionMethod === 0) {
+          fileData = data.slice(dataOffset, dataOffset + uncompressedSize)
+        } else if (compressionMethod === 8) {
+          try {
+            const compressedData = data.slice(dataOffset, dataOffset + compressedSize)
+            fileData = await inflateRawAsync(compressedData)
+          } catch {
+            // Continue to next file
+          }
+        }
+
+        if (fileData) {
+          // Prefer files with shorter paths (less nested = likely the main file)
+          const depth = fileName.split('/').length
+          const bestDepth = bestMatchName ? bestMatchName.split('/').length : Infinity
+
+          if (!bestMatch || depth < bestDepth) {
+            bestMatch = fileData
+            bestMatchName = fileName
+          }
+        }
+      }
+
+      offset = dataOffset + compressedSize
+    } else {
+      offset++
+    }
+  }
+
+  return bestMatch
+}
+
+/**
  * Extract .prj file content from a ZIP buffer
  */
 async function extractPrjFromZip(buffer: ArrayBuffer): Promise<string | null> {
   // Use JSZip-style approach or native decompression
-  // For now, we'll use a simple approach that works with most ZIP files
   try {
     const uint8 = new Uint8Array(buffer)
-    const prjContent = findPrjInZip(uint8)
+    const prjContent = await findPrjInZipAsync(uint8)
     return prjContent
   } catch {
     return null
@@ -173,12 +539,19 @@ async function extractPrjFromZip(buffer: ArrayBuffer): Promise<string | null> {
 }
 
 /**
- * Simple ZIP parser to find .prj file
+ * Async ZIP parser to find .prj file with DEFLATE support
  * ZIP format: https://en.wikipedia.org/wiki/ZIP_(file_format)
+ *
+ * Handles edge cases:
+ * - Skips OS metadata files (__MACOSX, .DS_Store, Thumbs.db, etc.)
+ * - Validates WKT content (rejects binary garbage)
+ * - Handles BOM and different line endings
+ * - Prefers less-nested files when multiple .prj files exist
  */
-function findPrjInZip(data: Uint8Array): string | null {
-  // Look for local file headers (PK\x03\x04)
+async function findPrjInZipAsync(data: Uint8Array): Promise<string | null> {
   let offset = 0
+  let bestMatch: string | null = null
+  let bestMatchDepth = Infinity
 
   while (offset < data.length - 30) {
     // Check for local file header signature
@@ -202,20 +575,40 @@ function findPrjInZip(data: Uint8Array): string | null {
       // Calculate data offset
       const dataOffset = offset + 30 + fileNameLength + extraFieldLength
 
-      // Check if this is a .prj file
-      if (fileName.toLowerCase().endsWith('.prj')) {
-        if (compressionMethod === 0) {
-          // Stored (no compression)
-          const fileData = data.slice(dataOffset, dataOffset + uncompressedSize)
-          return new TextDecoder().decode(fileData)
-        } else if (compressionMethod === 8) {
-          // Deflate - need to decompress
-          try {
-            const compressedData = data.slice(dataOffset, dataOffset + compressedSize)
-            const decompressed = inflateRaw(compressedData)
-            return new TextDecoder().decode(decompressed)
-          } catch {
-            // Fall through
+      // Check if this is a .prj file (skip metadata files)
+      if (fileName.toLowerCase().endsWith('.prj') && !shouldSkipFile(fileName)) {
+        // Skip empty files
+        if (uncompressedSize > 0) {
+          let rawContent: string | null = null
+
+          if (compressionMethod === 0) {
+            // Stored (no compression)
+            const fileData = data.slice(dataOffset, dataOffset + uncompressedSize)
+            rawContent = new TextDecoder().decode(fileData)
+          } else if (compressionMethod === 8) {
+            // Deflate - use browser's DecompressionStream
+            try {
+              const compressedData = data.slice(dataOffset, dataOffset + compressedSize)
+              const decompressed = await inflateRawAsync(compressedData)
+              rawContent = new TextDecoder().decode(decompressed)
+            } catch {
+              // Continue to next file
+            }
+          }
+
+          if (rawContent) {
+            // Validate and clean the content
+            const validatedContent = validateAndCleanPrjContent(rawContent)
+
+            if (validatedContent) {
+              // Prefer files with shorter paths (less nested = likely the main file)
+              const depth = fileName.split('/').length
+
+              if (depth < bestMatchDepth) {
+                bestMatch = validatedContent
+                bestMatchDepth = depth
+              }
+            }
           }
         }
       }
@@ -227,7 +620,7 @@ function findPrjInZip(data: Uint8Array): string | null {
     }
   }
 
-  return null
+  return bestMatch
 }
 
 /**
@@ -244,19 +637,53 @@ function readUint32LE(data: Uint8Array, offset: number): number {
 }
 
 /**
- * Synchronous inflate wrapper (fallback)
- * Note: For proper ZIP handling, consider using pako or fflate libraries
+ * Async inflate using browser's DecompressionStream API
+ * Handles raw DEFLATE data (no zlib/gzip headers)
  */
-function inflateRaw(_data: Uint8Array): Uint8Array {
-  // For synchronous operation in ZIP parsing, we need a sync inflate
-  // This is a simplified version - production would use pako or fflate
-  // For now, throw and rely on uncompressed data or shpjs handling
-  throw new Error('Sync inflate not implemented - use uncompressed ZIP or shpjs')
+async function inflateRawAsync(compressedData: Uint8Array): Promise<Uint8Array> {
+  // Use DecompressionStream with 'deflate-raw' format
+  // This is the format used in ZIP files (no zlib header)
+  const ds = new DecompressionStream('deflate-raw')
+  const writer = ds.writable.getWriter()
+  const reader = ds.readable.getReader()
+
+  // Write compressed data - create a new ArrayBuffer to satisfy TypeScript
+  const buffer = new Uint8Array(compressedData.length)
+  buffer.set(compressedData)
+  writer.write(buffer)
+  writer.close()
+
+  // Read decompressed chunks
+  const chunks: Uint8Array[] = []
+  let totalLength = 0
+  let done = false
+
+  while (!done) {
+    const result = await reader.read()
+    done = result.done
+    if (result.value) {
+      chunks.push(result.value)
+      totalLength += result.value.length
+    }
+  }
+
+  // Concatenate chunks
+  const result = new Uint8Array(totalLength)
+  let offset = 0
+  for (const chunk of chunks) {
+    result.set(chunk, offset)
+    offset += chunk.length
+  }
+
+  return result
 }
 
 /**
  * Parse .prj WKT content and extract EPSG code if possible
  */
+// Export for testing
+export { shouldSkipFile, validateAndCleanPrjContent }
+
 export function parsePrjContent(wkt: string): { epsg: number | null; wkt: string } {
   // First try to find AUTHORITY tag
   const authorityMatch = wkt.match(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]/i)

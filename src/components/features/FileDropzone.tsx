@@ -7,7 +7,15 @@ interface FileDropzoneProps {
   error?: string
 }
 
-const ACCEPTED_EXTENSIONS = '.zip,.shp,.geojson,.json,.tif,.tiff,.gpkg'
+// File extensions only - MIME types cause macOS Finder search issues
+// Using extensions ensures all file types appear in Finder search results
+const ACCEPTED_EXTENSIONS =
+  '.zip,.shp,.dbf,.prj,.shx,' + // Shapefile components
+  '.geojson,.json,' + // GeoJSON
+  '.tif,.tiff,' + // GeoTIFF
+  '.gpkg,' + // GeoPackage
+  '.csv,' + // CSV
+  '.xlsx,.xls' // Excel
 
 const UploadIcon = () => (
   <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
