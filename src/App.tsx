@@ -8,6 +8,7 @@ import { HowItWorks } from '@/components/features/HowItWorks'
 import { SupportedFormats } from '@/components/features/SupportedFormats'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
 import { MapPreview } from '@/components/features/MapPreview'
+import { Toast } from '@/components/common/Toast'
 import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
 import {
   downloadPrjFile,
@@ -74,7 +75,16 @@ function App() {
     reset,
   } = useFileParser()
 
-  const [copyFeedback, setCopyFeedback] = useState<string | null>(null)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [toastType, setToastType] = useState<'success' | 'error'>('success')
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToastMessage(null) // Reset to trigger new toast
+    setTimeout(() => {
+      setToastMessage(message)
+      setToastType(type)
+    }, 10)
+  }
 
   const handleFileSelect = useCallback(
     async (file: File) => {
@@ -90,17 +100,15 @@ function App() {
     [selectCandidate]
   )
 
-  const showFeedback = (message: string) => {
-    setCopyFeedback(message)
-    setTimeout(() => setCopyFeedback(null), 2000)
-  }
-
   const handleCopyWKT = useCallback(async () => {
     if (result) {
       const wkt = getWKT(result, selectedCandidate ?? undefined)
       if (wkt) {
         const success = await copyWKT(wkt)
-        showFeedback(success ? 'WKT copied to clipboard' : 'Failed to copy')
+        showToast(
+          success ? 'WKT copied to clipboard' : 'Failed to copy to clipboard',
+          success ? 'success' : 'error'
+        )
       }
     }
   }, [result, selectedCandidate])
@@ -110,7 +118,10 @@ function App() {
       const proj4Str = getProj4(result, selectedCandidate ?? undefined)
       if (proj4Str) {
         const success = await copyProj4(proj4Str)
-        showFeedback(success ? 'PROJ4 copied to clipboard' : 'Failed to copy')
+        showToast(
+          success ? 'PROJ4 copied to clipboard' : 'Failed to copy to clipboard',
+          success ? 'success' : 'error'
+        )
       }
     }
   }, [result, selectedCandidate])
@@ -121,7 +132,7 @@ function App() {
       const epsg = result.crs.epsg ?? selectedCandidate?.epsg
       if (wkt) {
         downloadPrjFile(wkt, epsg)
-        showFeedback('Downloaded .prj file')
+        showToast('Downloaded .prj file')
       }
     }
   }, [result, selectedCandidate])
@@ -129,7 +140,7 @@ function App() {
   const handleDownloadReport = useCallback(() => {
     if (result && fileName) {
       downloadCaseReport(result, fileName, selectedCandidate ?? undefined)
-      showFeedback('Downloaded report')
+      showToast('Downloaded report')
     }
   }, [result, fileName, selectedCandidate])
 
@@ -138,8 +149,9 @@ function App() {
       const epsg = result.crs.epsg ?? selectedCandidate?.epsg
       if (epsg) {
         const success = downloadGeoJSON(result, fileName, epsg)
-        showFeedback(
-          success ? `Reprojected from EPSG:${epsg} → WGS84 and downloaded` : 'Failed to export'
+        showToast(
+          success ? `Reprojected from EPSG:${epsg} → WGS84 and downloaded` : 'Failed to export',
+          success ? 'success' : 'error'
         )
       }
     }
@@ -434,21 +446,6 @@ function App() {
                 )}
               </div>
 
-              {/* Copy feedback toast */}
-              {copyFeedback && (
-                <div className="mt-4 inline-flex items-center gap-2 rounded-lg bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700 ring-1 ring-teal-200">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                  {copyFeedback}
-                </div>
-              )}
-
               {/* WKT Preview */}
               {(result.crs.wkt ||
                 (selectedCandidate && getCRSDefinition(selectedCandidate.epsg)?.wkt)) && (
@@ -488,8 +485,9 @@ function App() {
           </div>
         </div>
       </footer>
+      <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage(null)} />
       <Analytics />
-      <SpeedInsights />
+      {import.meta.env.PROD && <SpeedInsights />}
     </div>
   )
 }

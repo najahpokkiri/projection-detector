@@ -168,12 +168,12 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
               ].map((format) => (
                 <span
                   key={format.label}
-                  className={`rounded-full px-3 py-1 font-mono text-xs ring-1 ${
+                  className={`rounded-full px-3 py-1 font-mono text-xs ring-1 transition-all duration-150 ${
                     format.active
-                      ? 'bg-slate-100 text-slate-600 ring-slate-200'
-                      : 'bg-slate-50 text-slate-400 ring-slate-100'
+                      ? 'bg-slate-100 text-slate-600 ring-slate-200 hover:bg-teal-50 hover:text-teal-700 hover:ring-teal-200'
+                      : 'cursor-not-allowed bg-slate-50 text-slate-400 ring-slate-100'
                   }`}
-                  title={format.active ? undefined : 'Coming soon'}
+                  title={format.active ? `Supports ${format.label} files` : 'Coming soon'}
                 >
                   {format.label}
                   {!format.active && <span className="ml-1 text-[10px]">(soon)</span>}
