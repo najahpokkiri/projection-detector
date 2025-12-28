@@ -15,7 +15,8 @@ vi.mock('shpjs', () => ({
 async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream('deflate-raw')
   const writer = cs.writable.getWriter()
-  await writer.write(bytes)
+  // Ensure we pass an ArrayBuffer-backed view (not SharedArrayBuffer-typed)
+  await writer.write(new Uint8Array(bytes))
   await writer.close()
 
   const reader = cs.readable.getReader()
@@ -134,7 +135,11 @@ async function buildZipWithPrjDataDescriptor(fileName: string, prjText: string):
     u16le(0), // comment length
   ])
 
-  return concat([localRecord, centralDir, eocd]).buffer
+  // Return a real ArrayBuffer (avoid ArrayBufferLike typing issues)
+  const zipBytes = concat([localRecord, centralDir, eocd])
+  const ab = new ArrayBuffer(zipBytes.byteLength)
+  new Uint8Array(ab).set(zipBytes)
+  return ab
 }
 
 describe('Shapefile Parser', () => {
