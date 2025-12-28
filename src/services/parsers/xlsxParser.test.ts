@@ -46,8 +46,9 @@ describe('XLSX Parser', () => {
       const result = await parseXLSX(mockData)
 
       expect(result.format).toBe('xlsx')
-      expect(result.features.features).toHaveLength(2)
-      expect(result.features.features[0].geometry.coordinates).toEqual([-0.1278, 51.5074])
+      expect(result.features?.features).toHaveLength(2)
+      const geometry = result.features?.features[0].geometry as GeoJSON.Point
+      expect(geometry.coordinates).toEqual([-0.1278, 51.5074])
     })
 
     it('detects WGS84 for degree coordinates', async () => {
@@ -95,7 +96,7 @@ describe('XLSX Parser', () => {
 
       const result = await parseXLSX(mockData)
 
-      expect(result.features.features[0].properties).toEqual({
+      expect(result.features?.features[0].properties).toEqual({
         name: 'Hospital A',
         category: 'Medical',
       })
@@ -123,7 +124,7 @@ describe('XLSX Parser', () => {
 
       const result = await parseXLSX(mockData)
 
-      expect(result.features.features).toHaveLength(2)
+      expect(result.features?.features).toHaveLength(2)
     })
 
     it('includes metadata with row count and columns', async () => {

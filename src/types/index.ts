@@ -48,7 +48,7 @@ export interface CoordinateAnalysis {
  * Parsed GIS file result
  */
 export interface ParseResult {
-  format: 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv'
+  format: 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv' | 'xlsx'
   crs: CRSResult
   features?: GeoJSON.FeatureCollection
   bbox?: [number, number, number, number]
