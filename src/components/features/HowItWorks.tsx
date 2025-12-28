@@ -19,7 +19,7 @@ export function HowItWorks() {
         </svg>
       ),
       title: 'Drop Your File',
-      description: 'Upload a Shapefile (.zip), GeoTIFF, GeoJSON, or CSV with coordinates.',
+      description: 'Upload a Shapefile (.zip), GeoTIFF, GeoJSON, CSV, or Excel file.',
     },
     {
       icon: (
@@ -32,9 +32,9 @@ export function HowItWorks() {
           />
         </svg>
       ),
-      title: 'Instant Analysis',
+      title: 'Detect & Verify',
       description:
-        'We scan metadata, GeoKeys, and coordinate ranges to identify the projection (CRS).',
+        'We extract CRS metadata and preview on a map—instantly see if your projection is correct or wrong.',
     },
     {
       icon: (
@@ -47,8 +47,8 @@ export function HowItWorks() {
           />
         </svg>
       ),
-      title: 'Export & Reproject',
-      description: 'Download .prj files, copy WKT, or reproject vector data to WGS84 GeoJSON.',
+      title: 'Fix & Export',
+      description: 'Download corrected .prj files, copy WKT, or reproject to WGS84 GeoJSON.',
     },
   ]
 

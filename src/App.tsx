@@ -8,6 +8,7 @@ import { HowItWorks } from '@/components/features/HowItWorks'
 import { SupportedFormats } from '@/components/features/SupportedFormats'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
 import { MapPreview } from '@/components/features/MapPreview'
+import { AxisSpatialCTA } from '@/components/features/AxisSpatialCTA'
 import { Toast } from '@/components/common/Toast'
 import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
 import {
@@ -220,23 +221,35 @@ function App() {
                 </p>
               </div>
             </button>
-            {result && (
-              <button
-                onClick={reset}
-                className="btn-secondary group flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all"
+            <div className="flex items-center gap-4">
+              {/* Axis Spatial Header Branding - Passive */}
+              <a
+                href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=header&utm_campaign=free_tool_funnel"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden items-center gap-2 text-sm text-slate-500 transition-colors hover:text-teal-600 sm:flex"
               >
-                <svg
-                  className="h-4 w-4 transition-transform group-hover:-rotate-45"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
+                <span>Built by</span>
+                <span className="font-medium text-slate-700">Axis Spatial</span>
+              </a>
+              {result && (
+                <button
+                  onClick={reset}
+                  className="btn-secondary group flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                New File
-              </button>
-            )}
+                  <svg
+                    className="h-4 w-4 transition-transform group-hover:-rotate-45"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  New File
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -510,85 +523,61 @@ function App() {
                 </div>
               )}
             </div>
+
+            {/* Axis Spatial CTA */}
+            <AxisSpatialCTA status={result.crs.status} />
           </div>
         )}
       </main>
 
-      {/* Axis Spatial Branding Section */}
-      <section className="border-t border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 py-12">
-        <div className="mx-auto max-w-4xl px-6 text-center">
-          <img
-            src="/axis-spatial-logo-banner.png"
-            alt="Axis Spatial"
-            className="mx-auto mb-6 h-12 w-auto"
-          />
-          <h2 className="font-display text-2xl tracking-tight text-slate-800">
-            Need Help with Complex Geospatial Challenges?
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-slate-600">
-            Axis Spatial is a geospatial consultancy specializing in custom GIS development, data
-            processing pipelines, and enterprise solutions. We built Projection Finder to help our
-            fellow professionals work more efficiently.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
-            <a
-              href="https://axisspatial.com/services"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-500 to-teal-600 px-6 py-3 font-medium text-white shadow-lg shadow-teal-500/20 transition-all hover:shadow-xl hover:shadow-teal-500/30"
-            >
-              Explore Our Services
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                />
-              </svg>
-            </a>
-            <a
-              href="https://axisspatial.com/contact"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 font-medium text-slate-700 transition-all hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
-            >
-              Get a Quote
-            </a>
-          </div>
-        </div>
-      </section>
-
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white/60 py-6">
+      <footer className="border-t border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 py-10">
         <div className="mx-auto max-w-7xl px-6">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-sm text-slate-500">
-              <span className="text-teal-500">●</span> All processing happens locally in your
-              browser — files never leave your device.
-            </p>
-            {/* Source of Truth badge */}
-            <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 font-mono text-xs text-slate-500">
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                />
-              </svg>
-              Data sourced from EPSG Registry & PROJ
-            </p>
-            <p className="text-xs text-slate-400">
-              © {new Date().getFullYear()} Projection Finder — A free tool by{' '}
+          <div className="flex flex-col items-center gap-6 text-center">
+            {/* Axis Spatial Logo */}
+            <a
+              href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=footer&utm_campaign=free_tool_funnel"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-opacity hover:opacity-80"
+            >
+              <img
+                src="/axis-spatial-logo-banner.png"
+                alt="Axis Spatial"
+                className="h-10 w-auto"
+              />
+            </a>
+            <p className="text-sm text-slate-600">
+              A free tool by{' '}
               <a
-                href="https://axisspatial.com"
+                href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=footer&utm_campaign=free_tool_funnel"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-medium text-teal-600 hover:text-teal-700 hover:underline"
               >
                 Axis Spatial
               </a>
+              {' '}— Geospatial consultancy for automation & data pipelines
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+              <p className="flex items-center gap-1.5 text-slate-500">
+                <span className="text-teal-500">●</span> 100% browser-based — files never leave your device
+              </p>
+              <span className="hidden h-4 w-px bg-slate-300 sm:block" />
+              <p className="inline-flex items-center gap-1.5 text-slate-500">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                  />
+                </svg>
+                Data from EPSG Registry & PROJ
+              </p>
+            </div>
+            <p className="text-xs text-slate-400">
+              © {new Date().getFullYear()} Projection Finder
             </p>
           </div>
         </div>

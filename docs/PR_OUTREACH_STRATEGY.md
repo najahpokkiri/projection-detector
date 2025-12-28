@@ -8,12 +8,18 @@
 
 ## Problems Our Tool Solves
 
-1. **Missing .prj file** - "What projection is my shapefile?"
-2. **Unknown CRS in GeoTIFF** - Embedded projection not readable
-3. **Coordinate confusion** - Meters vs degrees, wrong EPSG assumed
-4. **WKT to EPSG conversion** - Need the code from WKT string
-5. **CSV/Excel coordinates** - What CRS are these lat/lon values?
-6. **GeoJSON projection issues** - Data doesn't align on map
+### Primary Problems (Updated Dec 2024)
+1. **Wrong/incorrect projection** - .prj file exists but has wrong CRS info
+2. **Data showing in wrong location** - Coordinates don't align on map
+3. **GeoJSON with projected coordinates** - Mislabeled as WGS84 but actually UTM/State Plane
+4. **Verify CRS is correct** - Quick sanity check before using data
+
+### Secondary Problems
+5. **Missing .prj file** - "What projection is my shapefile?"
+6. **Unknown CRS in GeoTIFF** - Embedded projection not readable
+7. **Coordinate confusion** - Meters vs degrees, wrong EPSG assumed
+8. **WKT to EPSG conversion** - Need the code from WKT string
+9. **CSV/Excel coordinates** - What CRS are these lat/lon values?
 
 ---
 
@@ -34,17 +40,40 @@
 - **Option B: Throwaway** - Less traceable but looks spammy
 - **Recommendation:** Use personal account. Be genuinely helpful first, mention tool naturally.
 
-**Comment Template (adapt to context):**
+**Comment Templates (adapt to context):**
+
+**For "wrong location" issues:**
 ```
-I've run into this exact issue before! When a shapefile is missing the .prj file,
-you can sometimes figure out the projection by analyzing the coordinate ranges.
+This is often caused by the .prj file having incorrect projection info, not just
+missing. Before you reproject, it's worth verifying what CRS the data is actually in.
 
-If coordinates are small decimals (-180 to 180, -90 to 90), it's likely geographic
-(WGS84/EPSG:4326). If they're large numbers (hundreds of thousands), it's projected.
+If you upload the file to projectionfinder.com, it'll show the CRS metadata AND
+preview on a map so you can immediately see if the projection is correct or wrong.
+Saved me a lot of trial-and-error.
+```
 
-There's a free tool at projectionfinder.com that can analyze your file and suggest
-likely projections based on the coordinate patterns. Might save you some time
-compared to trial-and-error in QGIS.
+**For "missing .prj" issues:**
+```
+When a shapefile is missing the .prj file, you can often figure out the projection
+by analyzing the coordinate ranges:
+
+- Small decimals (-180 to 180, -90 to 90) → likely WGS84/EPSG:4326
+- Large numbers (hundreds of thousands) → likely projected (UTM, State Plane, etc.)
+
+There's a free tool at projectionfinder.com that analyzes coordinate patterns and
+suggests likely projections. It also previews on a map so you can verify before
+committing. Beats the trial-and-error approach in QGIS.
+```
+
+**For GeoJSON issues:**
+```
+GeoJSON is supposed to be WGS84 per the spec, but lots of tools export projected
+coordinates anyway. If your coordinates are in meters, it's probably UTM or a
+national grid mislabeled as WGS84.
+
+projectionfinder.com can detect this - it'll show your data on a map and if it
+appears off the coast of Africa (0,0), you know the CRS is wrong. It'll also
+suggest what the actual CRS likely is.
 ```
 
 ### Stack Exchange / GIS Stack Exchange
@@ -67,23 +96,32 @@ compared to trial-and-error in QGIS.
 - `WKT to EPSG`
 - `CSV coordinates projection`
 
-**Answer Template:**
+**Answer Template (for wrong/unknown projection):**
 ```
-To identify an unknown projection:
+The issue is often that the .prj file exists but has *incorrect* projection info,
+not just missing. Here's how to diagnose:
 
-1. **Check coordinate ranges:**
-   - Lat/lon degrees: X in [-180, 180], Y in [-90, 90] → Likely EPSG:4326 (WGS84)
-   - Large numbers (100,000+) → Projected CRS (UTM, State Plane, etc.)
+1. **Verify current CRS visually:**
+   - Preview the data on a basemap to see if it appears in the expected location
+   - If it shows at (0,0) off Africa's coast, coordinates are likely in a projected CRS
+   - If it's in the wrong country, the CRS definition is probably wrong
 
-2. **Look for regional clues:**
-   - UK data with 6-digit eastings → British National Grid (EPSG:27700)
-   - European data with 6-7 digit coords → UTM zones or national grids
+2. **Check coordinate ranges for clues:**
+   - Lat/lon degrees: X in [-180, 180], Y in [-90, 90] → Geographic CRS (WGS84/NAD83)
+   - Large numbers (100,000+) → Projected CRS (UTM, State Plane, national grids)
 
-3. **Try transformation testing:**
-   - Reproject assuming different CRS and see which aligns with known locations
+3. **Regional patterns:**
+   - UK with 6-digit eastings → British National Grid (EPSG:27700)
+   - US with 6-7 digit coords → State Plane or UTM zones
+   - European 6-7 digit → UTM or national grids
 
-For automated detection, tools like [Projection Finder](https://projectionfinder.com)
-can analyze coordinate patterns and suggest likely CRS candidates.
+4. **Tools that help:**
+   - [Projection Finder](https://projectionfinder.com) - analyzes file and previews on map
+   - QGIS Find Projection Tool - tests against reference area
+   - [ProjPicker](https://projpicker.readthedocs.io/) - command-line tool
+
+The key is verifying visually *before* reprojecting, since projecting with the
+wrong source CRS makes things worse.
 ```
 
 ---
@@ -124,25 +162,58 @@ site:gis.stackexchange.com GeoTIFF projection
 
 ## Target Posts to Comment On
 
-### High-Priority (Recent, Unanswered or Low-Quality Answers)
+### Esri Community (High Traffic, Recent)
 
-**GIS Stack Exchange:**
-1. "How to identify the projection of a shapefile with no .prj?"
-2. "Determining CRS from coordinate values alone"
-3. "What EPSG code matches this WKT?"
-4. "Shapefile coordinates don't match - projection issue?"
-5. "How to detect projection of CSV coordinates"
+| Post | Problem | Status | Comment Strategy |
+|------|---------|--------|------------------|
+| [Shapefile won't project](https://community.esri.com/t5/arcgis-pro-questions/shapefile-won-t-project/td-p/1376656) | Shapefile displays in wrong place after projecting | Solved | Suggest verification tool before projecting |
+| [Please help, Wrong Projection??](https://community.esri.com/t5/data-management-questions/please-help-wrong-projection/td-p/32109) | Data in wrong location, CRS confusion | Solved | Alternative to trial-and-error |
+| [Shapefile Is In Same Place After Projecting](https://community.esri.com/t5/arcgis-pro-questions/shapefile-is-in-same-place-after-projecting/td-p/1388881) | Projecting doesn't move data to correct location | Open | Define vs Project confusion |
+| [Shapefiles projecting incorrectly with local coords](https://community.esri.com/t5/arcgis-pro-questions/shapefiles-projecting-incorrectly-with-local/td-p/1068908) | Local coordinate system issues | Open | Suggest identification before fixing |
+| [Layer's don't match / Wrong Projection?](https://community.esri.com/t5/data-management-questions/layer-s-don-t-match-wrong-projection/td-p/29975) | Layers misaligned due to CRS mismatch | Solved | Verification workflow |
+| [Shapefile not overlaying with other layers](https://community.esri.com/t5/coordinate-reference-systems-questions/shapefile-not-overlaying-with-other-layers-even/td-p/829563) | Same projection but not aligning | Open | Datum/CRS verification |
+| [Reassigning Projection and/or GCS](https://community.esri.com/t5/arcgis-pro-questions/reassigning-projection-and-or-gcs/td-p/1401242) | Need to fix incorrect CRS definition | Solved | Define Projection alternative |
+| [Adding projection for shapefile with unknown CRS](https://community.esri.com/t5/arcgis-mapping-and-charting-questions/i-am-trying-to-add-a-projection-for-a-shapefile/td-p/65615) | Unknown CRS, need to identify | Open | Direct tool recommendation |
 
-**Reddit r/gis:**
-1. Weekly help threads - Answer projection questions
-2. "Beginner" flair posts about CRS confusion
-3. Rant posts about projection problems (commiserate + offer solution)
+### GitHub Issues (Developer Audience)
 
-### Medium-Priority (Older but High Traffic)
+| Repository | Issue | Problem | Comment Strategy |
+|------------|-------|---------|------------------|
+| [r-spatial/sf #449](https://github.com/r-spatial/sf/issues/449) | GeoJSON projection read incorrectly as WGS84 | GeoJSON CRS interpretation | Mention common GeoJSON CRS issues |
+| [mbloch/mapshaper #377](https://github.com/mbloch/mapshaper/issues/377) | Missing CRS field in GeoJSON export | GeoJSON export loses CRS | Alternative verification |
+| [calvinmetcalf/shapefile-js #62](https://github.com/calvinmetcalf/shapefile-js/issues/62) | Geometry in original projection | Shapefile.js projection handling | Complementary tool |
+| [geopandas/geopandas #1027](https://github.com/geopandas/geopandas/issues/1027) | Auto-reproject to WGS84 for GeoJSON | GeoJSON CRS conventions | Verification before export |
+| [qgis/QGIS #58173](https://github.com/qgis/QGIS/issues/58173) | Add CRS to GeoJSON when not CRS84 | GeoJSON CRS handling | Related discussion |
+| [mbloch/mapshaper #430](https://github.com/mbloch/mapshaper/issues/430) | Output .prj always same WKT string | Wrong .prj generation | Verification tool |
+| [qgis/QGIS #35301](https://github.com/qgis/QGIS/issues/35301) | No PRJ written to shapefile | Missing .prj on export | Pre-export verification |
 
-- Canonical questions that get linked often
-- Top Google results for projection queries
-- Popular tutorials missing good tooling recommendations
+### GIS Stack Exchange (Canonical Questions)
+
+| Question | Views | Problem | Comment Strategy |
+|----------|-------|---------|------------------|
+| [Identifying Coordinate System of Shapefile when Unknown](https://gis.stackexchange.com/questions/7839) | High | Classic "unknown projection" question | Add as alternative method |
+| Search: `shapefile unknown projection` | - | Various similar questions | Monitor for new questions |
+| Search: `GeoJSON wrong coordinates` | - | Projected coords in GeoJSON | Add verification step |
+| Search: `prj file incorrect` | - | Wrong .prj content | Verification before fixing |
+
+### Helpful Resources (Link in Comments)
+
+| Resource | URL | When to Reference |
+|----------|-----|-------------------|
+| I Hate Coordinate Systems | https://ihatecoordinatesystems.com/ | Commiserate + offer solution |
+| ArcGIS: Fix data wrong place | https://learn.arcgis.com/en/projects/fix-data-when-it-appears-in-the-wrong-place/ | After suggesting verification |
+| Mapscaping: Identifying CRS | https://mapscaping.com/identifying-coordinate-systems-for-shapefiles/ | General education |
+| ProjPicker Docs | https://projpicker.readthedocs.io/en/latest/usage_examples/finding_missing_projection.html | Compare tools |
+
+### Reddit r/gis Targets
+
+| Type | Strategy |
+|------|----------|
+| Weekly help threads | Answer projection questions, mention tool naturally |
+| "Beginner" flair posts | Educational + tool recommendation |
+| Rant posts about projections | Commiserate + "here's something that helped me" |
+| Search: `wrong location shapefile` | Direct problem our tool solves |
+| Search: `CRS confusion QGIS` | Verification workflow suggestion |
 
 ---
 

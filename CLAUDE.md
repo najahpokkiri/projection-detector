@@ -1,6 +1,23 @@
 # Projection Finder
 
 > Browser-only tool for detecting CRS/projections in GIS files. Live at [projectionfinder.com](https://projectionfinder.com)
+>
+> A free tool by [Axis Spatial](https://axisspatial.com) - B2B Geospatial Consultancy
+
+## The Problem We Solve
+
+GIS professionals frequently encounter **CRS (Coordinate Reference System) problems** that break their workflows:
+
+| Problem | Example | How Projection Finder Helps |
+|---------|---------|----------------------------|
+| **Wrong/incorrect CRS metadata** | .prj file exists but has wrong projection | Verify by previewing on map, generate correct .prj |
+| **GeoJSON mislabeled as WGS84** | Projected coordinates but claims WGS84 per spec | Detect coordinate patterns, suggest actual CRS |
+| **Corrupted/empty .prj files** | File exists but is 0 bytes or malformed | Extract CRS from coordinates, generate valid .prj |
+| **GeoTIFF with bad embedded CRS** | Metadata exists but is wrong | Verify extent on map, identify likely CRS |
+| **Legacy data, undocumented projections** | Old data with no CRS info | Rank candidates with confidence scores |
+| **Software assigning wrong defaults** | Tool defaults to previous CRS | Independent verification without desktop GIS |
+
+**Key insight:** The problem is NOT just "missing .prj files" - the .prj often EXISTS but contains WRONG information. Projection Finder helps users verify CRS is correct and fix it when it's not.
 
 ## Quick Reference
 

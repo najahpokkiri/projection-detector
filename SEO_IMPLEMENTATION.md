@@ -26,12 +26,14 @@ Based on consultations with Gemini 2.5 Pro and Gemini 3 Pro Preview (as $500K SE
 - [ ] Include both "projection" AND "CRS" terminology in content
 
 ### 3. Target Keywords in Content
-- [ ] "Find projection of shapefile"
-- [ ] "Missing .prj file"
-- [ ] "Detect GeoTIFF projection"
-- [ ] "EPSG code finder"
-- [ ] "Unknown coordinate system"
-- [ ] "Coordinate Reference System (CRS)"
+- [x] "Find projection of shapefile"
+- [x] "Wrong projection / incorrect CRS" ✅ NEW PRIORITY
+- [x] "Fix .prj file"
+- [x] "Verify CRS is correct"
+- [x] "GeoJSON wrong coordinates / wrong location"
+- [x] "Detect GeoTIFF projection"
+- [x] "EPSG code finder"
+- [x] "Coordinate Reference System (CRS)"
 
 ### 4. Feature Enhancements for SEO Value
 - [ ] Output EPSG code prominently
@@ -88,22 +90,33 @@ Content: "View on epsg.io" link when EPSG code is detected
 
 ## Search Queries to Target
 
-### High-Intent "Panic" Queries
+### High-Intent "Panic" Queries (Updated Dec 2024)
+**Wrong/Incorrect Projection (Primary Focus):**
+- Shapefile showing in wrong location
+- GIS data wrong position on map
+- Wrong projection in QGIS/ArcGIS
+- Fix incorrect .prj file
+- Shapefile CRS is wrong
+- GeoJSON coordinates in meters not degrees
+
+**Missing/Unknown Projection (Secondary):**
 - Recover missing .prj file shapefile
 - Identify unknown coordinate system shapefile
 - Fix undefined spatial reference error
-- Shapefile projection is unknown
 
 ### Tool Queries
 - Online projection detector
-- Check shapefile projection online
+- Verify shapefile projection online
+- Check if .prj file is correct
 - GeoTIFF metadata viewer online
 - Extract EPSG from prj file
 
 ### Informational (Blog Content Later)
+- Why is my shapefile in the wrong location
+- How to verify projection is correct
 - What is a .prj file
-- How to fix missing projection error
 - WGS84 vs NAD83 explained
+- GeoJSON projection problems
 
 ---
 
@@ -120,6 +133,10 @@ Content: "View on epsg.io" link when EPSG code is detected
 | 2025-12-28 | Add file-type H2s | ✅ Done |
 | 2025-12-28 | Add epsg.io link | ✅ Done |
 | 2025-12-28 | Bridge CRS/Projection terminology | ✅ Done |
+| 2025-12-28 | **Reframe messaging: wrong projection (not just missing)** | ✅ Done |
+| 2025-12-28 | Update meta tags for "verify" and "fix" keywords | ✅ Done |
+| 2025-12-28 | Add FAQ questions about wrong projections | ✅ Done |
+| 2025-12-28 | Add Axis Spatial CTAs with UTM tracking | ✅ Done |
 
 ---
 

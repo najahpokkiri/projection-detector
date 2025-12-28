@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react'
 import { clsx } from 'clsx'
+import { LoadingMessage } from './AxisSpatialCTA'
 
 interface FileDropzoneProps {
   onFileSelect: (file: File) => void
@@ -161,6 +162,8 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
                 style={{ animationDelay: '0.4s' }}
               />
             </div>
+
+            <LoadingMessage />
           </div>
         ) : (
           <>

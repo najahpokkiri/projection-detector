@@ -15,14 +15,29 @@ interface FAQItem {
 
 const faqItems: FAQItem[] = [
   {
+    question: 'Why is my GIS data showing in the wrong location?',
+    answer:
+      'This usually means the coordinate reference system (CRS) is wrong or missing. Common causes: the .prj file has incorrect projection info, GeoJSON with projected coordinates mislabeled as WGS84, or software defaulting to the wrong CRS. Projection Finder helps you identify the correct CRS by analyzing coordinates and previewing on a map.',
+  },
+  {
+    question: 'How do I verify if my .prj file is correct?',
+    answer:
+      'Upload your shapefile to Projection Finder. We extract the CRS from the .prj file and preview your data on a map. If features appear in the wrong location, the .prj is incorrect. You can then select the correct CRS from our suggestions and download a corrected .prj file.',
+  },
+  {
     question: 'What is a .prj file?',
     answer:
-      'A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS) used by the spatial data. Without a .prj file, GIS software cannot properly display or analyze the shapefile location.',
+      'A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS). Problems occur when the .prj is missing, empty, or contains wrong projection info—all of which Projection Finder can help diagnose and fix.',
   },
   {
     question: 'How does Projection Finder detect the projection?',
     answer:
-      'Projection Finder analyzes the metadata embedded in your GIS files (like GeoTIFF GeoKeys or GeoJSON CRS properties). When metadata is missing, it examines the coordinate values and spatial extent to suggest the most likely projection (also called Coordinate Reference System or CRS) from thousands of known EPSG codes.',
+      'Projection Finder analyzes embedded metadata (GeoTIFF GeoKeys, .prj files, GeoJSON CRS). When metadata is missing or appears wrong, we analyze coordinate ranges and test transformations against known projections. You can verify results by previewing on a map before exporting.',
+  },
+  {
+    question: 'My GeoJSON coordinates are in meters, not degrees. What happened?',
+    answer:
+      'Your GeoJSON likely contains projected coordinates (like UTM or State Plane) but is mislabeled or missing CRS info. Per the GeoJSON spec, coordinates should be WGS84, but many tools export projected data incorrectly. Projection Finder detects this and suggests the actual CRS based on coordinate patterns.',
   },
   {
     question: 'Is my data secure?',
@@ -32,7 +47,7 @@ const faqItems: FAQItem[] = [
   {
     question: 'What file types are supported?',
     answer:
-      'Projection Finder supports Shapefiles (as .zip archives), GeoTIFF, GeoJSON, and CSV files with coordinate columns. GeoPackage support is coming soon.',
+      'Projection Finder supports Shapefiles (as .zip archives), GeoTIFF, GeoJSON, CSV files with coordinate columns, and Excel spreadsheets (XLSX). GeoPackage support is coming soon.',
   },
   {
     question: 'What is an EPSG code?',
@@ -40,9 +55,9 @@ const faqItems: FAQItem[] = [
       'EPSG codes are unique identifiers for coordinate reference systems maintained by the EPSG Geodetic Parameter Dataset. For example, EPSG:4326 is WGS84 (GPS coordinates), and EPSG:3857 is Web Mercator (used by Google Maps). Projection Finder outputs the EPSG code so you can use it in QGIS, ArcGIS, PostGIS, and other GIS tools.',
   },
   {
-    question: 'What is the difference between a projection and a CRS?',
+    question: 'What does FOUND vs GUESSED mean?',
     answer:
-      'A Coordinate Reference System (CRS) defines how coordinates relate to locations on Earth. A projection is a method for converting 3D Earth coordinates to a 2D map. In practice, GIS professionals often use "projection" to mean CRS. Projection Finder detects the full CRS, including datum and projection parameters.',
+      'FOUND means we extracted the CRS from file metadata (like a .prj file or GeoTIFF GeoKeys)—this is deterministic. GUESSED means metadata was missing or appeared incorrect, so we inferred the likely CRS from coordinate analysis—you should verify on the map preview before using.',
   },
 ]
 
