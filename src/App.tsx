@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
@@ -354,6 +355,7 @@ function App() {
           </p>
         </div>
       </footer>
+      <Analytics />
     </div>
   )
 }
