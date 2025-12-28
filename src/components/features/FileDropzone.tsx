@@ -99,7 +99,7 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
           'relative cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed bg-white p-16 text-center shadow-sm transition-all duration-300',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2',
           isDragOver
-            ? 'scale-[1.02] border-teal-400 bg-teal-50'
+            ? 'dropzone-active scale-[1.02] border-teal-400 bg-teal-50 shadow-lg shadow-teal-500/10'
             : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50',
           isLoading && 'pointer-events-none'
         )}
@@ -133,6 +133,15 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
             </div>
             <p className="font-display mt-6 text-xl text-slate-800">Analyzing File</p>
             <p className="mt-2 text-sm text-slate-500">Detecting coordinate reference system...</p>
+
+            {/* Coordinate stream animation */}
+            <div className="mt-4 flex flex-col items-center gap-1 overflow-hidden">
+              <span className="coord-stream">[-122.4194, 37.7749]</span>
+              <span className="coord-stream">[139.6917, 35.6895]</span>
+              <span className="coord-stream">[-0.1276, 51.5074]</span>
+              <span className="coord-stream">[151.2093, -33.8688]</span>
+            </div>
+
             <div className="mt-4 flex items-center gap-2">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-500" />
               <span

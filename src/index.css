@@ -20,7 +20,8 @@
   --slate-800: #1e293b;
   --slate-900: #0f172a;
 
-  /* Accent colors - survey/cartographic */
+  /* Accent colors - survey/cartographic (darkened for better contrast) */
+  --teal-700: #0f766e;
   --teal-600: #0d9488;
   --teal-500: #14b8a6;
   --teal-400: #2dd4bf;
@@ -445,4 +446,164 @@ body {
   height: 3px;
   background: linear-gradient(90deg, var(--teal-500), var(--teal-400));
   border-radius: 2px;
+}
+
+/* Marching ants animation for dropzone */
+@keyframes marchingAnts {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -20;
+  }
+}
+
+.dropzone-active {
+  animation: dropzonePulse 1s ease-in-out infinite;
+}
+
+@keyframes dropzonePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    border-color: var(--teal-400);
+  }
+  50% {
+    transform: scale(1.01);
+    border-color: var(--teal-500);
+  }
+}
+
+/* Marching ants border effect */
+.marching-ants {
+  position: relative;
+}
+
+.marching-ants::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 2px dashed var(--teal-500);
+  border-radius: inherit;
+  animation: marchingAntsDash 0.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes marchingAntsDash {
+  to {
+    stroke-dashoffset: -12px;
+  }
+}
+
+/* Terminal/System log style for EPSG results */
+.terminal-result {
+  font-family: 'JetBrains Mono', monospace;
+  background: linear-gradient(135deg, var(--slate-900), var(--slate-800));
+  color: #4ade80;
+  border: 1px solid var(--slate-700);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.2),
+    0 2px 4px -2px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.terminal-result::before {
+  content: '>';
+  margin-right: 0.5rem;
+  color: var(--teal-400);
+  opacity: 0.7;
+}
+
+/* EPSG pill badge */
+.epsg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.625rem;
+  background: linear-gradient(135deg, var(--teal-600), var(--teal-500));
+  color: white;
+  border-radius: 9999px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.epsg-pill-light {
+  background: rgba(13, 148, 136, 0.1);
+  color: var(--teal-700);
+  border: 1px solid rgba(13, 148, 136, 0.2);
+}
+
+/* Coordinate stream animation */
+@keyframes coordinateStream {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.coord-stream {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--teal-600);
+  animation: coordinateStream 1.5s ease-in-out infinite;
+}
+
+.coord-stream:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.coord-stream:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.coord-stream:nth-child(4) {
+  animation-delay: 0.6s;
+}
+
+/* Enhanced card shadows */
+.card-elevated {
+  background: white;
+  border: 1px solid var(--slate-200);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.05),
+    0 8px 24px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-elevated:hover {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.1),
+    0 8px 16px rgba(0, 0, 0, 0.08),
+    0 16px 32px rgba(0, 0, 0, 0.05);
+  transform: translateY(-2px);
+}
+
+/* Increased section spacing */
+.section-spacing {
+  margin-top: 3rem;
+  margin-bottom: 3rem;
+}
+
+/* Content card with pure white background */
+.content-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 4px 12px rgba(0, 0, 0, 0.04);
 }

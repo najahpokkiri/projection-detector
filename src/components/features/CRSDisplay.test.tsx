@@ -42,7 +42,9 @@ describe('CRSDisplay', () => {
     it('displays evidence', () => {
       render(<CRSDisplay result={foundResult} />)
 
-      expect(screen.getByText(/crs extracted from file metadata/i)).toBeInTheDocument()
+      // Evidence appears in both terminal header and evidence list
+      const evidenceElements = screen.getAllByText(/crs extracted from file metadata/i)
+      expect(evidenceElements.length).toBeGreaterThan(0)
     })
   })
 

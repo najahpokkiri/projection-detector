@@ -46,49 +46,48 @@ export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRS
       {/* Status Badge */}
       <div className="flex items-center gap-3">
         <StatusBadge status={result.status} />
-        {result.status === 'FOUND' && result.epsg && (
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-lg font-semibold text-slate-800">
-              EPSG:{result.epsg}
-            </span>
-            <a
-              href={`https://epsg.io/${result.epsg}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 ring-1 ring-teal-200 transition-all hover:bg-teal-100 hover:ring-teal-300"
-              title="View full CRS details, WKT, PROJ4, and conversion tools on epsg.io"
-            >
-              <svg
-                className="h-4 w-4 text-teal-500"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
-                />
-              </svg>
-              <span>View on epsg.io</span>
-              <svg
-                className="h-3 w-3 text-teal-400 transition-transform group-hover:translate-x-0.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                />
-              </svg>
-            </a>
-          </div>
-        )}
       </div>
+
+      {/* Terminal-style EPSG Result for FOUND status */}
+      {result.status === 'FOUND' && result.epsg && (
+        <div className="terminal-result flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-lg font-bold">EPSG:{result.epsg}</span>
+            <span className="text-sm text-slate-400">|</span>
+            <span className="text-sm text-slate-300">{result.evidence?.[0] || 'Detected'}</span>
+          </div>
+          <a
+            href={`https://epsg.io/${result.epsg}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-teal-300 transition-all hover:bg-white/20"
+            title="View full CRS details, WKT, PROJ4, and conversion tools on epsg.io"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"
+              />
+            </svg>
+            <span>epsg.io</span>
+            <svg
+              className="h-3 w-3 transition-transform group-hover:translate-x-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
+            </svg>
+          </a>
+        </div>
+      )}
 
       {/* FOUND: Show CRS details and export buttons */}
       {result.status === 'FOUND' && (
@@ -201,7 +200,7 @@ function CandidateItem({
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-medium text-slate-800">EPSG:{candidate.epsg}</span>
+          <span className="epsg-pill">EPSG:{candidate.epsg}</span>
           <a
             href={`https://epsg.io/${candidate.epsg}`}
             target="_blank"

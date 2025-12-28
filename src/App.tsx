@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
@@ -77,6 +77,18 @@ function App() {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [toastType, setToastType] = useState<'success' | 'error'>('success')
+  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 })
+
+  // Parallax effect for background
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      const x = (e.clientX / window.innerWidth - 0.5) * 20
+      const y = (e.clientY / window.innerHeight - 0.5) * 20
+      setMousePosition({ x, y })
+    }
+    window.addEventListener('mousemove', handleMouseMove)
+    return () => window.removeEventListener('mousemove', handleMouseMove)
+  }, [])
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToastMessage(null) // Reset to trigger new toast
@@ -180,7 +192,12 @@ function App() {
   const displayCRS = displayEpsg ? getCRSDefinition(displayEpsg) : undefined
 
   return (
-    <div className="topo-pattern topo-pattern-animated min-h-screen bg-[var(--cream-50)]">
+    <div
+      className="topo-pattern topo-pattern-animated min-h-screen bg-[var(--cream-50)]"
+      style={{
+        backgroundPosition: `${mousePosition.x}px ${mousePosition.y}px, ${mousePosition.x * 0.5}px ${mousePosition.y * 0.5}px, ${mousePosition.x * 0.3}px ${mousePosition.y * 0.3}px`,
+      }}
+    >
       {/* Header */}
       <header className="relative border-b border-slate-200 bg-white/80 backdrop-blur-sm">
         <div className="mx-auto max-w-7xl px-6 py-5">
@@ -470,6 +487,18 @@ function App() {
             <p className="text-sm text-slate-500">
               <span className="text-teal-500">●</span> All processing happens locally in your
               browser — files never leave your device.
+            </p>
+            {/* Source of Truth badge */}
+            <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 font-mono text-xs text-slate-500">
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                />
+              </svg>
+              Data sourced from EPSG Registry & PROJ
             </p>
             <p className="text-sm text-slate-400">
               A free tool by{' '}
