@@ -121,8 +121,126 @@ Content: "View on epsg.io" link when EPSG code is detected
 | 2025-12-28 | Add epsg.io link | ✅ Done |
 | 2025-12-28 | Bridge CRS/Projection terminology | ✅ Done |
 
+---
+
 ## Future Feature: Reproject & Save
-User feedback: The tool detects projections but doesn't allow saving files with the correct projection or reprojecting to a different CRS. This would complete the workflow for users with missing .prj files or wrong projections. Consider adding:
-- "Save with projection" for files missing CRS metadata
-- "Reproject to WGS84" export option
-- Support for other target CRS via EPSG selection
+
+**User feedback**: The tool detects projections but doesn't allow saving files with the correct projection or reprojecting to a different CRS. This would complete the workflow for users with missing .prj files or wrong projections.
+
+### What Users Want
+1. **"Save with projection"** - Assign a CRS to files missing metadata
+2. **"Reproject to WGS84"** - Transform coordinates to standard CRS for sharing
+3. **"Custom target CRS"** - Reproject to any EPSG code
+
+---
+
+### Technical Feasibility by Format
+
+#### ✅ VECTOR FORMATS (GeoJSON, Shapefile, CSV) - HIGHLY FEASIBLE
+
+**How it works**: proj4js (already in our codebase) transforms coordinates mathematically:
+```typescript
+// Already implemented in transformService.ts
+proj4(`EPSG:${sourceEPSG}`, 'EPSG:4326', [x, y])
+```
+
+**Implementation approach**:
+- Parse file → Extract coordinates → Transform with proj4js → Re-serialize to format
+- Shapefile: Parse with shpjs → Transform → Export as GeoJSON (can't write .shp in browser)
+- GeoJSON: Direct coordinate transformation → Export
+- CSV: Parse → Transform coordinate columns → Re-export CSV
+
+**Limitations**:
+- Floating-point precision (40.99999999999986 vs 41.0)
+- NAD27↔NAD83 requires NTv2 grid files for sub-meter accuracy (~10-20MB bundle size)
+- Can't export Shapefile format from browser (would export as GeoJSON with embedded CRS)
+
+---
+
+#### ⚠️ RASTER FORMATS (GeoTIFF) - CHALLENGING
+
+**Why rasters are harder**:
+Unlike vectors where you just transform coordinate pairs, raster reprojection requires:
+
+1. **Pixel resampling**: Output grid won't align with input grid
+2. **Interpolation**: Estimate values at non-integer coordinates
+3. **Memory**: A 12,000×12,000 image = ~1.7GB raw, exceeds browser limits
+
+**Interpolation methods**:
+| Method | Best For | Quality |
+|--------|----------|---------|
+| Nearest Neighbor | Categorical data (land cover) | Preserves values, pixelated |
+| Bilinear | Continuous data (elevation, imagery) | Smooth, some blurring |
+| Cubic | Noisy data (SAR) | Smoothest, best noise reduction |
+
+**Current JavaScript libraries**:
+- **geotiff.js**: Parse only, NO reprojection capability
+- **geowarp**: Low-level raster reprojection, experimental, <50MB files only
+- **OpenLayers**: Canvas-based triangle reprojection for display (not export)
+
+**Browser memory limits**:
+| Browser | Limit |
+|---------|-------|
+| Chrome/Edge | 1-4 GB per tab |
+| Firefox | 2-4 GB per tab |
+| Safari | 1-2 GB per tab |
+
+**Recommendation**:
+- Phase 1: Detect CRS only, show bounds preview in WGS84
+- Phase 2: Integrate geowarp for small files (<50MB)
+- Phase 3: Offer optional server-side reprojection for large files
+
+---
+
+#### ⚠️ GEOPACKAGE - FEASIBLE (Read-only)
+
+**Parsing**: geopackage-js uses sql.js (WASM SQLite) to read .gpkg in browser
+**Reprojection**: Extract vectors → proj4js transformation → Export as GeoJSON
+**Overhead**: sql.js adds ~500KB to bundle
+
+---
+
+### Implementation Phases
+
+**Phase 1 - MVP (Browser-only)**
+- [ ] Add "Export as WGS84 GeoJSON" for all vector formats
+- [ ] Add "Download .prj file" for detected/selected CRS (already done)
+- [ ] Add "Assign CRS" dropdown for files with UNKNOWN status
+- [ ] GeoTIFF: Show reprojected bounds only, no pixel transformation
+
+**Phase 2 - Enhanced**
+- [ ] Add custom target CRS selector (EPSG code input)
+- [ ] Integrate geowarp for small GeoTIFF reprojection (<50MB)
+- [ ] Add memory usage warnings for large files
+- [ ] Support GeoPackage vector extraction
+
+**Phase 3 - Advanced**
+- [ ] Bundle NAD27/NAD83 grid shift files for accurate transforms
+- [ ] Cloud Optimized GeoTIFF (COG) streaming support
+- [ ] Optional server-side fallback for large raster reprojection
+
+---
+
+### Key Libraries
+
+| Library | Purpose | Status |
+|---------|---------|--------|
+| proj4js | Coordinate transformation | ✅ Already using |
+| shpjs | Shapefile parsing | ✅ Already using |
+| geotiff.js | GeoTIFF parsing | ✅ Already using |
+| geowarp | Raster reprojection | 🔄 Evaluate for Phase 2 |
+| geopackage-js | GeoPackage parsing | 🔄 Evaluate for Phase 2 |
+
+---
+
+### Why We Can't Fully Reproject GeoTIFFs (Yet)
+
+1. **No browser library exists** for production-ready raster reprojection
+2. **Memory constraints** - large imagery exceeds browser tab limits
+3. **Computational intensity** - pixel-by-pixel resampling is slow without GPU
+4. **Export format** - can't write GeoTIFF from browser (would need to offer PNG/JPEG with world file)
+
+**Workaround options**:
+- Suggest users use QGIS/GDAL for raster reprojection
+- Offer server-side processing (breaks our "100% browser" promise)
+- Only support small files with geowarp
