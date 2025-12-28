@@ -398,7 +398,11 @@ function validateAndCleanPrjContent(content: string): string | null {
   if (cleaned.charCodeAt(0) === 0xfeff) {
     cleaned = cleaned.slice(1) // Remove UTF-16/UTF-8 BOM
   }
-  if (cleaned.charCodeAt(0) === 0xef && cleaned.charCodeAt(1) === 0xbb && cleaned.charCodeAt(2) === 0xbf) {
+  if (
+    cleaned.charCodeAt(0) === 0xef &&
+    cleaned.charCodeAt(1) === 0xbb &&
+    cleaned.charCodeAt(2) === 0xbf
+  ) {
     cleaned = cleaned.slice(3) // Remove UTF-8 BOM (as bytes)
   }
 

@@ -46,8 +46,9 @@ describe('XLSX Parser', () => {
       const result = await parseXLSX(mockData)
 
       expect(result.format).toBe('xlsx')
-      expect(result.features?.features).toHaveLength(2)
-      const geometry = result.features?.features[0].geometry as GeoJSON.Point
+      expect(result.features).toBeDefined()
+      expect(result.features!.features).toHaveLength(2)
+      const geometry = result.features!.features[0].geometry as GeoJSON.Point
       expect(geometry.coordinates).toEqual([-0.1278, 51.5074])
     })
 
@@ -96,7 +97,8 @@ describe('XLSX Parser', () => {
 
       const result = await parseXLSX(mockData)
 
-      expect(result.features?.features[0].properties).toEqual({
+      expect(result.features).toBeDefined()
+      expect(result.features!.features[0].properties).toEqual({
         name: 'Hospital A',
         category: 'Medical',
       })
@@ -124,7 +126,8 @@ describe('XLSX Parser', () => {
 
       const result = await parseXLSX(mockData)
 
-      expect(result.features?.features).toHaveLength(2)
+      expect(result.features).toBeDefined()
+      expect(result.features!.features).toHaveLength(2)
     })
 
     it('includes metadata with row count and columns', async () => {
@@ -148,7 +151,7 @@ describe('XLSX Parser', () => {
  */
 function createMockXLSX(data: (string | number)[][]): ArrayBuffer {
   // We need to import xlsx to create test data
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
   const XLSX = require('xlsx')
 
   const worksheet = XLSX.utils.aoa_to_sheet(data)

@@ -222,7 +222,8 @@ describe('Shapefile Parser', () => {
     })
 
     it('accepts valid GEOGCS WKT', () => {
-      const wkt = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]]]'
+      const wkt =
+        'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]]]'
       expect(validateAndCleanPrjContent(wkt)).toBe(wkt)
     })
 

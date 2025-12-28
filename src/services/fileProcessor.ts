@@ -15,7 +15,14 @@ import { parseXLSX } from '@/services/parsers/xlsxParser'
 /**
  * Supported file types
  */
-export type FileType = 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv' | 'xlsx' | 'unknown'
+export type FileType =
+  | 'shapefile'
+  | 'geojson'
+  | 'geotiff'
+  | 'geopackage'
+  | 'csv'
+  | 'xlsx'
+  | 'unknown'
 
 /**
  * Detect file type from file extension and MIME type
