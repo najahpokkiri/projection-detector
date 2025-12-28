@@ -5,10 +5,11 @@ import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
 import { MapPreview } from '@/components/features/MapPreview'
-import { transformFeaturesToWGS84 } from '@/services/transformService'
+import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
 import {
   downloadPrjFile,
   downloadCaseReport,
+  downloadGeoJSON,
   getWKT,
   getProj4,
   copyWKT,
@@ -129,6 +130,16 @@ function App() {
     }
   }, [result, fileName, selectedCandidate])
 
+  const handleDownloadGeoJSON = useCallback(() => {
+    if (result && fileName) {
+      const epsg = result.crs.epsg ?? selectedCandidate?.epsg
+      if (epsg) {
+        const success = downloadGeoJSON(result, fileName, epsg)
+        showFeedback(success ? 'Downloaded GeoJSON (WGS84)' : 'Failed to export')
+      }
+    }
+  }, [result, fileName, selectedCandidate])
+
   // Get features for map preview
   const previewFeatures = result?.features
     ? result.crs.status === 'FOUND' && result.crs.epsg
@@ -136,6 +147,15 @@ function App() {
       : selectedCandidate
         ? transformFeaturesToWGS84(result.features, selectedCandidate.epsg)
         : result.features
+    : undefined
+
+  // Transform bbox to WGS84 for map display
+  const previewBBox = result?.bbox
+    ? result.crs.status === 'FOUND' && result.crs.epsg
+      ? transformBBoxToWGS84(result.bbox, result.crs.epsg)
+      : selectedCandidate
+        ? transformBBoxToWGS84(result.bbox, selectedCandidate.epsg)
+        : result.bbox
     : undefined
 
   // Get CRS info for display
@@ -154,10 +174,11 @@ function App() {
               </div>
               <div>
                 <h1 className="font-display text-2xl tracking-tight text-slate-800">
-                  Projection Detector
+                  Projection Finder
                 </h1>
                 <p className="text-sm text-slate-500">
-                  CRS detection for GIS files <span className="text-teal-600">— browser-only</span>
+                  Find the projection of Shapefiles, GeoTIFFs & GeoJSON{' '}
+                  <span className="text-teal-600">— 100% in-browser</span>
                 </p>
               </div>
             </div>
@@ -202,7 +223,12 @@ function App() {
                     <DocumentIcon />
                   </div>
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-800">{fileName}</h2>
+                    <h2
+                      className="max-w-xs truncate text-lg font-semibold text-slate-800 sm:max-w-sm md:max-w-md lg:max-w-lg"
+                      title={fileName ?? undefined}
+                    >
+                      {fileName}
+                    </h2>
                     <div className="flex items-center gap-3 text-sm text-slate-500">
                       <span className="font-mono text-xs uppercase tracking-wider text-teal-600">
                         {result.format}
@@ -239,6 +265,32 @@ function App() {
               </div>
             </div>
 
+            {/* Empty features warning */}
+            {result.features && result.features.features.length === 0 && (
+              <div className="animate-fade-in flex items-start gap-3 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+                <svg
+                  className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-500"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
+                  />
+                </svg>
+                <div>
+                  <p className="font-medium text-amber-800">No features found</p>
+                  <p className="text-sm text-amber-700">
+                    This file contains no geometry features to analyze. The CRS cannot be detected
+                    from coordinates without features.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Main Grid */}
             <div className="grid gap-6 lg:grid-cols-2">
               {/* CRS Detection Result */}
@@ -262,10 +314,25 @@ function App() {
                     Map Preview
                   </h3>
                 </div>
-                <MapPreview features={previewFeatures} bbox={result.bbox} isLoading={isLoading} />
+                <MapPreview
+                  features={previewFeatures}
+                  bbox={previewBBox}
+                  isLoading={isLoading}
+                  isRaster={result.format === 'geotiff'}
+                  rasterDimensions={
+                    result.format === 'geotiff' &&
+                    typeof result.metadata?.width === 'number' &&
+                    typeof result.metadata?.height === 'number'
+                      ? {
+                          width: result.metadata.width,
+                          height: result.metadata.height as number,
+                        }
+                      : undefined
+                  }
+                />
                 {displayCRS && (
                   <p className="mt-3 text-center font-mono text-xs text-slate-500">
-                    Transformed to WGS84 from{' '}
+                    {result.format === 'geotiff' ? 'Raster extent' : 'Transformed to WGS84 from'}{' '}
                     <span className="text-teal-600">EPSG:{displayEpsg}</span>
                   </p>
                 )}
@@ -313,6 +380,16 @@ function App() {
                   <DocumentIcon />
                   Download Report
                 </button>
+
+                {result.features && (result.crs.epsg || selectedCandidate?.epsg) && (
+                  <button
+                    onClick={handleDownloadGeoJSON}
+                    className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
+                  >
+                    <DownloadIcon />
+                    Export GeoJSON (WGS84)
+                  </button>
+                )}
               </div>
 
               {/* Copy feedback toast */}

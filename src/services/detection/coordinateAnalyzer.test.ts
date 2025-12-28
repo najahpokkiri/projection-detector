@@ -276,5 +276,32 @@ describe('CoordinateAnalyzer', () => {
       const coords = extractCoordinates(geojson)
       expect(coords).toHaveLength(2)
     })
+
+    it('skips features with null geometry', () => {
+      const geojson: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { name: 'valid' },
+            geometry: { type: 'Point', coordinates: [10, 20] },
+          },
+          {
+            type: 'Feature',
+            properties: { name: 'null geometry' },
+            geometry: null as unknown as GeoJSON.Geometry,
+          },
+          {
+            type: 'Feature',
+            properties: { name: 'another valid' },
+            geometry: { type: 'Point', coordinates: [30, 40] },
+          },
+        ],
+      }
+      const coords = extractCoordinates(geojson)
+      expect(coords).toHaveLength(2)
+      expect(coords).toContainEqual([10, 20])
+      expect(coords).toContainEqual([30, 40])
+    })
   })
 })

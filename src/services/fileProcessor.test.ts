@@ -38,8 +38,13 @@ describe('fileProcessor', () => {
       expect(detectFileType(file)).toBe('geopackage')
     })
 
-    it('returns unknown for unsupported extensions', () => {
+    it('detects csv from .csv extension', () => {
       const file = new File([], 'test.csv', { type: 'text/csv' })
+      expect(detectFileType(file)).toBe('csv')
+    })
+
+    it('returns unknown for unsupported extensions', () => {
+      const file = new File([], 'test.xyz', { type: '' })
       expect(detectFileType(file)).toBe('unknown')
     })
 

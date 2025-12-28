@@ -5,7 +5,7 @@ import App from '../App'
 describe('App', () => {
   it('renders the main heading', () => {
     render(<App />)
-    expect(screen.getByText('Projection Detector')).toBeInTheDocument()
+    expect(screen.getByText('Projection Finder')).toBeInTheDocument()
   })
 
   it('shows file drop instructions', () => {
@@ -15,10 +15,12 @@ describe('App', () => {
 
   it('displays supported formats', () => {
     render(<App />)
-    expect(screen.getByText('Shapefile')).toBeInTheDocument()
+    expect(screen.getByText('Shapefile (.zip)')).toBeInTheDocument()
     expect(screen.getByText('GeoTIFF')).toBeInTheDocument()
     expect(screen.getByText('GeoJSON')).toBeInTheDocument()
-    expect(screen.getByText('GeoPackage')).toBeInTheDocument()
+    expect(screen.getByText('CSV')).toBeInTheDocument()
+    // GeoPackage shows with "(soon)" indicator
+    expect(screen.getByText(/GeoPackage/)).toBeInTheDocument()
   })
 
   it('shows privacy message', () => {

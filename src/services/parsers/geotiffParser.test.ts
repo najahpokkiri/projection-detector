@@ -369,4 +369,136 @@ describe('GeoTIFF Parser', () => {
       )
     })
   })
+
+  describe('Bbox-based CRS detection for files without GeoKeys', () => {
+    it('returns GUESSED status with candidates when no GeoKeys but bbox looks like meters', async () => {
+      const geotiff = await import('geotiff')
+
+      // Gaza-like coordinates in projected CRS (Israel Transverse Mercator or similar)
+      const mockImage = {
+        getBoundingBox: () => [3110500, 3786800, 3137900, 3830000],
+        getResolution: () => [100, -100],
+        getWidth: () => 274,
+        getHeight: () => 432,
+        getGeoKeys: () => ({}), // No GeoKeys
+        getFileDirectory: () => ({
+          ImageWidth: 274,
+          ImageLength: 432,
+          BitsPerSample: [32],
+          SamplesPerPixel: 1,
+        }),
+      }
+
+      const mockTiff = {
+        getImage: vi.fn().mockResolvedValue(mockImage),
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue(mockTiff as any)
+
+      const result = await parseGeoTiff(new ArrayBuffer(100))
+
+      expect(result.crs.status).toBe('GUESSED')
+      expect(result.crs.candidates).toBeDefined()
+      expect(result.crs.candidates!.length).toBeGreaterThan(0)
+      expect(result.crs.evidence).toContainEqual(
+        expect.stringMatching(/coordinates.*projected|meters/i)
+      )
+    })
+
+    it('returns FOUND with WGS84 when bbox looks like degrees', async () => {
+      const geotiff = await import('geotiff')
+
+      // Typical WGS84 bbox
+      const mockImage = {
+        getBoundingBox: () => [34.2, 31.2, 35.5, 32.5],
+        getResolution: () => [0.01, -0.01],
+        getWidth: () => 130,
+        getHeight: () => 130,
+        getGeoKeys: () => ({}), // No GeoKeys
+        getFileDirectory: () => ({
+          ImageWidth: 130,
+          ImageLength: 130,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+        }),
+      }
+
+      const mockTiff = {
+        getImage: vi.fn().mockResolvedValue(mockImage),
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue(mockTiff as any)
+
+      const result = await parseGeoTiff(new ArrayBuffer(100))
+
+      expect(result.crs.status).toBe('FOUND')
+      expect(result.crs.epsg).toBe(4326)
+      expect(result.crs.evidence).toContainEqual(expect.stringMatching(/degrees|WGS84|geographic/i))
+    })
+
+    it('generates CRS candidates based on bbox coordinate ranges', async () => {
+      const geotiff = await import('geotiff')
+
+      // British National Grid-like coordinates
+      const mockImage = {
+        getBoundingBox: () => [400000, 100000, 450000, 150000],
+        getResolution: () => [10, -10],
+        getWidth: () => 5000,
+        getHeight: () => 5000,
+        getGeoKeys: () => ({}), // No GeoKeys
+        getFileDirectory: () => ({
+          ImageWidth: 5000,
+          ImageLength: 5000,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+        }),
+      }
+
+      const mockTiff = {
+        getImage: vi.fn().mockResolvedValue(mockImage),
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue(mockTiff as any)
+
+      const result = await parseGeoTiff(new ArrayBuffer(100))
+
+      expect(result.crs.status).toBe('GUESSED')
+      expect(result.crs.candidates).toBeDefined()
+      // Should have British National Grid as a candidate
+      const bngCandidate = result.crs.candidates!.find((c) => c.epsg === 27700)
+      expect(bngCandidate).toBeDefined()
+    })
+
+    it('includes bbox info in evidence', async () => {
+      const geotiff = await import('geotiff')
+
+      const mockImage = {
+        getBoundingBox: () => [500000, 5500000, 600000, 5600000],
+        getResolution: () => [10, -10],
+        getWidth: () => 10000,
+        getHeight: () => 10000,
+        getGeoKeys: () => ({}),
+        getFileDirectory: () => ({
+          ImageWidth: 10000,
+          ImageLength: 10000,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+        }),
+      }
+
+      const mockTiff = {
+        getImage: vi.fn().mockResolvedValue(mockImage),
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue(mockTiff as any)
+
+      const result = await parseGeoTiff(new ArrayBuffer(100))
+
+      expect(result.crs.evidence).toContainEqual(expect.stringMatching(/bounding box/i))
+    })
+  })
 })

@@ -127,4 +127,41 @@ describe('MapPreview', () => {
 
     expect(screen.getByText(/3 features/i)).toBeInTheDocument()
   })
+
+  describe('Raster/Bbox Only Preview', () => {
+    it('renders map with bbox rectangle when only bbox is provided (raster files)', () => {
+      const bbox: [number, number, number, number] = [-1, 50, 1, 52]
+      render(<MapPreview bbox={bbox} isRaster />)
+
+      expect(screen.getByTestId('map-container')).toBeInTheDocument()
+      expect(screen.getByTestId('rectangle')).toBeInTheDocument()
+    })
+
+    it('does not render GeoJSON layer for raster files', () => {
+      const bbox: [number, number, number, number] = [-1, 50, 1, 52]
+      render(<MapPreview bbox={bbox} isRaster />)
+
+      expect(screen.queryByTestId('geojson-layer')).not.toBeInTheDocument()
+    })
+
+    it('shows raster dimensions when provided', () => {
+      const bbox: [number, number, number, number] = [-1, 50, 1, 52]
+      render(<MapPreview bbox={bbox} isRaster rasterDimensions={{ width: 274, height: 432 }} />)
+
+      expect(screen.getByText(/274 × 432/i)).toBeInTheDocument()
+    })
+
+    it('shows empty state when no features and no bbox', () => {
+      render(<MapPreview />)
+
+      expect(screen.getByText(/drop a file to preview/i)).toBeInTheDocument()
+    })
+
+    it('shows "raster extent" label when isRaster is true', () => {
+      const bbox: [number, number, number, number] = [-1, 50, 1, 52]
+      render(<MapPreview bbox={bbox} isRaster />)
+
+      expect(screen.getByText(/raster extent/i)).toBeInTheDocument()
+    })
+  })
 })

@@ -10,6 +10,7 @@
 
 import type { ParseResult, CRSCandidate } from '@/types'
 import { getCRSDefinition } from '@/crs/registry'
+import { transformFeaturesToWGS84 } from './transformService'
 
 /**
  * Copy text to clipboard
@@ -191,6 +192,7 @@ export interface ExportOptions {
   canCopyProj4: boolean
   canDownloadPrj: boolean
   canDownloadReport: boolean
+  canDownloadGeoJSON: boolean
 }
 
 export function getExportOptions(
@@ -204,11 +206,16 @@ export function getExportOptions(
     Boolean(result.crs.proj4) ||
     Boolean(selectedCandidate && getCRSDefinition(selectedCandidate.epsg)?.proj4)
 
+  // Can export GeoJSON if we have features and a known CRS
+  const hasFeatures = Boolean(result.features && result.features.features.length > 0)
+  const hasEpsg = Boolean(result.crs.epsg || selectedCandidate?.epsg)
+
   return {
     canCopyWKT: hasWKT,
     canCopyProj4: hasProj4,
     canDownloadPrj: hasWKT,
     canDownloadReport: true,
+    canDownloadGeoJSON: hasFeatures && hasEpsg,
   }
 }
 
@@ -239,4 +246,41 @@ export function getProj4(
     return getCRSDefinition(selectedCandidate.epsg)?.proj4
   }
   return undefined
+}
+
+/**
+ * Generate GeoJSON with coordinates transformed to WGS84
+ */
+export function generateGeoJSONExport(
+  result: ParseResult,
+  sourceEPSG?: number
+): GeoJSON.FeatureCollection | null {
+  // Need features and a source CRS to transform
+  if (!result.features || !sourceEPSG) {
+    return null
+  }
+
+  // Transform features to WGS84
+  return transformFeaturesToWGS84(result.features, sourceEPSG)
+}
+
+/**
+ * Download GeoJSON file with coordinates transformed to WGS84
+ */
+export function downloadGeoJSON(
+  result: ParseResult,
+  fileName: string,
+  sourceEPSG?: number
+): boolean {
+  const geojson = generateGeoJSONExport(result, sourceEPSG)
+
+  if (!geojson) {
+    return false
+  }
+
+  const json = JSON.stringify(geojson, null, 2)
+  const baseName = fileName.replace(/\.[^.]+$/, '')
+  downloadFile(json, `${baseName}_wgs84.geojson`, 'application/geo+json')
+
+  return true
 }

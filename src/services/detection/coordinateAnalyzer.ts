@@ -182,6 +182,10 @@ export function extractCoordinates(
 
   for (const feature of geojson.features) {
     if (coords.length >= sampleSize) break
+    // Skip features with null geometry
+    if (feature.geometry === null || feature.geometry === undefined) {
+      continue
+    }
     extractFromGeometry(feature.geometry, coords, sampleSize)
   }
 

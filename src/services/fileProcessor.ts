@@ -9,11 +9,12 @@ import type { ParseResult } from '@/types'
 import { parseShapefile } from '@/services/parsers/shapefileParser'
 import { parseGeoJSON } from '@/services/parsers/geojsonParser'
 import { parseGeoTiff } from '@/services/parsers/geotiffParser'
+import { parseCSV } from '@/services/parsers/csvParser'
 
 /**
  * Supported file types
  */
-export type FileType = 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'unknown'
+export type FileType = 'shapefile' | 'geojson' | 'geotiff' | 'geopackage' | 'csv' | 'unknown'
 
 /**
  * Detect file type from file extension and MIME type
@@ -46,6 +47,11 @@ export function detectFileType(file: File): FileType {
     return 'geopackage'
   }
 
+  // CSV
+  if (name.endsWith('.csv') || type === 'text/csv') {
+    return 'csv'
+  }
+
   return 'unknown'
 }
 
@@ -68,9 +74,12 @@ export async function processFile(file: File): Promise<ParseResult> {
     case 'geopackage':
       throw new Error('GeoPackage support coming soon')
 
+    case 'csv':
+      return processCSVFile(file)
+
     default:
       throw new Error(
-        `Unsupported file type: ${file.name}. Supported formats: Shapefile (.zip), GeoJSON, GeoTIFF`
+        `Unsupported file type: ${file.name}. Supported formats: Shapefile (.zip), GeoJSON, GeoTIFF, CSV`
       )
   }
 }
@@ -97,6 +106,14 @@ async function processGeoJSON(file: File): Promise<ParseResult> {
 async function processGeoTiff(file: File): Promise<ParseResult> {
   const buffer = await file.arrayBuffer()
   return parseGeoTiff(buffer)
+}
+
+/**
+ * Process a CSV file
+ */
+async function processCSVFile(file: File): Promise<ParseResult> {
+  const text = await file.text()
+  return parseCSV(text)
 }
 
 /**

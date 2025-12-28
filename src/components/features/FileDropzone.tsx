@@ -159,12 +159,24 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
               Drop GIS file here or click to browse
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {['Shapefile', 'GeoTIFF', 'GeoJSON', 'GeoPackage'].map((format) => (
+              {[
+                { label: 'Shapefile (.zip)', active: true },
+                { label: 'GeoTIFF', active: true },
+                { label: 'GeoJSON', active: true },
+                { label: 'CSV', active: true },
+                { label: 'GeoPackage', active: false },
+              ].map((format) => (
                 <span
-                  key={format}
-                  className="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs text-slate-600 ring-1 ring-slate-200"
+                  key={format.label}
+                  className={`rounded-full px-3 py-1 font-mono text-xs ring-1 ${
+                    format.active
+                      ? 'bg-slate-100 text-slate-600 ring-slate-200'
+                      : 'bg-slate-50 text-slate-400 ring-slate-100'
+                  }`}
+                  title={format.active ? undefined : 'Coming soon'}
                 >
-                  {format}
+                  {format.label}
+                  {!format.active && <span className="ml-1 text-[10px]">(soon)</span>}
                 </span>
               ))}
             </div>

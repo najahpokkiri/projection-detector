@@ -1,0 +1,6 @@
+# https://whatcrs.com robots.txt
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://whatcrs.com/sitemap.xml

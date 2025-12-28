@@ -11,8 +11,8 @@
  */
 
 import * as GeoTIFF from 'geotiff'
-import type { ParseResult, CRSResult } from '@/types'
-import { getCRSDefinition } from '@/crs/registry'
+import type { ParseResult, CRSResult, CRSCandidate } from '@/types'
+import { getCRSDefinition, CRSRegistry, scoreCRSByCentroid } from '@/crs/registry'
 
 /**
  * GeoKey tag definitions
@@ -43,9 +43,36 @@ export interface GeoKeyInfo {
  * Parse a GeoTIFF from an ArrayBuffer
  */
 export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
-  // Parse the GeoTIFF
-  const tiff = await GeoTIFF.fromArrayBuffer(buffer)
-  const image = await tiff.getImage()
+  let tiff, image
+
+  // Parse the GeoTIFF with user-friendly error handling
+  try {
+    tiff = await GeoTIFF.fromArrayBuffer(buffer)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    // Handle common GeoTIFF parsing errors with user-friendly messages
+    if (message.includes('Offset is outside')) {
+      throw new Error('Invalid or corrupted GeoTIFF file. The file may be incomplete or damaged.')
+    }
+    if (message.includes('Not a TIFF')) {
+      throw new Error(
+        'This file is not a valid TIFF/GeoTIFF. Please ensure you are uploading a GeoTIFF file.'
+      )
+    }
+    throw new Error(`Failed to read GeoTIFF: ${message}`)
+  }
+
+  try {
+    image = await tiff.getImage()
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (message.includes('Offset is outside')) {
+      throw new Error(
+        'Invalid GeoTIFF structure. The file may be corrupted or use an unsupported format.'
+      )
+    }
+    throw new Error(`Failed to read GeoTIFF image data: ${message}`)
+  }
 
   // Extract GeoKeys
   const geoKeys = image.getGeoKeys() as GeoKeys
@@ -99,11 +126,8 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
       ].filter(Boolean),
     }
   } else {
-    // No GeoKeys at all
-    crs = {
-      status: 'UNKNOWN',
-      evidence: ['No GeoKeys found in GeoTIFF - CRS is undefined'],
-    }
+    // No GeoKeys at all - try to infer from bbox
+    crs = inferCRSFromBbox(bbox)
   }
 
   // Extract image metadata
@@ -307,4 +331,177 @@ function getAngularUnit(code?: number): 'degree' | 'unknown' {
     default:
       return 'degree'
   }
+}
+
+/**
+ * Infer CRS from bounding box coordinates when no GeoKeys are present
+ */
+function inferCRSFromBbox(bbox: [number, number, number, number]): CRSResult {
+  const [minX, minY, maxX, maxY] = bbox
+
+  // Check if coordinates look like geographic degrees
+  const looksLikeDegrees =
+    minX >= -180 &&
+    maxX <= 180 &&
+    minY >= -90 &&
+    maxY <= 90 &&
+    Math.abs(minX) < 360 &&
+    Math.abs(minY) < 360
+
+  if (looksLikeDegrees) {
+    const wgs84 = getCRSDefinition(4326)
+    return {
+      status: 'FOUND',
+      epsg: 4326,
+      wkt: wgs84?.wkt,
+      proj4: wgs84?.proj4,
+      evidence: [
+        'Coordinates appear to be in degrees (geographic CRS)',
+        'Assuming WGS84 (EPSG:4326) based on coordinate range',
+        `Bounding box: [${bbox.join(', ')}]`,
+      ],
+    }
+  }
+
+  // Check if coordinates look like projected meters
+  const hasLargeValues =
+    Math.abs(minX) > 1000 || Math.abs(maxX) > 1000 || Math.abs(minY) > 1000 || Math.abs(maxY) > 1000
+
+  if (hasLargeValues) {
+    // Generate CRS candidates based on bbox
+    const candidates = generateCandidatesFromBbox(bbox)
+
+    if (candidates.length > 0) {
+      return {
+        status: 'GUESSED',
+        candidates,
+        evidence: [
+          'Coordinates appear to be projected (meters)',
+          `Bounding box: [${bbox.join(', ')}]`,
+          'No GeoKeys found - generating candidates based on coordinate ranges',
+        ],
+      }
+    }
+  }
+
+  // Cannot determine
+  return {
+    status: 'UNKNOWN',
+    evidence: [
+      'No GeoKeys found in GeoTIFF',
+      `Bounding box: [${bbox.join(', ')}]`,
+      'Could not infer CRS from coordinate values',
+    ],
+  }
+}
+
+/**
+ * Generate CRS candidates based on bounding box
+ */
+function generateCandidatesFromBbox(bbox: [number, number, number, number]): CRSCandidate[] {
+  const registry = new CRSRegistry()
+  const candidates: CRSCandidate[] = []
+
+  // Get all projected CRS and score them
+  const projectedCRS = registry.getByType('projected')
+  const centroid: [number, number] = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2]
+
+  for (const crs of projectedCRS) {
+    const score = scoreCRSForBbox(crs, bbox, centroid)
+    if (score > 0) {
+      candidates.push({
+        epsg: crs.epsg,
+        name: crs.name,
+        score,
+        evidence: generateBboxEvidence(crs, bbox),
+      })
+    }
+  }
+
+  // Sort by score descending and take top 5
+  candidates.sort((a, b) => b.score - a.score)
+  return candidates.slice(0, 5)
+}
+
+/**
+ * Score a CRS based on how well the bbox fits within its bounds
+ */
+function scoreCRSForBbox(
+  crs: ReturnType<typeof getCRSDefinition>,
+  bbox: [number, number, number, number],
+  centroid: [number, number]
+): number {
+  if (!crs) return 0
+
+  const [minX, minY, maxX, maxY] = bbox
+  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
+
+  let score = 0
+
+  // Check if bbox falls within CRS bounds
+  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
+
+  if (withinBounds) {
+    score += 40
+
+    // Centroid-based scoring
+    const centroidScore = scoreCRSByCentroid(crs.epsg, centroid)
+    score += Math.round(centroidScore * 0.25)
+
+    // Bonus for being well within bounds
+    const xRange = crsMaxX - crsMinX
+    const yRange = crsMaxY - crsMinY
+    const dataXRange = maxX - minX
+    const dataYRange = maxY - minY
+
+    if (dataXRange < xRange * 0.5 && dataYRange < yRange * 0.5) {
+      score += 10
+    }
+  }
+
+  // Unit compatibility (assuming meters for now)
+  if (crs.unit === 'metre') {
+    score += 10
+  }
+
+  // Common CRS bonus
+  const commonCRS = [27700, 32632, 32633, 25832, 25833, 2154, 3857]
+  if (commonCRS.includes(crs.epsg)) {
+    score += 5
+  }
+
+  return Math.min(score, 100)
+}
+
+/**
+ * Generate evidence for a CRS candidate based on bbox
+ */
+function generateBboxEvidence(
+  crs: ReturnType<typeof getCRSDefinition>,
+  bbox: [number, number, number, number]
+): string[] {
+  if (!crs) return []
+
+  const evidence: string[] = []
+
+  const [minX, minY, maxX, maxY] = bbox
+  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
+
+  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
+
+  if (withinBounds) {
+    evidence.push(`Coordinates within ${crs.name} bounds`)
+  }
+
+  if (crs.unit === 'metre') {
+    evidence.push('Unit: metres')
+  } else if (crs.unit === 'foot') {
+    evidence.push('Unit: US survey feet')
+  }
+
+  if (crs.region) {
+    evidence.push(`Region: ${crs.region}`)
+  }
+
+  return evidence
 }

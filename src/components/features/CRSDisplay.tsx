@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { clsx } from 'clsx'
 import type { CRSResult, CRSCandidate } from '@/types'
 
@@ -9,11 +9,23 @@ interface CRSDisplayProps {
 }
 
 export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRSDisplayProps) {
-  const handleCopyWKT = useCallback(() => {
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null)
+
+  const showCopyFeedback = useCallback((message: string) => {
+    setCopyFeedback(message)
+    setTimeout(() => setCopyFeedback(null), 2000)
+  }, [])
+
+  const handleCopyWKT = useCallback(async () => {
     if (result.wkt) {
-      navigator.clipboard.writeText(result.wkt)
+      try {
+        await navigator.clipboard.writeText(result.wkt)
+        showCopyFeedback('Copied!')
+      } catch {
+        showCopyFeedback('Failed to copy')
+      }
     }
-  }, [result.wkt])
+  }, [result.wkt, showCopyFeedback])
 
   const handleDownloadPrj = useCallback(() => {
     if (result.wkt) {
@@ -43,13 +55,18 @@ export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRS
       {result.status === 'FOUND' && (
         <div className="space-y-3">
           {/* Export buttons */}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button
               onClick={handleCopyWKT}
               className="btn-primary inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
             >
               Copy WKT
             </button>
+            {copyFeedback && (
+              <span className="animate-fade-in text-sm font-medium text-teal-600">
+                {copyFeedback}
+              </span>
+            )}
             <button
               onClick={handleDownloadPrj}
               className="btn-secondary inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"

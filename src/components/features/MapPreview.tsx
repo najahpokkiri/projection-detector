@@ -19,10 +19,20 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
 
+/**
+ * Raster dimensions for display
+ */
+export interface RasterDimensions {
+  width: number
+  height: number
+}
+
 interface MapPreviewProps {
   features?: GeoJSON.FeatureCollection
   bbox?: [number, number, number, number] // [minX, minY, maxX, maxY]
   isLoading?: boolean
+  isRaster?: boolean // True for raster files (GeoTIFF) - shows bbox only
+  rasterDimensions?: RasterDimensions // Optional dimensions for raster files
 }
 
 /**
@@ -119,8 +129,37 @@ function calculateBounds(features: GeoJSON.FeatureCollection): L.LatLngBoundsExp
   ]
 }
 
-export function MapPreview({ features, bbox, isLoading }: MapPreviewProps) {
+// Maximum features to render on map for performance
+const MAX_PREVIEW_FEATURES = 500
+
+export function MapPreview({
+  features,
+  bbox,
+  isLoading,
+  isRaster,
+  rasterDimensions,
+}: MapPreviewProps) {
   const featureCount = features?.features.length ?? 0
+  const hasFeatures = featureCount > 0
+  const hasBbox = !!bbox
+  const isSampled = featureCount > MAX_PREVIEW_FEATURES
+
+  // Sample features if there are too many to render efficiently
+  const displayFeatures = useMemo(() => {
+    if (!features || featureCount <= MAX_PREVIEW_FEATURES) {
+      return features
+    }
+    // Sample features evenly across the dataset
+    const step = Math.ceil(featureCount / MAX_PREVIEW_FEATURES)
+    const sampled: GeoJSON.Feature[] = []
+    for (let i = 0; i < featureCount && sampled.length < MAX_PREVIEW_FEATURES; i += step) {
+      sampled.push(features.features[i])
+    }
+    return {
+      type: 'FeatureCollection' as const,
+      features: sampled,
+    }
+  }, [features, featureCount])
 
   // Convert bbox to Leaflet bounds format
   const rectangleBounds: [[number, number], [number, number]] | null = useMemo(() => {
@@ -131,8 +170,8 @@ export function MapPreview({ features, bbox, isLoading }: MapPreviewProps) {
     ]
   }, [bbox])
 
-  // No features provided yet
-  if (!features) {
+  // No content provided yet
+  if (!features && !bbox) {
     return (
       <div className="flex h-80 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
         <div className="text-center">
@@ -185,8 +224,8 @@ export function MapPreview({ features, bbox, isLoading }: MapPreviewProps) {
     )
   }
 
-  // No features in the collection
-  if (featureCount === 0) {
+  // No features in the collection and not a raster file with bbox
+  if (!hasFeatures && !hasBbox) {
     return (
       <div className="flex h-80 items-center justify-center rounded-lg border border-gray-200 bg-gray-50">
         <div className="text-center">
@@ -209,7 +248,7 @@ export function MapPreview({ features, bbox, isLoading }: MapPreviewProps) {
     )
   }
 
-  // Render map with features
+  // Render map with features and/or bbox
   return (
     <div className="relative">
       <div className="h-80 overflow-hidden rounded-lg border border-gray-200">
@@ -224,35 +263,47 @@ export function MapPreview({ features, bbox, isLoading }: MapPreviewProps) {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
-          <GeoJSON
-            data={features}
-            style={{
-              color: '#3b82f6',
-              weight: 2,
-              fillColor: '#3b82f6',
-              fillOpacity: 0.2,
-            }}
-          />
-
-          {rectangleBounds && (
-            <Rectangle
-              bounds={rectangleBounds}
-              pathOptions={{
-                color: '#ef4444',
+          {/* Render GeoJSON features if provided (using sampled for performance) */}
+          {hasFeatures && displayFeatures && (
+            <GeoJSON
+              data={displayFeatures}
+              style={{
+                color: '#3b82f6',
                 weight: 2,
-                fillOpacity: 0.1,
-                dashArray: '5, 5',
+                fillColor: '#3b82f6',
+                fillOpacity: 0.2,
               }}
             />
           )}
 
-          <FitBounds features={features} bbox={bbox} />
+          {/* Render bbox rectangle */}
+          {rectangleBounds && (
+            <Rectangle
+              bounds={rectangleBounds}
+              pathOptions={{
+                color: isRaster ? '#f97316' : '#ef4444', // Orange for raster, red for vector bbox
+                weight: 2,
+                fillOpacity: isRaster ? 0.2 : 0.1,
+                dashArray: isRaster ? undefined : '5, 5',
+              }}
+            />
+          )}
+
+          <FitBounds features={displayFeatures} bbox={bbox} />
         </MapContainer>
       </div>
 
-      {/* Feature count overlay */}
+      {/* Info overlay */}
       <div className="absolute bottom-2 right-2 rounded bg-white px-2 py-1 text-xs text-gray-600 shadow">
-        {featureCount} feature{featureCount !== 1 ? 's' : ''}
+        {isRaster
+          ? rasterDimensions
+            ? `${rasterDimensions.width} × ${rasterDimensions.height}px • Raster extent`
+            : 'Raster extent'
+          : hasFeatures
+            ? isSampled
+              ? `${featureCount.toLocaleString()} features (showing ${MAX_PREVIEW_FEATURES} sample)`
+              : `${featureCount} feature${featureCount !== 1 ? 's' : ''}`
+            : 'Bounding box'}
       </div>
     </div>
   )
