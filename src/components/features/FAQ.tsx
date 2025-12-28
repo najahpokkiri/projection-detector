@@ -57,23 +57,42 @@ export function FAQ() {
     <section className="mt-12" aria-labelledby="faq-heading">
       <h2
         id="faq-heading"
-        className="font-display mb-6 text-center text-xl tracking-tight text-slate-800"
+        className="font-display section-heading mx-auto mb-8 text-center text-xl tracking-tight text-slate-800"
       >
         Frequently Asked Questions
       </h2>
       <div className="mx-auto max-w-3xl space-y-3">
         {faqItems.map((item, index) => (
-          <div key={index} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+          <div
+            key={index}
+            className={clsx(
+              'overflow-hidden rounded-lg border bg-white transition-all duration-200',
+              openIndex === index
+                ? 'border-teal-200 ring-1 ring-teal-100'
+                : 'border-slate-200 hover:border-slate-300'
+            )}
+          >
             <button
               onClick={() => toggleItem(index)}
-              className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-slate-50"
+              className="group flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-slate-50"
               aria-expanded={openIndex === index}
             >
-              <span className="font-medium text-slate-800">{item.question}</span>
+              <span
+                className={clsx(
+                  'font-medium transition-colors',
+                  openIndex === index
+                    ? 'text-teal-700'
+                    : 'text-slate-800 group-hover:text-slate-900'
+                )}
+              >
+                {item.question}
+              </span>
               <svg
                 className={clsx(
-                  'h-5 w-5 flex-shrink-0 text-slate-400 transition-transform',
-                  openIndex === index && 'rotate-180'
+                  'h-5 w-5 flex-shrink-0 transition-all duration-200',
+                  openIndex === index
+                    ? 'rotate-180 text-teal-500'
+                    : 'text-slate-400 group-hover:text-slate-500'
                 )}
                 fill="none"
                 viewBox="0 0 24 24"
@@ -88,7 +107,7 @@ export function FAQ() {
               </svg>
             </button>
             {openIndex === index && (
-              <div className="border-t border-slate-100 bg-slate-50 px-5 py-4">
+              <div className="border-t border-teal-100 bg-teal-50/30 px-5 py-4">
                 <p className="text-sm leading-relaxed text-slate-600">{item.answer}</p>
               </div>
             )}

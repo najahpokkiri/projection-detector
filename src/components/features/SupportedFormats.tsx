@@ -37,18 +37,26 @@ export function SupportedFormats() {
     <section className="mt-12" aria-labelledby="formats-heading">
       <h2
         id="formats-heading"
-        className="font-display mb-6 text-center text-xl tracking-tight text-slate-800"
+        className="font-display section-heading mx-auto mb-8 text-center text-xl tracking-tight text-slate-800"
       >
         Supported GIS File Formats
       </h2>
       <div className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
         {formats.map((format, index) => (
-          <article key={index} className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <h3 className="mb-2 font-medium text-slate-800">{format.title}</h3>
+          <article
+            key={index}
+            className="group rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition-all duration-200 hover:shadow-md hover:ring-slate-300"
+          >
+            <h3 className="mb-2 font-medium text-slate-800 transition-colors group-hover:text-teal-700">
+              {format.title}
+            </h3>
             <p className="mb-3 text-sm leading-relaxed text-slate-500">{format.description}</p>
             <div className="flex flex-wrap gap-1">
               {format.keywords.map((keyword, i) => (
-                <span key={i} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                <span
+                  key={i}
+                  className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 transition-colors group-hover:bg-teal-50 group-hover:text-teal-600"
+                >
                   {keyword}
                 </span>
               ))}

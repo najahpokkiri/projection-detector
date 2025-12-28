@@ -427,3 +427,22 @@ body {
   height: 1px;
   background: linear-gradient(to right, transparent, var(--slate-200), transparent);
 }
+
+/* Section heading with decorative underline */
+.section-heading {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 0.5rem;
+}
+
+.section-heading::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--teal-500), var(--teal-400));
+  border-radius: 2px;
+}
