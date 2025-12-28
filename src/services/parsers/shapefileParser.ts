@@ -11,7 +11,12 @@
 
 import shp from 'shpjs'
 import type { ParseResult, CRSResult, CRSCandidate } from '@/types'
-import { getCRSDefinition, CRSRegistry } from '@/crs/registry'
+import {
+  getCRSDefinition,
+  CRSRegistry,
+  scoreCRSByCentroid,
+  inferRegionFromCoordinates,
+} from '@/crs/registry'
 import { analyzeCoordinates, extractCoordinates } from '@/services/detection/coordinateAnalyzer'
 
 /**
@@ -392,22 +397,38 @@ function scoreGeographicCRS(
   const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
 
   if (withinBounds) {
-    score += 40
+    score += 30
+  }
+
+  // Infer region from centroid (for geographic coordinates, centroid is lon/lat)
+  const inferredRegion = inferRegionFromCoordinates(analysis.centroid[0], analysis.centroid[1])
+
+  // Region matching bonus
+  if (crs.region && crs.region === inferredRegion) {
+    score += 25
+  } else if (crs.region === 'Global') {
+    // Global CRS get a smaller bonus - they're always valid but less specific
+    score += 10
   }
 
   // WGS84 is most common for geographic data
   if (crs.epsg === 4326) {
-    score += 30
-  }
-
-  // NAD83 common in North America
-  if (crs.epsg === 4269 && minX > -130 && maxX < -50 && minY > 20 && maxY < 75) {
     score += 20
   }
 
-  // ETRS89 common in Europe
-  if (crs.epsg === 4258 && minX > -15 && maxX < 45 && minY > 30 && maxY < 85) {
-    score += 20
+  // NAD83 bonus for North America
+  if (crs.epsg === 4269 && (inferredRegion === 'USA' || inferredRegion === 'North America')) {
+    score += 15
+  }
+
+  // ETRS89 bonus for Europe
+  if (crs.epsg === 4258 && inferredRegion === 'Europe') {
+    score += 15
+  }
+
+  // GDA94/GDA2020 bonus for Australia
+  if ((crs.epsg === 4283 || crs.epsg === 7844) && inferredRegion === 'Australia') {
+    score += 15
   }
 
   return Math.min(score, 100)
@@ -489,7 +510,12 @@ function scoreProjectedCRS(
   const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
 
   if (withinBounds) {
-    score += 50
+    score += 40
+
+    // Centroid-based scoring: how close is the data centroid to the CRS center?
+    // This helps distinguish between CRS with overlapping bounds
+    const centroidScore = scoreCRSByCentroid(crs.epsg, analysis.centroid)
+    score += Math.round(centroidScore * 0.25) // Up to 25 points for centroid proximity
 
     // Bonus for being well within bounds
     const xRange = crsMaxX - crsMinX
@@ -498,7 +524,7 @@ function scoreProjectedCRS(
     const dataYRange = maxY - minY
 
     if (dataXRange < xRange * 0.5 && dataYRange < yRange * 0.5) {
-      score += 15
+      score += 10
     }
   }
 

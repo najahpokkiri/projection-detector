@@ -8,8 +8,8 @@
  * - If legacy crs property exists, use it
  */
 
-import type { ParseResult, CRSResult, CRSCandidate } from '@/types'
-import { getCRSDefinition, CRSRegistry } from '@/crs/registry'
+import type { ParseResult, CRSResult, CRSCandidate, AxisOrder } from '@/types'
+import { getCRSDefinition, CRSRegistry, scoreCRSByCentroid } from '@/crs/registry'
 import { analyzeCoordinates, extractCoordinates } from '@/services/detection/coordinateAnalyzer'
 
 interface GeoJSONWithCRS extends GeoJSON.FeatureCollection {
@@ -59,17 +59,22 @@ export async function parseGeoJSON(content: string): Promise<ParseResult> {
   }
 
   // Check for legacy CRS property
-  const legacyCRS = extractLegacyCRS(parsed as GeoJSONWithCRS)
-  if (legacyCRS) {
-    const crsDef = getCRSDefinition(legacyCRS)
+  const legacyCRSInfo = extractLegacyCRS(parsed as GeoJSONWithCRS)
+  if (legacyCRSInfo) {
+    const crsDef = getCRSDefinition(legacyCRSInfo.epsg)
+    const evidence = legacyCRSInfo.isCRS84
+      ? ['CRS84 detected (lon/lat axis order)']
+      : ['CRS specified in GeoJSON crs property']
+
     return {
       format: 'geojson',
       crs: {
         status: 'FOUND',
-        epsg: legacyCRS,
+        epsg: legacyCRSInfo.epsg,
         wkt: crsDef?.wkt,
         proj4: crsDef?.proj4,
-        evidence: ['CRS specified in GeoJSON crs property'],
+        evidence,
+        axisOrder: legacyCRSInfo.axisOrder,
       },
       features: featureCollection,
       bbox: extractBBox(featureCollection),
@@ -146,24 +151,55 @@ function normalizeToFeatureCollection(geojson: GeoJSON.GeoJsonObject): GeoJSON.F
 }
 
 /**
- * Extract EPSG code from legacy CRS property
+ * CRS info extracted from legacy CRS property
  */
-function extractLegacyCRS(geojson: GeoJSONWithCRS): number | null {
+interface LegacyCRSInfo {
+  epsg: number
+  axisOrder: AxisOrder
+  isCRS84: boolean
+}
+
+/**
+ * Extract CRS info from legacy CRS property
+ * Handles both EPSG codes and CRS84
+ */
+function extractLegacyCRS(geojson: GeoJSONWithCRS): LegacyCRSInfo | null {
   if (!geojson.crs) return null
 
   const name = geojson.crs.properties?.name
   if (!name) return null
 
+  // Check for CRS84 formats
+  // urn:ogc:def:crs:OGC:1.3:CRS84 or CRS:84
+  if (name.includes('CRS84') || name.includes('CRS:84')) {
+    return {
+      epsg: 4326, // CRS84 is equivalent to EPSG:4326
+      axisOrder: 'lon,lat',
+      isCRS84: true,
+    }
+  }
+
   // Parse URN format: urn:ogc:def:crs:EPSG::27700
   const urnMatch = name.match(/EPSG::(\d+)/)
   if (urnMatch) {
-    return parseInt(urnMatch[1], 10)
+    const epsg = parseInt(urnMatch[1], 10)
+    return {
+      epsg,
+      // EPSG:4326 has lat,lon axis order per EPSG definition
+      axisOrder: epsg === 4326 ? 'lat,lon' : 'lon,lat',
+      isCRS84: false,
+    }
   }
 
   // Parse EPSG format: EPSG:27700
   const epsgMatch = name.match(/EPSG:(\d+)/)
   if (epsgMatch) {
-    return parseInt(epsgMatch[1], 10)
+    const epsg = parseInt(epsgMatch[1], 10)
+    return {
+      epsg,
+      axisOrder: epsg === 4326 ? 'lat,lon' : 'lon,lat',
+      isCRS84: false,
+    }
   }
 
   return null
@@ -194,18 +230,65 @@ function extractBBox(
 }
 
 /**
+ * Detect if coordinates appear to have swapped axis order
+ * If X values look like latitudes (between -90 and 90) and Y values look like longitudes,
+ * the coordinates might be in lat,lon order instead of lon,lat
+ */
+function detectAxisSwap(analysis: ReturnType<typeof analyzeCoordinates>): boolean {
+  const [minX, minY, maxX, maxY] = analysis.bbox
+
+  // Check if X values are in latitude range (-90 to 90)
+  // AND Y values are in longitude range but would be invalid as latitude
+  const xLooksLikeLat = minX >= -90 && maxX <= 90
+  const yLooksLikeLon = minY >= -180 && maxY <= 180
+
+  // If X is in valid latitude range AND
+  // Y is in longitude range but NOT in latitude range (i.e., |Y| > 90),
+  // then coordinates are likely swapped
+  if (xLooksLikeLat && yLooksLikeLon) {
+    // Check if Y values exceed latitude range, suggesting they're actually longitudes
+    // This is a strong indicator of axis swap
+    if (Math.abs(minY) > 90 || Math.abs(maxY) > 90) {
+      return true
+    }
+
+    // If both X and Y are within -90 to 90, check if X values are more "latitude-like"
+    // Latitudes tend to have larger absolute values in typical European/North American data
+    // This is a heuristic: if X > Y for most points, X might be lat
+    const avgX = (minX + maxX) / 2
+    const avgY = (minY + maxY) / 2
+
+    // If X values are significantly larger than Y values, might be swapped
+    // This catches cases like London (lat 51.5, lon -0.12) stored as [51.5, -0.12]
+    if (Math.abs(avgX) > 30 && Math.abs(avgY) < 20) {
+      return true
+    }
+  }
+
+  return false
+}
+
+/**
  * Determine CRS based on coordinate analysis
  */
 function determineCRS(analysis: ReturnType<typeof analyzeCoordinates>): CRSResult {
   // If coordinates look like degrees, assume WGS84 per RFC 7946
   if (analysis.looksLikeDegrees) {
     const wgs84 = getCRSDefinition(4326)
+    const axisSwapDetected = detectAxisSwap(analysis)
+
+    const evidence = ['Coordinates in degree range, assuming WGS84 per RFC 7946']
+    if (axisSwapDetected) {
+      evidence.push('Warning: Coordinates appear to be in lat,lon order instead of lon,lat')
+    }
+
     return {
       status: 'FOUND',
       epsg: 4326,
       wkt: wgs84?.wkt,
       proj4: wgs84?.proj4,
-      evidence: ['Coordinates in degree range, assuming WGS84 per RFC 7946'],
+      evidence,
+      axisOrderWarning: axisSwapDetected || undefined,
     }
   }
 
@@ -274,7 +357,12 @@ function scoreCRS(
   const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
 
   if (withinBounds) {
-    score += 50
+    score += 40
+
+    // Centroid-based scoring: how close is the data centroid to the CRS center?
+    // This helps distinguish between CRS with overlapping bounds
+    const centroidScore = scoreCRSByCentroid(crs.epsg, analysis.centroid)
+    score += Math.round(centroidScore * 0.25) // Up to 25 points for centroid proximity
 
     // Bonus for being well within bounds (not at edges)
     const xRange = crsMaxX - crsMinX
@@ -283,22 +371,22 @@ function scoreCRS(
     const dataYRange = maxY - minY
 
     if (dataXRange < xRange * 0.5 && dataYRange < yRange * 0.5) {
-      score += 20
+      score += 10
     }
   }
 
   // Check unit compatibility
   if (analysis.looksLikeMeters && crs.unit === 'metre') {
-    score += 15
+    score += 10
   }
   if (analysis.looksLikeFeet && crs.unit === 'foot') {
-    score += 15
+    score += 10
   }
 
   // Common CRS bonus
   const commonCRS = [27700, 32632, 32633, 25832, 25833, 2154, 3857]
   if (commonCRS.includes(crs.epsg)) {
-    score += 10
+    score += 5
   }
 
   return Math.min(score, 100)

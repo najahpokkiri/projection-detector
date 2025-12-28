@@ -14,6 +14,11 @@ export interface CRSCandidate {
 }
 
 /**
+ * Axis order for geographic CRS
+ */
+export type AxisOrder = 'lon,lat' | 'lat,lon'
+
+/**
  * Result of CRS detection
  */
 export interface CRSResult {
@@ -23,6 +28,8 @@ export interface CRSResult {
   proj4?: string
   candidates?: CRSCandidate[]
   evidence?: string[]
+  axisOrder?: AxisOrder
+  axisOrderWarning?: boolean
 }
 
 /**

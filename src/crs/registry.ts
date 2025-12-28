@@ -471,10 +471,127 @@ const TIER1_CRS: CRSDefinition[] = [
   },
 ]
 
+/**
+ * Generate a WGS84 UTM zone definition
+ */
+function generateUTMZone(zone: number, isNorth: boolean): CRSDefinition {
+  const epsg = isNorth ? 32600 + zone : 32700 + zone
+  const centralMeridian = -183 + zone * 6
+  const hemisphere = isNorth ? 'N' : 'S'
+  const falseNorthing = isNorth ? 0 : 10000000
+
+  return {
+    epsg,
+    name: `WGS 84 / UTM zone ${zone}${hemisphere}`,
+    proj4: `+proj=utm +zone=${zone}${isNorth ? '' : ' +south'} +datum=WGS84 +units=m +no_defs +type=crs`,
+    wkt: `PROJCS["WGS 84 / UTM zone ${zone}${hemisphere}",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",0],PARAMETER["central_meridian",${centralMeridian}],PARAMETER["scale_factor",0.9996],PARAMETER["false_easting",500000],PARAMETER["false_northing",${falseNorthing}],UNIT["metre",1]]`,
+    bounds: [166021.44, isNorth ? 0 : 1116915.04, 833978.56, isNorth ? 9329005.18 : 10000000],
+    unit: 'metre',
+    region: 'Global',
+  }
+}
+
+/**
+ * Generate all UTM zones (1-60, N and S)
+ */
+function generateAllUTMZones(): CRSDefinition[] {
+  const zones: CRSDefinition[] = []
+  for (let zone = 1; zone <= 60; zone++) {
+    zones.push(generateUTMZone(zone, true)) // North
+    zones.push(generateUTMZone(zone, false)) // South
+  }
+  return zones
+}
+
+// Additional State Plane zones (NAD83)
+const STATE_PLANE_CRS: CRSDefinition[] = [
+  // Texas
+  {
+    epsg: 2277,
+    name: 'NAD83 / Texas North Central (ftUS)',
+    proj4:
+      '+proj=lcc +lat_0=31.6666666666667 +lon_0=-98.5 +lat_1=33.9666666666667 +lat_2=32.1333333333333 +x_0=600000 +y_0=2000000.0001016 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Texas North Central (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["latitude_of_origin",31.6666666666667],PARAMETER["central_meridian",-98.5],PARAMETER["standard_parallel_1",33.9666666666667],PARAMETER["standard_parallel_2",32.1333333333333],PARAMETER["false_easting",1968500],PARAMETER["false_northing",6561666.667],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [388986.59, 5996875.06, 2975969.17, 8498916.78],
+    unit: 'foot',
+    region: 'USA',
+  },
+  // Florida
+  {
+    epsg: 2236,
+    name: 'NAD83 / Florida East (ftUS)',
+    proj4:
+      '+proj=tmerc +lat_0=24.3333333333333 +lon_0=-81 +k=0.999941177 +x_0=200000.0001016 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Florida East (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",24.3333333333333],PARAMETER["central_meridian",-81],PARAMETER["scale_factor",0.999941177],PARAMETER["false_easting",656166.667],PARAMETER["false_northing",0],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [65616.8, 0, 984251.97, 2164698.16],
+    unit: 'foot',
+    region: 'USA',
+  },
+  // Pennsylvania
+  {
+    epsg: 2271,
+    name: 'NAD83 / Pennsylvania North (ftUS)',
+    proj4:
+      '+proj=lcc +lat_0=40.1666666666667 +lon_0=-77.75 +lat_1=41.95 +lat_2=40.8833333333333 +x_0=600000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Pennsylvania North (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["latitude_of_origin",40.1666666666667],PARAMETER["central_meridian",-77.75],PARAMETER["standard_parallel_1",41.95],PARAMETER["standard_parallel_2",40.8833333333333],PARAMETER["false_easting",1968500],PARAMETER["false_northing",0],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [377296.52, 0, 2846785.35, 605577.42],
+    unit: 'foot',
+    region: 'USA',
+  },
+  // Illinois
+  {
+    epsg: 3435,
+    name: 'NAD83 / Illinois East (ftUS)',
+    proj4:
+      '+proj=tmerc +lat_0=36.6666666666667 +lon_0=-88.3333333333333 +k=0.999975 +x_0=300000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Illinois East (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",36.6666666666667],PARAMETER["central_meridian",-88.3333333333333],PARAMETER["scale_factor",0.999975],PARAMETER["false_easting",984250],PARAMETER["false_northing",0],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [492126.1, 0, 1312336.03, 1640418.27],
+    unit: 'foot',
+    region: 'USA',
+  },
+  // Georgia
+  {
+    epsg: 2239,
+    name: 'NAD83 / Georgia West (ftUS)',
+    proj4:
+      '+proj=tmerc +lat_0=30 +lon_0=-84.1666666666667 +k=0.9999 +x_0=700000.0001016 +y_0=0 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Georgia West (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",30],PARAMETER["central_meridian",-84.1666666666667],PARAMETER["scale_factor",0.9999],PARAMETER["false_easting",2296583.333],PARAMETER["false_northing",0],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [1574803.79, 0, 3018373.01, 1968503.94],
+    unit: 'foot',
+    region: 'USA',
+  },
+  // Colorado
+  {
+    epsg: 2231,
+    name: 'NAD83 / Colorado North (ftUS)',
+    proj4:
+      '+proj=lcc +lat_0=39.3333333333333 +lon_0=-105.5 +lat_1=40.7833333333333 +lat_2=39.7166666666667 +x_0=914401.8289 +y_0=304800.6096 +datum=NAD83 +units=us-ft +no_defs +type=crs',
+    wkt: 'PROJCS["NAD83 / Colorado North (ftUS)",GEOGCS["NAD83",DATUM["North_American_Datum_1983",SPHEROID["GRS 1980",6378137,298.257222101]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic_2SP"],PARAMETER["latitude_of_origin",39.3333333333333],PARAMETER["central_meridian",-105.5],PARAMETER["standard_parallel_1",40.7833333333333],PARAMETER["standard_parallel_2",39.7166666666667],PARAMETER["false_easting",3000000],PARAMETER["false_northing",1000000],UNIT["US survey foot",0.304800609601219]]',
+    bounds: [87840.88, 249018.65, 5921127.69, 1573159.97],
+    unit: 'foot',
+    region: 'USA',
+  },
+]
+
 // Build lookup map for fast access
 const CRS_BY_EPSG = new Map<number, CRSDefinition>()
+
+// Add Tier 1 CRS
 for (const crs of TIER1_CRS) {
   CRS_BY_EPSG.set(crs.epsg, crs)
+}
+
+// Add State Plane zones
+for (const crs of STATE_PLANE_CRS) {
+  CRS_BY_EPSG.set(crs.epsg, crs)
+}
+
+// Add all UTM zones (this adds 120 zones: 60 North + 60 South)
+for (const crs of generateAllUTMZones()) {
+  // Only add if not already defined (Tier 1 has some with specific regional info)
+  if (!CRS_BY_EPSG.has(crs.epsg)) {
+    CRS_BY_EPSG.set(crs.epsg, crs)
+  }
 }
 
 /**
@@ -546,6 +663,49 @@ export class CRSRegistry {
       return crs.unit === 'metre' || crs.unit === 'foot'
     })
   }
+
+  /**
+   * Lazy load additional CRS definitions by region
+   * This is a placeholder for future regional packs that can be loaded on demand
+   *
+   * @param region - Region name (e.g., 'UK', 'Europe', 'USA', 'Australia')
+   * @returns Promise that resolves when the region is loaded
+   */
+  async loadRegion(region: string): Promise<void> {
+    // Currently all CRS are bundled. This method exists for future lazy loading:
+    // - Regional packs could be loaded from separate chunks
+    // - Additional CRS definitions could be fetched from epsg.io
+    // For now, all regions are pre-loaded via Tier 1 + dynamic UTM generation
+
+    // Log for debugging (in development)
+    if (import.meta.env?.DEV) {
+      console.debug(`[CRSRegistry] loadRegion('${region}') - all CRS already bundled`)
+    }
+
+    return Promise.resolve()
+  }
+
+  /**
+   * Load a specific EPSG code from external source (epsg.io)
+   * Placeholder for future implementation
+   *
+   * @param epsg - EPSG code to load
+   * @returns CRS definition or undefined if not found
+   */
+  async loadByCode(epsg: number): Promise<CRSDefinition | undefined> {
+    // Check if already loaded
+    if (this.crsMap.has(epsg)) {
+      return this.crsMap.get(epsg)
+    }
+
+    // In the future, this could fetch from epsg.io:
+    // const response = await fetch(`https://epsg.io/${epsg}.json`)
+    // const data = await response.json()
+    // Convert to CRSDefinition and cache
+
+    // For now, return undefined for unknown codes
+    return undefined
+  }
 }
 
 // Singleton registry instance
@@ -573,4 +733,124 @@ export function getCRSDefinition(epsg: number): CRSDefinition | undefined {
  */
 export function isValidEPSG(epsg: number): boolean {
   return getRegistry().has(epsg)
+}
+
+/**
+ * Region bounding boxes for geographic coordinate inference
+ * [minLon, minLat, maxLon, maxLat]
+ */
+const REGION_BOUNDS: Record<string, [number, number, number, number]> = {
+  UK: [-8, 49, 2, 61], // British Isles
+  Europe: [-10, 35, 40, 72], // Continental Europe
+  USA: [-125, 24, -66, 50], // Continental USA
+  Australia: [112, -44, 154, -10],
+  'North America': [-170, 15, -50, 72],
+  'South America': [-82, -56, -34, 12],
+  Africa: [-18, -35, 52, 37],
+  Asia: [40, -10, 180, 80],
+  Oceania: [110, -50, 180, 0],
+}
+
+/**
+ * Infer region from geographic coordinates (lon, lat)
+ * Returns the most specific region that contains the coordinates
+ *
+ * @param lon - Longitude in degrees
+ * @param lat - Latitude in degrees
+ * @returns Region name or 'Global' if no specific region matches
+ */
+export function inferRegionFromCoordinates(lon: number, lat: number): string {
+  // Check UK first (more specific than Europe)
+  if (isInBounds(lon, lat, REGION_BOUNDS.UK)) {
+    return 'UK'
+  }
+
+  // Check USA before North America (more specific)
+  if (isInBounds(lon, lat, REGION_BOUNDS.USA)) {
+    return 'USA'
+  }
+
+  // Check Australia
+  if (isInBounds(lon, lat, REGION_BOUNDS.Australia)) {
+    return 'Australia'
+  }
+
+  // Check Europe
+  if (isInBounds(lon, lat, REGION_BOUNDS.Europe)) {
+    return 'Europe'
+  }
+
+  // Check other regions
+  if (isInBounds(lon, lat, REGION_BOUNDS['North America'])) {
+    return 'North America'
+  }
+
+  if (isInBounds(lon, lat, REGION_BOUNDS['South America'])) {
+    return 'South America'
+  }
+
+  if (isInBounds(lon, lat, REGION_BOUNDS.Africa)) {
+    return 'Africa'
+  }
+
+  if (isInBounds(lon, lat, REGION_BOUNDS.Asia)) {
+    return 'Asia'
+  }
+
+  if (isInBounds(lon, lat, REGION_BOUNDS.Oceania)) {
+    return 'Oceania'
+  }
+
+  return 'Global'
+}
+
+/**
+ * Check if coordinates are within bounds
+ */
+function isInBounds(lon: number, lat: number, bounds: [number, number, number, number]): boolean {
+  const [minLon, minLat, maxLon, maxLat] = bounds
+  return lon >= minLon && lon <= maxLon && lat >= minLat && lat <= maxLat
+}
+
+/**
+ * Score a CRS based on how close a centroid is to the CRS bounds center
+ * Returns 0-100 score where higher means better fit
+ *
+ * @param epsg - EPSG code of the CRS to score
+ * @param centroid - [x, y] centroid of the data
+ * @returns Score from 0 (no match) to 100 (perfect center match)
+ */
+export function scoreCRSByCentroid(epsg: number, centroid: [number, number]): number {
+  const crs = getCRSDefinition(epsg)
+  if (!crs) return 0
+
+  const [minX, minY, maxX, maxY] = crs.bounds
+  const [cx, cy] = centroid
+
+  // Check if centroid is within CRS bounds
+  if (cx < minX || cx > maxX || cy < minY || cy > maxY) {
+    return 0
+  }
+
+  // Calculate CRS bounds center
+  const crsCenterX = (minX + maxX) / 2
+  const crsCenterY = (minY + maxY) / 2
+
+  // Calculate distance from centroid to CRS center (normalized by bounds size)
+  const boundsWidth = maxX - minX
+  const boundsHeight = maxY - minY
+
+  // Avoid division by zero
+  if (boundsWidth === 0 || boundsHeight === 0) return 50
+
+  // Normalized distance (0 = at center, 1 = at edge)
+  const normalizedDistX = Math.abs(cx - crsCenterX) / (boundsWidth / 2)
+  const normalizedDistY = Math.abs(cy - crsCenterY) / (boundsHeight / 2)
+  const normalizedDist = Math.sqrt(normalizedDistX ** 2 + normalizedDistY ** 2) / Math.sqrt(2)
+
+  // Convert to score (100 at center, approaches 0 at edges)
+  // Use exponential decay for smoother scoring
+  const score = Math.max(0, Math.min(100, Math.round(100 * (1 - normalizedDist))))
+
+  return score
 }

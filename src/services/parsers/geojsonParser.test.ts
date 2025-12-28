@@ -177,5 +177,128 @@ describe('GeoJSON Parser', () => {
 
       expect(result.metadata?.name).toBe('My Dataset')
     })
+
+    describe('CRS84 Recognition', () => {
+      it('recognizes CRS84 URN format and returns axis order info', async () => {
+        const geojson = {
+          type: 'FeatureCollection',
+          crs: {
+            type: 'name',
+            properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' },
+          },
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [-0.12, 51.5] },
+            },
+          ],
+        }
+
+        const result = await parseGeoJSON(JSON.stringify(geojson))
+
+        expect(result.crs.status).toBe('FOUND')
+        expect(result.crs.epsg).toBe(4326) // CRS84 is equivalent to EPSG:4326
+        expect(result.crs.axisOrder).toBe('lon,lat')
+        expect(result.crs.evidence).toContain('CRS84 detected (lon/lat axis order)')
+      })
+
+      it('marks EPSG:4326 with lat,lon axis order', async () => {
+        const geojson = {
+          type: 'FeatureCollection',
+          crs: {
+            type: 'name',
+            properties: { name: 'urn:ogc:def:crs:EPSG::4326' },
+          },
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [51.5, -0.12] },
+            },
+          ],
+        }
+
+        const result = await parseGeoJSON(JSON.stringify(geojson))
+
+        expect(result.crs.status).toBe('FOUND')
+        expect(result.crs.epsg).toBe(4326)
+        expect(result.crs.axisOrder).toBe('lat,lon')
+      })
+
+      it('handles CRS:84 short format', async () => {
+        const geojson = {
+          type: 'FeatureCollection',
+          crs: {
+            type: 'name',
+            properties: { name: 'CRS:84' },
+          },
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [-0.12, 51.5] },
+            },
+          ],
+        }
+
+        const result = await parseGeoJSON(JSON.stringify(geojson))
+
+        expect(result.crs.status).toBe('FOUND')
+        expect(result.crs.epsg).toBe(4326)
+        expect(result.crs.axisOrder).toBe('lon,lat')
+      })
+    })
+
+    describe('Axis Order Detection', () => {
+      it('warns about potentially swapped coordinates when X looks like latitude', async () => {
+        const geojson = {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [51.5, -0.12] }, // lat, lon (swapped)
+            },
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [48.85, 2.35] }, // Paris lat, lon
+            },
+          ],
+        }
+
+        const result = await parseGeoJSON(JSON.stringify(geojson))
+
+        expect(result.crs.status).toBe('FOUND')
+        expect(result.crs.axisOrderWarning).toBe(true)
+        expect(result.crs.evidence).toContainEqual(
+          expect.stringMatching(/axis.*swap|coordinates.*appear.*lat.*lon/i)
+        )
+      })
+
+      it('does not warn when coordinates are in standard lon,lat order', async () => {
+        const geojson = {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [-0.12, 51.5] }, // lon, lat (correct)
+            },
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [2.35, 48.85] }, // Paris lon, lat
+            },
+          ],
+        }
+
+        const result = await parseGeoJSON(JSON.stringify(geojson))
+
+        expect(result.crs.status).toBe('FOUND')
+        expect(result.crs.axisOrderWarning).toBeFalsy()
+      })
+    })
   })
 })

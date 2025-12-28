@@ -63,25 +63,38 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
   // Determine CRS result
   let crs: CRSResult
 
+  // Check if EPSG was extracted from user-defined citation
+  const isUserDefined =
+    geoKeys.ProjectedCSTypeGeoKey === 32767 || geoKeys.GeographicTypeGeoKey === 32767
+
   if (geoKeyInfo.epsg) {
     const crsDef = getCRSDefinition(geoKeyInfo.epsg)
+    const evidenceList = isUserDefined
+      ? [
+          `CRS extracted from user-defined GeoTIFF citation`,
+          `Model type: ${geoKeyInfo.modelType}`,
+          geoKeyInfo.citation ? `Citation: ${geoKeyInfo.citation}` : '',
+        ]
+      : [
+          `CRS extracted from GeoTIFF GeoKeys`,
+          `Model type: ${geoKeyInfo.modelType}`,
+          geoKeyInfo.citation ? `Citation: ${geoKeyInfo.citation}` : '',
+        ]
     crs = {
       status: 'FOUND',
       epsg: geoKeyInfo.epsg,
       wkt: crsDef?.wkt,
       proj4: crsDef?.proj4,
-      evidence: [
-        `CRS extracted from GeoTIFF GeoKeys`,
-        `Model type: ${geoKeyInfo.modelType}`,
-        geoKeyInfo.citation ? `Citation: ${geoKeyInfo.citation}` : '',
-      ].filter(Boolean),
+      evidence: evidenceList.filter(Boolean),
     }
   } else if (geoKeyInfo.modelType !== 'unknown') {
     // Has GeoKeys but couldn't determine EPSG
     crs = {
       status: 'UNKNOWN',
       evidence: [
-        `GeoTIFF has ${geoKeyInfo.modelType} model type but EPSG could not be determined`,
+        isUserDefined
+          ? `GeoTIFF has user-defined ${geoKeyInfo.modelType} CRS that could not be matched`
+          : `GeoTIFF has ${geoKeyInfo.modelType} model type but EPSG could not be determined`,
         geoKeyInfo.citation ? `Citation: ${geoKeyInfo.citation}` : 'No citation available',
       ].filter(Boolean),
     }
@@ -135,12 +148,19 @@ export function extractGeoKeyInfo(geoKeys: GeoKeys): GeoKeyInfo {
       break
   }
 
+  // Extract citation first (used for user-defined CRS parsing)
+  info.citation =
+    geoKeys.GTCitationGeoKey || geoKeys.PCSCitationGeoKey || geoKeys.GeogCitationGeoKey
+
   // Extract EPSG code based on model type
   if (info.modelType === 'projected') {
     const projCode = geoKeys.ProjectedCSTypeGeoKey
     // 32767 means user-defined
     if (projCode && projCode !== 32767) {
       info.epsg = projCode
+    } else if (projCode === 32767 && info.citation) {
+      // Try to extract EPSG from citation
+      info.epsg = extractEpsgFromCitation(info.citation) ?? undefined
     }
 
     // Determine unit
@@ -150,17 +170,110 @@ export function extractGeoKeyInfo(geoKeys: GeoKeys): GeoKeyInfo {
     // 32767 means user-defined
     if (geogCode && geogCode !== 32767) {
       info.epsg = geogCode
+    } else if (geogCode === 32767 && info.citation) {
+      // Try to extract EPSG from citation
+      info.epsg = extractEpsgFromCitation(info.citation) ?? undefined
     }
 
     // Determine unit
     info.unit = getAngularUnit(geoKeys.GeogAngularUnitsGeoKey)
   }
 
-  // Extract citation
-  info.citation =
-    geoKeys.GTCitationGeoKey || geoKeys.PCSCitationGeoKey || geoKeys.GeogCitationGeoKey
-
   return info
+}
+
+/**
+ * Extract EPSG code from citation string (WKT or name)
+ */
+export function extractEpsgFromCitation(citation: string): number | null {
+  // First try to find AUTHORITY tag in WKT
+  const authorityMatch = citation.match(/AUTHORITY\s*\[\s*"EPSG"\s*,\s*"?(\d+)"?\s*\]/i)
+  if (authorityMatch) {
+    return parseInt(authorityMatch[1], 10)
+  }
+
+  // Try to match known projection patterns
+  return matchCitationToEpsg(citation)
+}
+
+/**
+ * Match citation string to known EPSG codes based on name patterns
+ */
+function matchCitationToEpsg(citation: string): number | null {
+  const upper = citation.toUpperCase()
+
+  // WGS 84
+  if (
+    (upper.includes('WGS') && upper.includes('84')) ||
+    upper.includes('WGS_1984') ||
+    upper.includes('WGS84')
+  ) {
+    // Check if it's Web Mercator
+    if (upper.includes('PSEUDO-MERCATOR') || upper.includes('PSEUDO_MERCATOR')) {
+      return 3857
+    }
+    // Check for UTM zones
+    const utmMatch = citation.match(/UTM[_\s]*Zone[_\s]*(\d+)[_\s]*([NS])?/i)
+    if (utmMatch) {
+      const zone = parseInt(utmMatch[1], 10)
+      const isNorth = !utmMatch[2] || utmMatch[2].toUpperCase() === 'N'
+      return isNorth ? 32600 + zone : 32700 + zone
+    }
+    // Plain WGS 84 geographic
+    if (upper.includes('GEOGCS') && !upper.includes('PROJCS')) {
+      return 4326
+    }
+  }
+
+  // British National Grid
+  if (
+    upper.includes('BRITISH_NATIONAL_GRID') ||
+    upper.includes('OSGB') ||
+    upper.includes('OSGB_1936')
+  ) {
+    return 27700
+  }
+
+  // NAD83
+  if (
+    upper.includes('NAD83') ||
+    upper.includes('NAD_1983') ||
+    upper.includes('NORTH_AMERICAN_1983') ||
+    upper.includes('NORTH_AMERICAN_DATUM_1983')
+  ) {
+    if (upper.includes('GEOGCS') && !upper.includes('PROJCS')) {
+      return 4269
+    }
+  }
+
+  // ETRS89
+  if (upper.includes('ETRS89') || upper.includes('ETRS_1989')) {
+    const utmMatch = citation.match(/UTM[_\s]*Zone[_\s]*(\d+)/i)
+    if (utmMatch) {
+      const zone = parseInt(utmMatch[1], 10)
+      return 25800 + zone
+    }
+    if (upper.includes('GEOGCS') && !upper.includes('PROJCS')) {
+      return 4258
+    }
+  }
+
+  // Lambert 93 (France)
+  if (upper.includes('LAMBERT_93') || upper.includes('RGF93')) {
+    return 2154
+  }
+
+  // Swiss LV95
+  if (upper.includes('CH1903+') || upper.includes('LV95')) {
+    return 2056
+  }
+
+  // Dutch RD
+  if (upper.includes('AMERSFOORT') || upper.includes('RD_NEW')) {
+    return 28992
+  }
+
+  return null
 }
 
 /**

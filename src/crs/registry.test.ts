@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CRSRegistry } from './registry'
+import {
+  CRSRegistry,
+  scoreCRSByCentroid,
+  inferRegionFromCoordinates,
+  getRegistry,
+} from './registry'
 
 describe('CRSRegistry', () => {
   let registry: CRSRegistry
@@ -126,6 +131,115 @@ describe('CRSRegistry', () => {
     it('identifies British National Grid as meters', () => {
       const crs = registry.get(27700)
       expect(crs?.unit).toBe('metre')
+    })
+  })
+
+  describe('scoreCRSByCentroid', () => {
+    it('gives higher score when centroid is within CRS bounds', () => {
+      // Scottish Highlands centroid (in BNG coordinates) - near the center of BNG bounds
+      const scotlandCentroid: [number, number] = [280000, 800000]
+
+      // Score British National Grid - should be high (near center)
+      const bngScore = scoreCRSByCentroid(27700, scotlandCentroid)
+
+      // These coordinates should be outside UTM 32N bounds (which has min ~166k, max ~834k for X)
+      // But 280000 is technically within that range.
+      // Let's check that when within BNG, the score is positive
+      expect(bngScore).toBeGreaterThan(0)
+
+      // Use coordinates outside BNG bounds for comparison
+      const germanyCentroid: [number, number] = [500000, 5500000] // UTM 32N coordinates
+      const germanBngScore = scoreCRSByCentroid(27700, germanyCentroid)
+
+      // Germany coordinates are outside BNG bounds, should score 0
+      expect(germanBngScore).toBe(0)
+    })
+
+    it('gives higher score when centroid is closer to CRS center', () => {
+      // UTM Zone 32N is centered at 9°E
+      // A centroid near the center should score higher
+      const nearCenter: [number, number] = [500000, 5500000] // Central Germany
+      const nearEdge: [number, number] = [200000, 5500000] // Western edge
+
+      const centerScore = scoreCRSByCentroid(32632, nearCenter)
+      const edgeScore = scoreCRSByCentroid(32632, nearEdge)
+
+      expect(centerScore).toBeGreaterThan(edgeScore)
+    })
+
+    it('returns 0 for unknown EPSG code', () => {
+      const score = scoreCRSByCentroid(99999, [0, 0])
+      expect(score).toBe(0)
+    })
+
+    it('returns 0 when centroid is outside CRS bounds', () => {
+      // Use coordinates far outside UK (in meters that would be in Pacific)
+      const pacificCentroid: [number, number] = [50000000, 50000000]
+      const score = scoreCRSByCentroid(27700, pacificCentroid)
+      expect(score).toBe(0)
+    })
+  })
+
+  describe('inferRegionFromCoordinates', () => {
+    it('identifies UK region from London coordinates', () => {
+      // London: lon -0.12, lat 51.5
+      const region = inferRegionFromCoordinates(-0.12, 51.5)
+      expect(region).toBe('UK')
+    })
+
+    it('identifies Europe region from Paris coordinates', () => {
+      // Paris: lon 2.35, lat 48.85
+      const region = inferRegionFromCoordinates(2.35, 48.85)
+      expect(region).toBe('Europe')
+    })
+
+    it('identifies USA region from New York coordinates', () => {
+      // New York: lon -74, lat 40.7
+      const region = inferRegionFromCoordinates(-74, 40.7)
+      expect(region).toBe('USA')
+    })
+
+    it('identifies Australia region from Sydney coordinates', () => {
+      // Sydney: lon 151.2, lat -33.9
+      const region = inferRegionFromCoordinates(151.2, -33.9)
+      expect(region).toBe('Australia')
+    })
+
+    it('returns Global for coordinates in international waters', () => {
+      // Middle of Pacific Ocean
+      const region = inferRegionFromCoordinates(-150, 0)
+      expect(region).toBe('Global')
+    })
+
+    it('identifies North America for Canadian coordinates', () => {
+      // Toronto: lon -79.4, lat 43.7
+      const region = inferRegionFromCoordinates(-79.4, 43.7)
+      expect(['USA', 'North America']).toContain(region)
+    })
+  })
+
+  describe('lazy loading', () => {
+    it('provides loadRegion method for future regional packs', async () => {
+      const registry = getRegistry()
+      // Method should exist and resolve
+      expect(typeof registry.loadRegion).toBe('function')
+    })
+
+    it('getAllCodes returns all available EPSG codes', () => {
+      const registry = getRegistry()
+      const codes = registry.getAllCodes()
+      // Should have at least the base CRS + UTM zones
+      expect(codes.length).toBeGreaterThan(100)
+      // Should include WGS84
+      expect(codes).toContain(4326)
+      // Should include UTM zones
+      expect(codes).toContain(32632)
+    })
+
+    it('getByRegion returns CRS for specific regions', () => {
+      const registry = getRegistry()
+      const usCRS = registry.getByRegion('USA')
+      expect(usCRS.length).toBeGreaterThan(5) // NAD83, State Plane, UTM zones
     })
   })
 })
