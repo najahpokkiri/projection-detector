@@ -283,8 +283,8 @@ export function matchWktToEpsg(wkt: string): number | null {
     if (upper.includes('PSEUDO-MERCATOR') || upper.includes('PSEUDO_MERCATOR')) {
       return 3857
     }
-    // Check for UTM zones
-    const utmMatch = wkt.match(/UTM\s*[_\s]*ZONE\s*(\d+)([NS])?/i)
+    // Check for UTM zones - handles both "UTM Zone 32N" and "UTM_Zone_32N" formats
+    const utmMatch = wkt.match(/UTM[_\s]*Zone[_\s]*(\d+)[_\s]*([NS])?/i)
     if (utmMatch) {
       const zone = parseInt(utmMatch[1], 10)
       const isNorth = !utmMatch[2] || utmMatch[2].toUpperCase() === 'N'
@@ -296,10 +296,11 @@ export function matchWktToEpsg(wkt: string): number | null {
     }
   }
 
-  // NAD83
+  // NAD83 - handles NAD83, NAD_1983, North_American_1983 formats
   if (
     upper.includes('NAD83') ||
     upper.includes('NAD_1983') ||
+    upper.includes('NORTH_AMERICAN_1983') ||
     upper.includes('NORTH_AMERICAN_DATUM_1983')
   ) {
     if (upper.includes('GEOGCS') && !upper.includes('PROJCS')) {
