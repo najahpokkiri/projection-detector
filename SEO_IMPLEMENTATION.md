@@ -203,10 +203,11 @@ Unlike vectors where you just transform coordinate pairs, raster reprojection re
 ### Implementation Phases
 
 **Phase 1 - MVP (Browser-only)**
-- [ ] Add "Export as WGS84 GeoJSON" for all vector formats
-- [ ] Add "Download .prj file" for detected/selected CRS (already done)
+- [x] Add "Reproject to WGS84" button for all vector formats ✅ DONE
+- [x] Add "Download .prj file" for detected/selected CRS ✅ DONE
 - [ ] Add "Assign CRS" dropdown for files with UNKNOWN status
-- [ ] GeoTIFF: Show reprojected bounds only, no pixel transformation
+- [x] GeoTIFF: Show reprojected bounds only, no pixel transformation ✅ DONE
+- [x] Add info message for GeoTIFF explaining raster reprojection limitations ✅ DONE
 
 **Phase 2 - Enhanced**
 - [ ] Add custom target CRS selector (EPSG code input)

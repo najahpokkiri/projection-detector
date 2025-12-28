@@ -47,8 +47,8 @@ export function HowItWorks() {
           />
         </svg>
       ),
-      title: 'Get Your EPSG Code',
-      description: 'Download .prj files, copy WKT definitions, or export to WGS84.',
+      title: 'Export & Reproject',
+      description: 'Download .prj files, copy WKT, or reproject vector data to WGS84 GeoJSON.',
     },
   ]
 

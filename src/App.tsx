@@ -138,7 +138,9 @@ function App() {
       const epsg = result.crs.epsg ?? selectedCandidate?.epsg
       if (epsg) {
         const success = downloadGeoJSON(result, fileName, epsg)
-        showFeedback(success ? 'Downloaded GeoJSON (WGS84)' : 'Failed to export')
+        showFeedback(
+          success ? `Reprojected from EPSG:${epsg} → WGS84 and downloaded` : 'Failed to export'
+        )
       }
     }
   }, [result, fileName, selectedCandidate])
@@ -390,11 +392,45 @@ function App() {
                 {result.features && (result.crs.epsg || selectedCandidate?.epsg) && (
                   <button
                     onClick={handleDownloadGeoJSON}
-                    className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
+                    className="btn-primary inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-500 to-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-teal-500/20 transition-all hover:shadow-lg hover:shadow-teal-500/30"
+                    title="Transform coordinates and download as WGS84 GeoJSON"
                   >
-                    <DownloadIcon />
-                    Export GeoJSON (WGS84)
+                    <svg
+                      className="h-4 w-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
+                      />
+                    </svg>
+                    Reproject to WGS84
                   </button>
+                )}
+                {result.format === 'geotiff' && (
+                  <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 ring-1 ring-amber-200">
+                    <svg
+                      className="h-4 w-4 flex-shrink-0"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                      />
+                    </svg>
+                    <span>
+                      Raster reprojection requires pixel resampling — use QGIS or GDAL for GeoTIFF
+                      conversion
+                    </span>
+                  </div>
                 )}
               </div>
 
