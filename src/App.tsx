@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
@@ -356,6 +357,7 @@ function App() {
         </div>
       </footer>
       <Analytics />
+      <SpeedInsights />
     </div>
   )
 }
