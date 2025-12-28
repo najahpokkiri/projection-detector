@@ -180,10 +180,18 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
                 </span>
               ))}
             </div>
-            <p className="mt-6 flex items-center justify-center gap-2 text-sm text-slate-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-              Files never leave your browser — all processing is local
-            </p>
+            <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-teal-50 px-4 py-2 text-sm text-teal-700 ring-1 ring-teal-200">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                />
+              </svg>
+              <span className="font-medium">100% Private</span>
+              <span className="text-teal-600">— Files never leave your browser</span>
+            </div>
           </>
         )}
       </div>

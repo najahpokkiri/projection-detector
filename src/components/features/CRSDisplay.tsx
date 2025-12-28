@@ -47,7 +47,28 @@ export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRS
       <div className="flex items-center gap-3">
         <StatusBadge status={result.status} />
         {result.status === 'FOUND' && result.epsg && (
-          <span className="font-mono text-lg font-semibold text-slate-800">EPSG:{result.epsg}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-lg font-semibold text-slate-800">
+              EPSG:{result.epsg}
+            </span>
+            <a
+              href={`https://epsg.io/${result.epsg}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-teal-100 hover:text-teal-700"
+              title="View on epsg.io"
+            >
+              <span>epsg.io</span>
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                />
+              </svg>
+            </a>
+          </div>
         )}
       </div>
 
@@ -161,9 +182,27 @@ function CandidateItem({
       )}
     >
       <div className="flex items-center justify-between">
-        <div>
+        <div className="flex items-center gap-2">
           <span className="font-mono font-medium text-slate-800">EPSG:{candidate.epsg}</span>
-          <span className="ml-2 text-slate-600">{candidate.name}</span>
+          <a
+            href={`https://epsg.io/${candidate.epsg}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:bg-teal-100 hover:text-teal-700"
+            title="View on epsg.io"
+          >
+            epsg.io
+            <svg className="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
+            </svg>
+          </a>
+          <span className="text-slate-600">{candidate.name}</span>
         </div>
         <span
           className={clsx(

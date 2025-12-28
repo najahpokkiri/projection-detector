@@ -3,6 +3,9 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
+import { FAQ } from '@/components/features/FAQ'
+import { HowItWorks } from '@/components/features/HowItWorks'
+import { SupportedFormats } from '@/components/features/SupportedFormats'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
 import { MapPreview } from '@/components/features/MapPreview'
 import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
@@ -212,6 +215,9 @@ function App() {
               isLoading={isLoading}
               error={error ?? undefined}
             />
+            <HowItWorks />
+            <SupportedFormats />
+            <FAQ />
           </div>
         ) : (
           <div className="space-y-6">
@@ -426,11 +432,24 @@ function App() {
 
       {/* Footer */}
       <footer className="mt-auto border-t border-slate-200 bg-white/60 py-6">
-        <div className="mx-auto max-w-7xl px-6 text-center">
-          <p className="text-sm text-slate-500">
-            <span className="text-teal-500">●</span> All processing happens locally in your browser
-            — files never leave your device.
-          </p>
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="text-sm text-slate-500">
+              <span className="text-teal-500">●</span> All processing happens locally in your
+              browser — files never leave your device.
+            </p>
+            <p className="text-sm text-slate-400">
+              A free tool by{' '}
+              <a
+                href="https://axisspatial.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-teal-600 hover:text-teal-700 hover:underline"
+              >
+                Axis Spatial
+              </a>
+            </p>
+          </div>
         </div>
       </footer>
       <Analytics />
