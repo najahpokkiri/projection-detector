@@ -40,11 +40,14 @@ export async function parseShapefile(
   const lightweight = options?.lightweight ?? false
 
   // Try to extract .prj content from the ZIP first (this is always lightweight)
-  const prjContent = await extractPrjFromZip(buffer)
+  // Note: many ZIPs use "data descriptors" (sizes not present in local headers),
+  // so we must rely on the central directory to locate/read entries reliably.
+  const prjExtraction = await extractPrjFromZip(buffer)
+  const prjContent = prjExtraction.content
 
   // In lightweight mode, skip loading full features
   if (lightweight) {
-    return parseLightweight(buffer, prjContent)
+    return parseLightweight(buffer, prjContent, prjExtraction.evidence)
   }
 
   // Full parsing mode: load all features
@@ -64,7 +67,7 @@ export async function parseShapefile(
       epsg: prjResult.epsg ?? undefined,
       wkt: prjResult.wkt,
       proj4: crsDef?.proj4,
-      evidence: ['CRS extracted from .prj file'],
+      evidence: ['CRS extracted from .prj file', ...prjExtraction.evidence],
     }
   } else {
     // No .prj file - analyze coordinates to guess
@@ -74,7 +77,7 @@ export async function parseShapefile(
     if (coords.length === 0) {
       crs = {
         status: 'UNKNOWN',
-        evidence: ['No features to analyze, .prj file missing'],
+        evidence: ['No features to analyze', ...prjExtraction.evidence],
       }
     } else if (analysis.looksLikeDegrees) {
       // Could be WGS84 but we can't be sure without .prj
@@ -82,11 +85,7 @@ export async function parseShapefile(
       crs = {
         status: 'GUESSED',
         candidates,
-        evidence: [
-          'No .prj file found',
-          'Coordinates appear to be geographic (degrees)',
-          `Bounding box: [${analysis.bbox.join(', ')}]`,
-        ],
+        evidence: [...prjExtraction.evidence, 'Coordinates appear to be geographic (degrees)', `Bounding box: [${analysis.bbox.join(', ')}]`],
       }
     } else {
       // Projected coordinates
@@ -94,11 +93,7 @@ export async function parseShapefile(
       crs = {
         status: 'GUESSED',
         candidates,
-        evidence: [
-          'No .prj file found',
-          'Coordinates appear to be projected',
-          `Bounding box: [${analysis.bbox.join(', ')}]`,
-        ],
+        evidence: [...prjExtraction.evidence, 'Coordinates appear to be projected', `Bounding box: [${analysis.bbox.join(', ')}]`],
       }
     }
   }
@@ -182,7 +177,8 @@ function normalizeToFeatureCollection(geojson: GeoJSON.GeoJsonObject): GeoJSON.F
  */
 async function parseLightweight(
   buffer: ArrayBuffer,
-  prjContent: string | null
+  prjContent: string | null,
+  prjEvidence: string[]
 ): Promise<ParseResult> {
   // Extract .shp header for bounding box
   const shpHeader = await extractShpHeaderFromZip(buffer)
@@ -200,7 +196,7 @@ async function parseLightweight(
       epsg: prjResult.epsg ?? undefined,
       wkt: prjResult.wkt,
       proj4: crsDef?.proj4,
-      evidence: ['CRS extracted from .prj file'],
+      evidence: ['CRS extracted from .prj file', ...prjEvidence],
     }
   } else if (bbox) {
     // No .prj but we have bbox - use it to guess CRS
@@ -227,7 +223,7 @@ async function parseLightweight(
         status: 'GUESSED',
         candidates,
         evidence: [
-          'No .prj file found',
+          ...prjEvidence,
           'Coordinates appear to be geographic (degrees)',
           `Bounding box: [${bbox.join(', ')}]`,
           '(Lightweight mode - features not loaded)',
@@ -239,7 +235,7 @@ async function parseLightweight(
         status: 'GUESSED',
         candidates,
         evidence: [
-          'No .prj file found',
+          ...prjEvidence,
           'Coordinates appear to be projected',
           `Bounding box: [${bbox.join(', ')}]`,
           '(Lightweight mode - features not loaded)',
@@ -250,7 +246,7 @@ async function parseLightweight(
     // No .prj and no bbox - can't determine anything
     crs = {
       status: 'UNKNOWN',
-      evidence: ['No .prj file found', 'Could not extract bounding box from .shp header'],
+      evidence: [...prjEvidence, 'Could not extract bounding box from .shp header'],
     }
   }
 
@@ -324,15 +320,16 @@ async function extractShpHeaderFromZip(
  * - Archives: Nested problematic paths
  */
 function shouldSkipFile(fileName: string): boolean {
-  const lowerName = fileName.toLowerCase()
-  const baseName = fileName.split('/').pop() || fileName
+  const normalized = normalizeZipPath(fileName)
+  const lowerName = normalized.toLowerCase()
+  const baseName = normalized.split('/').pop() || normalized
 
   // === macOS metadata ===
   // __MACOSX/ - Resource fork storage (contains ._* files with binary metadata)
   if (lowerName.includes('__macosx/') || lowerName.includes('__macosx\\')) return true
 
   // .DS_Store - Finder folder metadata
-  if (baseName === '.ds_store' || baseName.toLowerCase() === '.ds_store') return true
+  if (baseName.toLowerCase() === '.ds_store') return true
 
   // ._filename - AppleDouble resource fork files (can appear outside __MACOSX too)
   if (baseName.startsWith('._')) return true
@@ -381,6 +378,12 @@ function shouldSkipFile(fileName: string): boolean {
   if (lowerName.includes('node_modules/')) return true
 
   return false
+}
+
+function normalizeZipPath(fileName: string): string {
+  // ZIP specs use forward slashes, but some tools emit backslashes.
+  // Normalize early so filtering + depth scoring is consistent.
+  return fileName.replace(/\\/g, '/')
 }
 
 /**
@@ -461,67 +464,32 @@ function validateAndCleanPrjContent(content: string): string | null {
 }
 
 /**
- * Find and extract a file from ZIP by extension
+ * Find and extract a file from ZIP by extension.
+ *
+ * Uses the central directory (not local-header scanning) so it works with:
+ * - ZIP data descriptors (sizes not present in local headers)
+ * - nested paths
+ * - typical GIS ZIPs produced by GDAL/ArcGIS
  */
 async function findFileInZipAsync(data: Uint8Array, extension: string): Promise<Uint8Array | null> {
-  let offset = 0
+  const entries = readCentralDirectoryEntries(data)
+
   let bestMatch: Uint8Array | null = null
-  let bestMatchName = ''
+  let bestDepth = Infinity
 
-  while (offset < data.length - 30) {
-    if (
-      data[offset] === 0x50 &&
-      data[offset + 1] === 0x4b &&
-      data[offset + 2] === 0x03 &&
-      data[offset + 3] === 0x04
-    ) {
-      const compressionMethod = data[offset + 8] | (data[offset + 9] << 8)
-      const compressedSize = readUint32LE(data, offset + 18)
-      const uncompressedSize = readUint32LE(data, offset + 22)
-      const fileNameLength = data[offset + 26] | (data[offset + 27] << 8)
-      const extraFieldLength = data[offset + 28] | (data[offset + 29] << 8)
+  for (const entry of entries) {
+    const normalizedName = normalizeZipPath(entry.fileName)
+    if (!normalizedName.toLowerCase().endsWith(extension)) continue
+    if (shouldSkipFile(normalizedName)) continue
+    if (entry.uncompressedSize === 0) continue
 
-      const fileNameBytes = data.slice(offset + 30, offset + 30 + fileNameLength)
-      const fileName = new TextDecoder().decode(fileNameBytes)
+    const fileData = await extractZipEntryData(data, entry)
+    if (!fileData) continue
 
-      const dataOffset = offset + 30 + fileNameLength + extraFieldLength
-
-      // Check extension match and skip metadata files
-      if (fileName.toLowerCase().endsWith(extension) && !shouldSkipFile(fileName)) {
-        // Skip empty files
-        if (uncompressedSize === 0) {
-          offset = dataOffset + compressedSize
-          continue
-        }
-
-        let fileData: Uint8Array | null = null
-
-        if (compressionMethod === 0) {
-          fileData = data.slice(dataOffset, dataOffset + uncompressedSize)
-        } else if (compressionMethod === 8) {
-          try {
-            const compressedData = data.slice(dataOffset, dataOffset + compressedSize)
-            fileData = await inflateRawAsync(compressedData)
-          } catch {
-            // Continue to next file
-          }
-        }
-
-        if (fileData) {
-          // Prefer files with shorter paths (less nested = likely the main file)
-          const depth = fileName.split('/').length
-          const bestDepth = bestMatchName ? bestMatchName.split('/').length : Infinity
-
-          if (!bestMatch || depth < bestDepth) {
-            bestMatch = fileData
-            bestMatchName = fileName
-          }
-        }
-      }
-
-      offset = dataOffset + compressedSize
-    } else {
-      offset++
+    const depth = normalizedName.split('/').length
+    if (!bestMatch || depth < bestDepth) {
+      bestMatch = fileData
+      bestDepth = depth
     }
   }
 
@@ -531,14 +499,20 @@ async function findFileInZipAsync(data: Uint8Array, extension: string): Promise<
 /**
  * Extract .prj file content from a ZIP buffer
  */
-async function extractPrjFromZip(buffer: ArrayBuffer): Promise<string | null> {
-  // Use JSZip-style approach or native decompression
+async function extractPrjFromZip(
+  buffer: ArrayBuffer
+): Promise<{ content: string | null; evidence: string[] }> {
+  const uint8 = new Uint8Array(buffer)
   try {
-    const uint8 = new Uint8Array(buffer)
-    const prjContent = await findPrjInZipAsync(uint8)
-    return prjContent
-  } catch {
-    return null
+    return await findPrjInZipAsync(uint8)
+  } catch (err) {
+    return {
+      content: null,
+      evidence: [
+        'Could not read ZIP contents to locate .prj',
+        err instanceof Error ? `ZIP read error: ${err.message}` : 'ZIP read error: unknown',
+      ],
+    }
   }
 }
 
@@ -552,79 +526,218 @@ async function extractPrjFromZip(buffer: ArrayBuffer): Promise<string | null> {
  * - Handles BOM and different line endings
  * - Prefers less-nested files when multiple .prj files exist
  */
-async function findPrjInZipAsync(data: Uint8Array): Promise<string | null> {
-  let offset = 0
-  let bestMatch: string | null = null
-  let bestMatchDepth = Infinity
+async function findPrjInZipAsync(
+  data: Uint8Array
+): Promise<{ content: string | null; evidence: string[] }> {
+  const entries = readCentralDirectoryEntries(data)
 
-  while (offset < data.length - 30) {
-    // Check for local file header signature
-    if (
-      data[offset] === 0x50 &&
-      data[offset + 1] === 0x4b &&
-      data[offset + 2] === 0x03 &&
-      data[offset + 3] === 0x04
-    ) {
-      // Read local file header
-      const compressionMethod = data[offset + 8] | (data[offset + 9] << 8)
-      const compressedSize = readUint32LE(data, offset + 18)
-      const uncompressedSize = readUint32LE(data, offset + 22)
-      const fileNameLength = data[offset + 26] | (data[offset + 27] << 8)
-      const extraFieldLength = data[offset + 28] | (data[offset + 29] << 8)
+  const prjEntries = entries.filter((e) => normalizeZipPath(e.fileName).toLowerCase().endsWith('.prj'))
 
-      // Read filename
-      const fileNameBytes = data.slice(offset + 30, offset + 30 + fileNameLength)
-      const fileName = new TextDecoder().decode(fileNameBytes)
+  if (prjEntries.length === 0) {
+    return { content: null, evidence: ['No .prj file found'] }
+  }
 
-      // Calculate data offset
-      const dataOffset = offset + 30 + fileNameLength + extraFieldLength
+  // Score candidates by nesting depth; prefer less nested (usually the real dataset).
+  const candidates = prjEntries
+    .map((e) => ({ entry: e, name: normalizeZipPath(e.fileName) }))
+    .filter(({ name }) => !name.endsWith('/'))
 
-      // Check if this is a .prj file (skip metadata files)
-      if (fileName.toLowerCase().endsWith('.prj') && !shouldSkipFile(fileName)) {
-        // Skip empty files
-        if (uncompressedSize > 0) {
-          let rawContent: string | null = null
+  const usable: Array<{ entry: CentralDirectoryEntry; name: string; depth: number }> = []
+  const skipped: string[] = []
+  const unreadable: string[] = []
+  const invalid: string[] = []
 
-          if (compressionMethod === 0) {
-            // Stored (no compression)
-            const fileData = data.slice(dataOffset, dataOffset + uncompressedSize)
-            rawContent = new TextDecoder().decode(fileData)
-          } else if (compressionMethod === 8) {
-            // Deflate - use browser's DecompressionStream
-            try {
-              const compressedData = data.slice(dataOffset, dataOffset + compressedSize)
-              const decompressed = await inflateRawAsync(compressedData)
-              rawContent = new TextDecoder().decode(decompressed)
-            } catch {
-              // Continue to next file
-            }
-          }
+  for (const { entry, name } of candidates) {
+    if (shouldSkipFile(name)) {
+      skipped.push(name)
+      continue
+    }
+    if (entry.uncompressedSize === 0) {
+      unreadable.push(`${name} (empty)`)
+      continue
+    }
 
-          if (rawContent) {
-            // Validate and clean the content
-            const validatedContent = validateAndCleanPrjContent(rawContent)
+    const bytes = await extractZipEntryData(data, entry)
+    if (!bytes) {
+      unreadable.push(`${name} (unsupported or failed to decompress)`)
+      continue
+    }
 
-            if (validatedContent) {
-              // Prefer files with shorter paths (less nested = likely the main file)
-              const depth = fileName.split('/').length
+    const rawContent = new TextDecoder().decode(bytes)
+    const validatedContent = validateAndCleanPrjContent(rawContent)
+    if (!validatedContent) {
+      invalid.push(name)
+      continue
+    }
 
-              if (depth < bestMatchDepth) {
-                bestMatch = validatedContent
-                bestMatchDepth = depth
-              }
-            }
-          }
-        }
-      }
+    const depth = name.split('/').length
+    usable.push({ entry, name, depth })
+  }
 
-      // Move to next file
-      offset = dataOffset + compressedSize
-    } else {
-      offset++
+  if (usable.length === 0) {
+    const evidence: string[] = ['Found .prj file(s) in ZIP, but none were usable']
+    if (skipped.length > 0) evidence.push(`Skipped metadata: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? ', …' : ''}`)
+    if (invalid.length > 0) evidence.push(`Rejected invalid content: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ', …' : ''}`)
+    if (unreadable.length > 0) evidence.push(`Unreadable: ${unreadable.slice(0, 3).join(', ')}${unreadable.length > 3 ? ', …' : ''}`)
+    return { content: null, evidence }
+  }
+
+  usable.sort((a, b) => a.depth - b.depth)
+  const chosen = usable[0]
+  const chosenBytes = await extractZipEntryData(data, chosen.entry)
+  if (!chosenBytes) {
+    return {
+      content: null,
+      evidence: ['Found a .prj file in ZIP, but could not read it'],
     }
   }
 
-  return bestMatch
+  const chosenContent = validateAndCleanPrjContent(new TextDecoder().decode(chosenBytes))
+  if (!chosenContent) {
+    return {
+      content: null,
+      evidence: ['Found a .prj file in ZIP, but it did not look like valid projection text'],
+    }
+  }
+
+  return {
+    content: chosenContent,
+    evidence: [`Found .prj in ZIP: ${chosen.name}`],
+  }
+}
+
+type CentralDirectoryEntry = {
+  fileName: string
+  compressionMethod: number
+  compressedSize: number
+  uncompressedSize: number
+  localHeaderOffset: number
+}
+
+function readCentralDirectoryEntries(data: Uint8Array): CentralDirectoryEntry[] {
+  const eocdOffset = findEndOfCentralDirectory(data)
+  if (eocdOffset == null) return []
+
+  const totalEntries = readUint16LE(data, eocdOffset + 10)
+  const centralDirectoryOffset = readUint32LE(data, eocdOffset + 16)
+
+  // Basic sanity checks
+  if (!isFinite(totalEntries) || totalEntries < 0) return []
+  if (!isFinite(centralDirectoryOffset) || centralDirectoryOffset < 0 || centralDirectoryOffset >= data.length) {
+    return []
+  }
+
+  const entries: CentralDirectoryEntry[] = []
+  let offset = centralDirectoryOffset
+
+  for (let i = 0; i < totalEntries && offset + 46 < data.length; i++) {
+    // Central directory file header signature: 0x02014b50
+    if (
+      data[offset] !== 0x50 ||
+      data[offset + 1] !== 0x4b ||
+      data[offset + 2] !== 0x01 ||
+      data[offset + 3] !== 0x02
+    ) {
+      break
+    }
+
+    const compressionMethod = readUint16LE(data, offset + 10)
+    const compressedSize = readUint32LE(data, offset + 20)
+    const uncompressedSize = readUint32LE(data, offset + 24)
+    const fileNameLength = readUint16LE(data, offset + 28)
+    const extraFieldLength = readUint16LE(data, offset + 30)
+    const commentLength = readUint16LE(data, offset + 32)
+    const localHeaderOffset = readUint32LE(data, offset + 42)
+
+    const nameStart = offset + 46
+    const nameEnd = nameStart + fileNameLength
+    if (nameEnd > data.length) break
+
+    const fileNameBytes = data.slice(nameStart, nameEnd)
+    const fileName = new TextDecoder().decode(fileNameBytes)
+
+    entries.push({
+      fileName,
+      compressionMethod,
+      compressedSize,
+      uncompressedSize,
+      localHeaderOffset,
+    })
+
+    offset = nameEnd + extraFieldLength + commentLength
+  }
+
+  return entries
+}
+
+function findEndOfCentralDirectory(data: Uint8Array): number | null {
+  // EOCD min size is 22 bytes; comment max is 65535 bytes.
+  const minEOCD = 22
+  const maxComment = 0xffff
+  const start = Math.max(0, data.length - (minEOCD + maxComment))
+  for (let i = data.length - minEOCD; i >= start; i--) {
+    // EOCD signature: 0x06054b50
+    if (
+      data[i] === 0x50 &&
+      data[i + 1] === 0x4b &&
+      data[i + 2] === 0x05 &&
+      data[i + 3] === 0x06
+    ) {
+      return i
+    }
+  }
+  return null
+}
+
+async function extractZipEntryData(
+  data: Uint8Array,
+  entry: CentralDirectoryEntry
+): Promise<Uint8Array | null> {
+  const localOffset = entry.localHeaderOffset
+  if (localOffset < 0 || localOffset + 30 >= data.length) return null
+
+  // Local file header signature: 0x04034b50
+  if (
+    data[localOffset] !== 0x50 ||
+    data[localOffset + 1] !== 0x4b ||
+    data[localOffset + 2] !== 0x03 ||
+    data[localOffset + 3] !== 0x04
+  ) {
+    return null
+  }
+
+  const fileNameLength = readUint16LE(data, localOffset + 26)
+  const extraFieldLength = readUint16LE(data, localOffset + 28)
+  const dataOffset = localOffset + 30 + fileNameLength + extraFieldLength
+
+  if (dataOffset < 0 || dataOffset > data.length) return null
+  if (entry.compressedSize === 0 && entry.uncompressedSize === 0) return null
+
+  const compressedEnd = dataOffset + entry.compressedSize
+  if (compressedEnd > data.length) return null
+
+  const compressedData = data.slice(dataOffset, compressedEnd)
+
+  if (entry.compressionMethod === 0) {
+    // Stored (no compression)
+    return compressedData
+  }
+
+  if (entry.compressionMethod === 8) {
+    // Deflate (raw DEFLATE stream)
+    try {
+      return await inflateRawAsync(compressedData)
+    } catch {
+      return null
+    }
+  }
+
+  // Unsupported compression method (e.g. bzip2, lzma, zstd)
+  return null
+}
+
+function readUint16LE(data: Uint8Array, offset: number): number {
+  return (data[offset] | (data[offset + 1] << 8)) >>> 0
 }
 
 /**
