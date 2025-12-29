@@ -85,7 +85,11 @@ export async function parseShapefile(
       crs = {
         status: 'GUESSED',
         candidates,
-        evidence: [...prjExtraction.evidence, 'Coordinates appear to be geographic (degrees)', `Bounding box: [${analysis.bbox.join(', ')}]`],
+        evidence: [
+          ...prjExtraction.evidence,
+          'Coordinates appear to be geographic (degrees)',
+          `Bounding box: [${analysis.bbox.join(', ')}]`,
+        ],
       }
     } else {
       // Projected coordinates
@@ -93,7 +97,11 @@ export async function parseShapefile(
       crs = {
         status: 'GUESSED',
         candidates,
-        evidence: [...prjExtraction.evidence, 'Coordinates appear to be projected', `Bounding box: [${analysis.bbox.join(', ')}]`],
+        evidence: [
+          ...prjExtraction.evidence,
+          'Coordinates appear to be projected',
+          `Bounding box: [${analysis.bbox.join(', ')}]`,
+        ],
       }
     }
   }
@@ -531,7 +539,9 @@ async function findPrjInZipAsync(
 ): Promise<{ content: string | null; evidence: string[] }> {
   const entries = readCentralDirectoryEntries(data)
 
-  const prjEntries = entries.filter((e) => normalizeZipPath(e.fileName).toLowerCase().endsWith('.prj'))
+  const prjEntries = entries.filter((e) =>
+    normalizeZipPath(e.fileName).toLowerCase().endsWith('.prj')
+  )
 
   if (prjEntries.length === 0) {
     return { content: null, evidence: ['No .prj file found'] }
@@ -576,9 +586,18 @@ async function findPrjInZipAsync(
 
   if (usable.length === 0) {
     const evidence: string[] = ['Found .prj file(s) in ZIP, but none were usable']
-    if (skipped.length > 0) evidence.push(`Skipped metadata: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? ', …' : ''}`)
-    if (invalid.length > 0) evidence.push(`Rejected invalid content: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ', …' : ''}`)
-    if (unreadable.length > 0) evidence.push(`Unreadable: ${unreadable.slice(0, 3).join(', ')}${unreadable.length > 3 ? ', …' : ''}`)
+    if (skipped.length > 0)
+      evidence.push(
+        `Skipped metadata: ${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? ', …' : ''}`
+      )
+    if (invalid.length > 0)
+      evidence.push(
+        `Rejected invalid content: ${invalid.slice(0, 3).join(', ')}${invalid.length > 3 ? ', …' : ''}`
+      )
+    if (unreadable.length > 0)
+      evidence.push(
+        `Unreadable: ${unreadable.slice(0, 3).join(', ')}${unreadable.length > 3 ? ', …' : ''}`
+      )
     return { content: null, evidence }
   }
 
@@ -623,7 +642,11 @@ function readCentralDirectoryEntries(data: Uint8Array): CentralDirectoryEntry[] 
 
   // Basic sanity checks
   if (!isFinite(totalEntries) || totalEntries < 0) return []
-  if (!isFinite(centralDirectoryOffset) || centralDirectoryOffset < 0 || centralDirectoryOffset >= data.length) {
+  if (
+    !isFinite(centralDirectoryOffset) ||
+    centralDirectoryOffset < 0 ||
+    centralDirectoryOffset >= data.length
+  ) {
     return []
   }
 
@@ -677,12 +700,7 @@ function findEndOfCentralDirectory(data: Uint8Array): number | null {
   const start = Math.max(0, data.length - (minEOCD + maxComment))
   for (let i = data.length - minEOCD; i >= start; i--) {
     // EOCD signature: 0x06054b50
-    if (
-      data[i] === 0x50 &&
-      data[i + 1] === 0x4b &&
-      data[i + 2] === 0x05 &&
-      data[i + 3] === 0x06
-    ) {
+    if (data[i] === 0x50 && data[i + 1] === 0x4b && data[i + 2] === 0x05 && data[i + 3] === 0x06) {
       return i
     }
   }

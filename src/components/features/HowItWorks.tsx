@@ -67,10 +67,10 @@ export function HowItWorks() {
             className="group relative flex flex-col items-center rounded-xl bg-white p-6 pt-8 text-center shadow-sm ring-1 ring-slate-200 transition-all duration-200 hover:shadow-md hover:ring-slate-300"
           >
             {/* Step number badge */}
-            <div className="absolute -top-3 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-teal-600 font-mono text-xs font-bold text-white shadow-sm">
+            <div className="absolute -top-3 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 font-mono text-xs font-bold text-white shadow-sm">
               {index + 1}
             </div>
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600 transition-colors group-hover:bg-teal-100">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
               {step.icon}
             </div>
             <h3 className="mb-2 font-medium text-slate-800">{step.title}</h3>
@@ -79,7 +79,7 @@ export function HowItWorks() {
         ))}
       </div>
       <p className="mt-6 text-center text-sm text-slate-500">
-        <span className="font-medium text-teal-600">100% client-side</span> — Your files are
+        <span className="font-medium text-blue-600">100% client-side</span> — Your files are
         processed locally and never uploaded to any server.
       </p>
     </section>

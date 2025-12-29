@@ -60,7 +60,7 @@ export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRS
             href={`https://epsg.io/${result.epsg}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-teal-300 transition-all hover:bg-white/20"
+            className="group inline-flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-blue-300 transition-all hover:bg-white/20"
             title="View full CRS details, WKT, PROJ4, and conversion tools on epsg.io"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -96,12 +96,12 @@ export function CRSDisplay({ result, selectedCandidate, onSelectCandidate }: CRS
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopyWKT}
-              className="btn-primary inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+              className="btn-primary inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               Copy WKT
             </button>
             {copyFeedback && (
-              <span className="animate-fade-in text-sm font-medium text-teal-600">
+              <span className="animate-fade-in text-sm font-medium text-blue-600">
                 {copyFeedback}
               </span>
             )}
@@ -193,9 +193,9 @@ function CandidateItem({
       onClick={onSelect}
       className={clsx(
         'w-full rounded-lg border p-3 text-left transition-all',
-        'hover:border-teal-300 hover:bg-teal-50',
-        'focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2',
-        isSelected ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-500' : 'border-slate-200 bg-white'
+        'hover:border-blue-300 hover:bg-blue-50',
+        'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2',
+        isSelected ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500' : 'border-slate-200 bg-white'
       )}
     >
       <div className="flex items-center justify-between">
@@ -206,7 +206,7 @@ function CandidateItem({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:bg-teal-100 hover:text-teal-700"
+            className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 transition-colors hover:bg-blue-100 hover:text-blue-700"
             title="View on epsg.io"
           >
             epsg.io

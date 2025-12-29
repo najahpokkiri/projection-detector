@@ -24,7 +24,7 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <meta name="theme-color" content="#0d9488">
+  <meta name="theme-color" content="#2563eb">
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,9 +33,9 @@
 
   <style>
     :root {
-      --teal-500: #14b8a6;
-      --teal-600: #0d9488;
-      --teal-700: #0f766e;
+      --blue-500: #3b82f6;
+      --blue-600: #2563eb;
+      --blue-700: #1d4ed8;
       --slate-50: #f8fafc;
       --slate-100: #f1f5f9;
       --slate-200: #e2e8f0;
@@ -46,24 +46,24 @@
       --cream-50: #fefdfb;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.7; color: var(--slate-700); background: var(--cream-50); }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.7; color: var(--slate-700); background-color: #ffffff; background-image: linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px); background-size: 24px 24px; }
     .container { max-width: 900px; margin: 0 auto; padding: 0 24px; }
     header { background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--slate-200); position: sticky; top: 0; z-index: 100; }
     .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
     .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-800); }
-    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--blue-500), var(--blue-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
     .logo-text { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
-    .cta-btn { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; }
-    .cta-btn:hover { box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35); transform: translateY(-1px); }
+    .cta-btn { background: linear-gradient(135deg, var(--blue-500), var(--blue-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; }
+    .cta-btn:hover { box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35); transform: translateY(-1px); }
     main { padding: 60px 0 80px; }
     h1 { font-size: 2.5rem; font-weight: 700; color: var(--slate-800); margin-bottom: 16px; letter-spacing: -0.02em; text-align: center; }
     .subtitle { text-align: center; color: var(--slate-600); margin-bottom: 48px; font-size: 1.125rem; }
     .blog-grid { display: grid; gap: 24px; }
     .blog-card { background: white; border: 1px solid var(--slate-200); border-radius: 12px; padding: 28px; transition: all 0.2s; }
-    .blog-card:hover { border-color: var(--teal-500); box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-2px); }
+    .blog-card:hover { border-color: var(--blue-500); box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-2px); }
     .blog-card h2 { font-size: 1.25rem; margin-bottom: 8px; }
     .blog-card h2 a { color: var(--slate-800); text-decoration: none; }
-    .blog-card h2 a:hover { color: var(--teal-600); }
+    .blog-card h2 a:hover { color: var(--blue-600); }
     .blog-card p { color: var(--slate-600); font-size: 0.95rem; margin-bottom: 12px; }
     .blog-card .meta { font-size: 0.85rem; color: var(--slate-500); }
     .tag { display: inline-block; background: var(--slate-100); color: var(--slate-600); padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 8px; }
@@ -71,7 +71,7 @@
     .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
     .footer-logo { height: 32px; margin-bottom: 16px; }
     footer p { color: var(--slate-500); font-size: 0.875rem; }
-    footer a { color: var(--teal-600); text-decoration: none; }
+    footer a { color: var(--blue-600); text-decoration: none; }
     @media (max-width: 640px) {
       h1 { font-size: 1.875rem; }
       .header-inner { flex-direction: column; gap: 16px; }
@@ -83,8 +83,12 @@
     <div class="header-inner">
       <a href="/" class="logo">
         <div class="logo-icon">
-          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3"/>
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
           </svg>
         </div>
         <span class="logo-text">Projection Finder</span>

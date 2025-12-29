@@ -83,7 +83,7 @@ export function FAQ() {
             className={clsx(
               'overflow-hidden rounded-lg border bg-white transition-all duration-200',
               openIndex === index
-                ? 'border-teal-200 ring-1 ring-teal-100'
+                ? 'border-blue-200 ring-1 ring-blue-100'
                 : 'border-slate-200 hover:border-slate-300'
             )}
           >
@@ -96,7 +96,7 @@ export function FAQ() {
                 className={clsx(
                   'font-medium transition-colors',
                   openIndex === index
-                    ? 'text-teal-700'
+                    ? 'text-blue-700'
                     : 'text-slate-800 group-hover:text-slate-900'
                 )}
               >
@@ -106,7 +106,7 @@ export function FAQ() {
                 className={clsx(
                   'h-5 w-5 flex-shrink-0 transition-all duration-200',
                   openIndex === index
-                    ? 'rotate-180 text-teal-500'
+                    ? 'rotate-180 text-blue-500'
                     : 'text-slate-400 group-hover:text-slate-500'
                 )}
                 fill="none"
@@ -122,7 +122,7 @@ export function FAQ() {
               </svg>
             </button>
             {openIndex === index && (
-              <div className="border-t border-teal-100 bg-teal-50/30 px-5 py-4">
+              <div className="border-t border-blue-100 bg-blue-50/30 px-5 py-4">
                 <p className="text-sm leading-relaxed text-slate-600">{item.answer}</p>
               </div>
             )}

@@ -66,7 +66,10 @@ function concat(parts: Uint8Array[]): Uint8Array {
  *
  * This matches a common ZIP variant that our shapefile parser must support.
  */
-async function buildZipWithPrjDataDescriptor(fileName: string, prjText: string): Promise<ArrayBuffer> {
+async function buildZipWithPrjDataDescriptor(
+  fileName: string,
+  prjText: string
+): Promise<ArrayBuffer> {
   const enc = new TextEncoder()
   const nameBytes = enc.encode(fileName)
   const contentBytes = enc.encode(prjText)

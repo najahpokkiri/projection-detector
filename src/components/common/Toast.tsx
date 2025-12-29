@@ -43,7 +43,7 @@ export function Toast({ message, type = 'success', duration = 2500, onClose }: T
         className={clsx(
           'pointer-events-auto flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg transition-all duration-300',
           isLeaving ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100',
-          type === 'success' ? 'bg-teal-600 text-white' : 'bg-red-600 text-white'
+          type === 'success' ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
         )}
       >
         {type === 'success' ? (

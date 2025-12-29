@@ -68,7 +68,7 @@ describe('FileDropzone', () => {
     fireEvent.dragOver(dropzone)
 
     // Check for visual indicator (border color change)
-    expect(dropzone).toHaveClass('border-teal-400')
+    expect(dropzone).toHaveClass('border-blue-400')
   })
 
   it('shows error message when provided', () => {

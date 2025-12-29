@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
@@ -54,13 +54,14 @@ const DocumentIcon = () => (
   </svg>
 )
 
-const GlobeIcon = () => (
-  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"
-    />
+// Crosshairs icon - precision instrument aesthetic
+const CrosshairsIcon = () => (
+  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <circle cx="12" cy="12" r="8" />
+    <line x1="12" y1="2" x2="12" y2="6" />
+    <line x1="12" y1="18" x2="12" y2="22" />
+    <line x1="2" y1="12" x2="6" y2="12" />
+    <line x1="18" y1="12" x2="22" y2="12" />
   </svg>
 )
 
@@ -78,18 +79,6 @@ function App() {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [toastType, setToastType] = useState<'success' | 'error'>('success')
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 })
-
-  // Parallax effect for background
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      const x = (e.clientX / window.innerWidth - 0.5) * 20
-      const y = (e.clientY / window.innerHeight - 0.5) * 20
-      setMousePosition({ x, y })
-    }
-    window.addEventListener('mousemove', handleMouseMove)
-    return () => window.removeEventListener('mousemove', handleMouseMove)
-  }, [])
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToastMessage(null) // Reset to trigger new toast
@@ -193,44 +182,41 @@ function App() {
   const displayCRS = displayEpsg ? getCRSDefinition(displayEpsg) : undefined
 
   return (
-    <div
-      className="topo-pattern topo-pattern-animated min-h-screen bg-[var(--cream-50)]"
-      style={{
-        backgroundPosition: `${mousePosition.x}px ${mousePosition.y}px, ${mousePosition.x * 0.5}px ${mousePosition.y * 0.5}px, ${mousePosition.x * 0.3}px ${mousePosition.y * 0.3}px`,
-      }}
-    >
-      {/* Header */}
-      <header className="relative border-b border-slate-200 bg-white/80 backdrop-blur-sm">
+    <div className="page-grid min-h-screen">
+      {/* Header - Precision Grid Design */}
+      <header className="relative bg-transparent">
         <div className="mx-auto max-w-7xl px-6 py-5">
           <div className="flex items-center justify-between">
             <button
               onClick={reset}
-              className="group flex items-center gap-4 rounded-lg transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
+              className="group flex items-center gap-4 rounded-lg transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
               title="Go to home"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-600 text-white shadow-lg shadow-teal-500/20 transition-transform group-hover:scale-105">
-                <GlobeIcon />
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-900 text-slate-900 transition-transform group-hover:scale-105">
+                <CrosshairsIcon />
               </div>
               <div className="text-left">
-                <h1 className="font-display text-2xl tracking-tight text-slate-800">
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
                   Projection Finder
                 </h1>
-                <p className="text-sm text-slate-500">
+                <p className="font-mono text-xs text-slate-500">
                   Find the projection of Shapefiles, GeoTIFFs & GeoJSON{' '}
-                  <span className="text-teal-600">— 100% in-browser</span>
+                  <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600">
+                    in-browser
+                  </span>
                 </p>
               </div>
             </button>
             <div className="flex items-center gap-4">
-              {/* Axis Spatial Header Branding - Passive */}
+              {/* Axis Spatial Header Branding - Stamp style */}
               <a
                 href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=header&utm_campaign=free_tool_funnel"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden items-center gap-2 text-sm text-slate-500 transition-colors hover:text-teal-600 sm:flex"
+                className="hidden items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-slate-400 transition-colors hover:text-slate-600 sm:flex"
               >
                 <span>Built by</span>
-                <span className="font-medium text-slate-700">Axis Spatial</span>
+                <span className="text-blue-600">Axis Spatial</span>
               </a>
               {result && (
                 <button
@@ -284,7 +270,7 @@ function App() {
                       {fileName}
                     </h2>
                     <div className="flex items-center gap-3 text-sm text-slate-500">
-                      <span className="font-mono text-xs uppercase tracking-wider text-teal-600">
+                      <span className="font-mono text-xs uppercase tracking-wider text-blue-600">
                         {result.format}
                       </span>
                       {typeof result.metadata?.featureCount === 'number' && (
@@ -307,13 +293,13 @@ function App() {
                 {result.bbox && (
                   <div className="coord-display rounded-lg bg-slate-50 px-4 py-2 ring-1 ring-slate-200">
                     <span className="text-slate-400">Extent:</span>{' '}
-                    <span className="text-teal-600">[</span>
+                    <span className="text-blue-600">[</span>
                     {result.bbox[0].toFixed(2)}, {result.bbox[1].toFixed(2)}
-                    <span className="text-teal-600">]</span>
+                    <span className="text-blue-600">]</span>
                     <span className="mx-1 text-slate-300">→</span>
-                    <span className="text-teal-600">[</span>
+                    <span className="text-blue-600">[</span>
                     {result.bbox[2].toFixed(2)}, {result.bbox[3].toFixed(2)}
-                    <span className="text-teal-600">]</span>
+                    <span className="text-blue-600">]</span>
                   </div>
                 )}
               </div>
@@ -417,7 +403,7 @@ function App() {
                 {displayCRS && !result.metadata?.lightweightMode && (
                   <p className="mt-3 text-center font-mono text-xs text-slate-500">
                     {result.format === 'geotiff' ? 'Raster extent' : 'Transformed to WGS84 from'}{' '}
-                    <span className="text-teal-600">EPSG:{displayEpsg}</span>
+                    <span className="text-blue-600">EPSG:{displayEpsg}</span>
                   </p>
                 )}
               </div>
@@ -468,7 +454,7 @@ function App() {
                 {result.features && (result.crs.epsg || selectedCandidate?.epsg) && (
                   <button
                     onClick={handleDownloadGeoJSON}
-                    className="btn-primary inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-teal-500 to-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-teal-500/20 transition-all hover:shadow-lg hover:shadow-teal-500/30"
+                    className="btn-primary inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-500/20 transition-all hover:shadow-lg hover:shadow-blue-500/30"
                     title="Transform coordinates and download as WGS84 GeoJSON"
                   >
                     <svg
@@ -531,7 +517,7 @@ function App() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 py-10">
+      <footer className="relative bg-transparent py-10">
         <div className="mx-auto max-w-7xl px-6">
           <div className="flex flex-col items-center gap-6 text-center">
             {/* Axis Spatial Logo */}
@@ -541,11 +527,7 @@ function App() {
               rel="noopener noreferrer"
               className="transition-opacity hover:opacity-80"
             >
-              <img
-                src="/axis-spatial-logo-banner.png"
-                alt="Axis Spatial"
-                className="h-10 w-auto"
-              />
+              <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" className="h-10 w-auto" />
             </a>
             <p className="text-sm text-slate-600">
               A free tool by{' '}
@@ -553,15 +535,16 @@ function App() {
                 href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=footer&utm_campaign=free_tool_funnel"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-teal-600 hover:text-teal-700 hover:underline"
+                className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
               >
                 Axis Spatial
-              </a>
-              {' '}— Geospatial consultancy for automation & data pipelines
+              </a>{' '}
+              — Geospatial consultancy for automation & data pipelines
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
               <p className="flex items-center gap-1.5 text-slate-500">
-                <span className="text-teal-500">●</span> 100% browser-based — files never leave your device
+                <span className="text-blue-500">●</span> 100% browser-based — files never leave your
+                device
               </p>
               <span className="hidden h-4 w-px bg-slate-300 sm:block" />
               <p className="inline-flex items-center gap-1.5 text-slate-500">
@@ -576,9 +559,7 @@ function App() {
                 Data from EPSG Registry & PROJ
               </p>
             </div>
-            <p className="text-xs text-slate-400">
-              © {new Date().getFullYear()} Projection Finder
-            </p>
+            <p className="text-xs text-slate-400">© {new Date().getFullYear()} Projection Finder</p>
           </div>
         </div>
       </footer>

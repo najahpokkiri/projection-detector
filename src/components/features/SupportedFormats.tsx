@@ -47,7 +47,7 @@ export function SupportedFormats() {
             key={index}
             className="group rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition-all duration-200 hover:shadow-md hover:ring-slate-300"
           >
-            <h3 className="mb-2 font-medium text-slate-800 transition-colors group-hover:text-teal-700">
+            <h3 className="mb-2 font-medium text-slate-800 transition-colors group-hover:text-blue-700">
               {format.title}
             </h3>
             <p className="mb-3 text-sm leading-relaxed text-slate-500">{format.description}</p>
@@ -55,7 +55,7 @@ export function SupportedFormats() {
               {format.keywords.map((keyword, i) => (
                 <span
                   key={i}
-                  className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 transition-colors group-hover:bg-teal-50 group-hover:text-teal-600"
+                  className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 transition-colors group-hover:bg-blue-50 group-hover:text-blue-600"
                 >
                   {keyword}
                 </span>
