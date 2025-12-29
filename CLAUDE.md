@@ -58,8 +58,9 @@ GIS professionals frequently encounter **CRS (Coordinate Reference System) probl
 
 | Document | Purpose |
 |----------|---------|
-| [docs/BLOG_STYLE_GUIDE.md](./docs/BLOG_STYLE_GUIDE.md) | Blog typography, colors, components |
-| [public/blog/blog-styles.css](./public/blog/blog-styles.css) | Shared blog stylesheet |
+| [docs/BRAND_STYLE_GUIDE.md](./docs/BRAND_STYLE_GUIDE.md) | Brand identity, colors, typography, components |
+| [docs/BLOG_STYLE_GUIDE.md](./docs/BLOG_STYLE_GUIDE.md) | Blog-specific typography and components |
+| [public/blog/blog-styles.css](./public/blog/blog-styles.css) | Shared blog stylesheet (single source of truth) |
 
 ### Architecture Decision Records (ADR)
 
@@ -85,30 +86,32 @@ GIS professionals frequently encounter **CRS (Coordinate Reference System) probl
 
 ## Blog System
 
-All blog posts at `/public/blog/` use a shared external stylesheet.
+All blog posts at `/public/blog/` use a **single source of truth** stylesheet. No inline styles in HTML files.
 
 | File | Purpose |
 |------|---------|
-| `/public/blog/blog-styles.css` | Shared CSS for all blog posts |
-| `/docs/BLOG_STYLE_GUIDE.md` | Design tokens, typography, components |
+| `/public/blog/blog-styles.css` | ALL styles for blog pages (single source of truth) |
+| `/docs/BRAND_STYLE_GUIDE.md` | Brand identity and design tokens |
 
 **Typography:**
-- Headlines: Instrument Serif (editorial)
+- Display/Headlines: Fraunces (serif, matches main app)
 - Body: Source Sans 3 (readable)
-- UI/Subheads: DM Sans (geometric)
 - Code: JetBrains Mono
 
 **Key Design Elements:**
-- H2 headings have teal left accent bar
-- Code blocks have gradient rainbow top border
-- CTA boxes have decorative globe pattern
-- Tables have rounded corners + hover highlighting
+- Crosshairs logo icon (not globe)
+- 24px precision grid pattern (seamless across header/body/footer)
+- Electric blue (#2563eb) accent color
+- Solid dark slate CTA buttons (no gradients)
+- FAQs collapsed by default (JS toggle)
 
 **Adding a New Blog Post:**
 1. Create `/public/blog/[slug]/index.html`
-2. Add `<link rel="stylesheet" href="/blog/blog-styles.css">` in head
-3. Add to `/public/sitemap.xml`
-4. Add card to `/public/blog/index.html`
+2. Add `<link rel="stylesheet" href="/blog/blog-styles.css">` in head (NO inline styles)
+3. Use crosshairs SVG for logo icon
+4. Add FAQ toggle JavaScript if page has FAQs
+5. Add to `/public/sitemap.xml`
+6. Add card to `/public/blog/index.html`
 
 ---
 
@@ -134,6 +137,7 @@ All blog posts at `/public/blog/` use a shared external stylesheet.
 | `react-patterns` | Production-grade React components |
 | `tdd-workflow` | Test-Driven Development patterns |
 | `gis-detection` | GIS parsing and CRS detection logic |
+| `static-site-styling` | Single source of truth CSS pattern for static sites |
 
 ### Hooks
 
