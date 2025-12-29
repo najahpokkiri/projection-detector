@@ -44,6 +44,36 @@ GIS professionals frequently encounter **CRS (Coordinate Reference System) probl
 | [SEO_IMPLEMENTATION.md](./SEO_IMPLEMENTATION.md) | SEO tasks and feature roadmap |
 | [docs/PRD.md](./docs/PRD.md) | Product requirements |
 | [docs/adr/](./docs/adr/) | Architecture decision records |
+| [docs/BLOG_STYLE_GUIDE.md](./docs/BLOG_STYLE_GUIDE.md) | Blog design system documentation |
+
+---
+
+## Blog System
+
+All blog posts at `/public/blog/` use a shared external stylesheet.
+
+| File | Purpose |
+|------|---------|
+| `/public/blog/blog-styles.css` | Shared CSS for all blog posts |
+| `/docs/BLOG_STYLE_GUIDE.md` | Design tokens, typography, components |
+
+**Typography:**
+- Headlines: Instrument Serif (editorial)
+- Body: Source Sans 3 (readable)
+- UI/Subheads: DM Sans (geometric)
+- Code: JetBrains Mono
+
+**Key Design Elements:**
+- H2 headings have teal left accent bar
+- Code blocks have gradient rainbow top border
+- CTA boxes have decorative globe pattern
+- Tables have rounded corners + hover highlighting
+
+**Adding a New Blog Post:**
+1. Create `/public/blog/[slug]/index.html`
+2. Add `<link rel="stylesheet" href="/blog/blog-styles.css">` in head
+3. Add to `/public/sitemap.xml`
+4. Add card to `/public/blog/index.html`
 
 ---
 
