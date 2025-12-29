@@ -123,10 +123,10 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
           </div>
           <div className="flex-1">
             <h4 className="font-display text-lg font-semibold text-blue-900">
-              You're doing this a lot.
+              You&apos;re doing this a lot.
             </h4>
             <p className="mt-1 text-sm text-blue-800">
-              Calculate how much time and money you'd save by automating your geospatial data
+              Calculate how much time and money you&apos;d save by automating your geospatial data
               processing pipeline.
             </p>
             <a
@@ -177,7 +177,7 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
           </h4>
           <p className="mt-1 text-sm text-slate-600">
             Projection issues are just one symptom of an inefficient GIS workflow. Find out where
-            else you're losing time.
+            else you&apos;re losing time.
           </p>
           <a
             href={`https://axisspatial.com/assessment${UTM_PARAMS}&utm_content=workflow_assessment`}

@@ -121,11 +121,14 @@ export function FAQ() {
                 />
               </svg>
             </button>
-            {openIndex === index && (
-              <div className="border-t border-blue-100 bg-blue-50/30 px-5 py-4">
-                <p className="text-sm leading-relaxed text-slate-600">{item.answer}</p>
-              </div>
-            )}
+            <div
+              className={clsx(
+                'border-t border-blue-100 bg-blue-50/30 px-5 py-4',
+                openIndex === index ? 'block' : 'hidden'
+              )}
+            >
+              <p className="text-sm leading-relaxed text-slate-600">{item.answer}</p>
+            </div>
           </div>
         ))}
       </div>

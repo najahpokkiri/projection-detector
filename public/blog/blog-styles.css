@@ -164,10 +164,14 @@ body {
    ============================================ */
 
 header {
-  background: rgba(255, 255, 254, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  background-color: rgba(255, 255, 255, 0.85);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -201,21 +205,19 @@ header.scrolled {
 }
 
 .logo-icon {
-  width: 42px;
-  height: 42px;
-  background: linear-gradient(135deg, var(--blue-500) 0%, var(--blue-600) 100%);
-  border-radius: var(--radius-lg);
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--slate-900);
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  box-shadow: var(--shadow-blue);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  color: var(--slate-900);
+  transition: transform var(--transition-fast);
 }
 
 .logo:hover .logo-icon {
-  transform: rotate(-3deg) scale(1.02);
-  box-shadow: var(--shadow-blue-lg);
+  transform: scale(1.05);
 }
 
 .logo-text {
@@ -229,42 +231,19 @@ header.scrolled {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  background: linear-gradient(135deg, var(--blue-500) 0%, var(--blue-600) 100%);
+  background: var(--slate-900);
   color: white;
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
+  padding: 10px 20px;
+  border-radius: 6px;
   text-decoration: none;
-  font-family: 'DM Sans', sans-serif;
-  font-weight: 600;
-  font-size: var(--text-sm);
-  letter-spacing: 0.01em;
-  box-shadow: var(--shadow-blue);
-  transition: all var(--transition-fast);
-  position: relative;
-  overflow: hidden;
-}
-
-.cta-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--blue-400) 0%, var(--blue-500) 100%);
-  opacity: 0;
-  transition: opacity var(--transition-fast);
+  font-family: 'Source Sans 3', sans-serif;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  transition: background var(--transition-fast);
 }
 
 .cta-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-blue-lg);
-}
-
-.cta-btn:hover::before {
-  opacity: 1;
-}
-
-.cta-btn span {
-  position: relative;
-  z-index: 1;
+  background: var(--slate-800);
 }
 
 
@@ -854,9 +833,14 @@ td:first-child {
 }
 
 .faq-answer {
+  display: none;
   padding: var(--space-5) var(--space-6);
   border-top: 1px solid var(--slate-100);
   background: var(--warm-white);
+}
+
+.faq-item.open .faq-answer {
+  display: block;
 }
 
 .faq-answer p {
@@ -870,8 +854,12 @@ td:first-child {
    ============================================ */
 
 footer {
-  background: linear-gradient(180deg, var(--slate-50) 0%, var(--slate-100) 100%);
-  border-top: 1px solid var(--slate-200);
+  background-color: rgba(255, 255, 255, 0.85);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
   padding: var(--space-12) 0;
   text-align: center;
 }

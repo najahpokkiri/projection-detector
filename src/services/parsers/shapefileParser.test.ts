@@ -22,12 +22,13 @@ async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
   const reader = cs.readable.getReader()
   const chunks: Uint8Array[] = []
   let total = 0
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    if (value) {
-      chunks.push(value)
-      total += value.length
+  let done = false
+  while (!done) {
+    const result = await reader.read()
+    done = result.done
+    if (result.value) {
+      chunks.push(result.value)
+      total += result.value.length
     }
   }
 

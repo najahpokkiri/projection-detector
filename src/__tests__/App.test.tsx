@@ -19,8 +19,8 @@ describe('App', () => {
     expect(screen.getByText('GeoTIFF')).toBeInTheDocument()
     expect(screen.getByText('GeoJSON')).toBeInTheDocument()
     expect(screen.getByText('CSV')).toBeInTheDocument()
-    // GeoPackage shows with "(soon)" indicator
-    expect(screen.getByText(/GeoPackage/)).toBeInTheDocument()
+    // GeoPackage shows with "(soon)" indicator - multiple elements may exist (badge + FAQ)
+    expect(screen.getAllByText(/GeoPackage/).length).toBeGreaterThan(0)
   })
 
   it('shows privacy message', () => {

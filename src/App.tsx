@@ -56,7 +56,7 @@ const DocumentIcon = () => (
 
 // Crosshairs icon - precision instrument aesthetic
 const CrosshairsIcon = () => (
-  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
     <circle cx="12" cy="12" r="8" />
     <line x1="12" y1="2" x2="12" y2="6" />
     <line x1="12" y1="18" x2="12" y2="22" />
@@ -182,7 +182,7 @@ function App() {
   const displayCRS = displayEpsg ? getCRSDefinition(displayEpsg) : undefined
 
   return (
-    <div className="page-grid min-h-screen">
+    <div className="min-h-screen">
       {/* Header - Precision Grid Design */}
       <header className="relative bg-transparent">
         <div className="mx-auto max-w-7xl px-6 py-5">
@@ -192,14 +192,14 @@ function App() {
               className="group flex items-center gap-4 rounded-lg transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
               title="Go to home"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-900 text-slate-900 transition-transform group-hover:scale-105">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 text-slate-900 transition-transform group-hover:scale-105">
                 <CrosshairsIcon />
               </div>
               <div className="text-left">
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
                   Projection Finder
                 </h1>
-                <p className="font-mono text-xs text-slate-500">
+                <p className="font-mono text-sm text-slate-500">
                   Find the projection of Shapefiles, GeoTIFFs & GeoJSON{' '}
                   <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600">
                     in-browser

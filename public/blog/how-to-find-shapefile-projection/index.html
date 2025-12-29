@@ -620,5 +620,13 @@ Y: 100,000 to 10,000,000+</code></pre>
       <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
     </div>
   </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
 </body>
 </html>

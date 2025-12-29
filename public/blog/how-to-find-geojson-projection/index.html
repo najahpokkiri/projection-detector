@@ -488,5 +488,13 @@ ogr2ogr -f GeoJSON \
       <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
     </div>
   </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
 </body>
 </html>
