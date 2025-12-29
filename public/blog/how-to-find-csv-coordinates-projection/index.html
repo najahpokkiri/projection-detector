@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)</title>
+  <meta name="title" content="How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)">
+  <meta name="description" content="Guide to identifying coordinate systems in CSV files with X/Y columns. Learn to detect if your CSV has lat/lon (WGS84), UTM, or other projections. Free tool included.">
+  <meta name="keywords" content="CSV coordinates projection, CSV lat lon format, XY coordinates CSV, identify coordinate system CSV, CSV to GIS, projected coordinates CSV, WGS84 CSV, UTM coordinates CSV">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://projectionfinder.com/blog/how-to-find-csv-coordinates-projection/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://projectionfinder.com/blog/how-to-find-csv-coordinates-projection/">
+  <meta property="og:title" content="How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)">
+  <meta property="og:description" content="Guide to identifying coordinate systems in CSV files. Learn to detect if your CSV has lat/lon or projected coordinates.">
+  <meta property="og:image" content="https://projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2025-01-01T00:00:00Z">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)">
+  <meta name="twitter:description" content="Guide to identifying coordinate systems in CSV files. Free tool included.">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)",
+    "description": "Guide to identifying coordinate systems in CSV files with X/Y columns. Detect lat/lon vs projected coordinates.",
+    "image": "https://projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://projectionfinder.com"
+    },
+    "datePublished": "2025-01-01",
+    "dateModified": "2025-01-01"
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I know if my CSV has lat/lon or projected coordinates?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Check the coordinate values. Lat/lon (geographic) coordinates have X between -180 to 180 and Y between -90 to 90. Projected coordinates (like UTM) are large numbers, typically 100,000+. Column names like 'lat', 'lon', 'latitude', 'longitude' suggest WGS84. Names like 'easting', 'northing', 'x', 'y' suggest projected coordinates."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "My CSV shows up in the wrong location when I import to GIS. Why?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Your GIS software likely assumed the wrong coordinate system. If your CSV has projected coordinates (large numbers like UTM), but you imported as WGS84 lat/lon, the points will appear near 0,0 (off the coast of Africa). Use Projection Finder to identify the correct CRS."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What coordinate system should I use for GPS data in CSV?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "GPS data is typically in WGS84 (EPSG:4326). If your CSV has latitude/longitude from a GPS device, phone, or Google Maps, it's almost certainly WGS84. Latitude values range from -90 to 90, longitude from -180 to 180."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I convert CSV coordinates from one projection to another?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use Projection Finder to first identify your current CRS. Once identified, you can export as WGS84 GeoJSON which can be converted back to CSV in any GIS tool. Or use Python with pyproj, or QGIS's vector reprojection tools."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Breadcrumb Schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Projection Finder", "item": "https://projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "CSV Coordinates Projection", "item": "https://projectionfinder.com/blog/how-to-find-csv-coordinates-projection/"}
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-500: #14b8a6;
+      --teal-600: #0d9488;
+      --teal-700: #0f766e;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --cream-50: #fefdfb;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.7; color: var(--slate-700); background: var(--cream-50); }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    header { background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--slate-200); position: sticky; top: 0; z-index: 100; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-800); }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+    .logo-text { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+    .cta-btn { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25); }
+    .cta-btn:hover { box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35); transform: translateY(-1px); }
+    article { padding: 48px 0 80px; }
+    .breadcrumb { font-size: 0.875rem; color: var(--slate-500); margin-bottom: 24px; }
+    .breadcrumb a { color: var(--teal-600); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    h1 { font-size: 2.5rem; font-weight: 700; color: var(--slate-800); line-height: 1.2; margin-bottom: 16px; letter-spacing: -0.02em; }
+    .meta { display: flex; gap: 16px; color: var(--slate-500); font-size: 0.9rem; margin-bottom: 32px; padding-bottom: 32px; border-bottom: 1px solid var(--slate-200); }
+    h2 { font-size: 1.5rem; font-weight: 600; color: var(--slate-800); margin: 48px 0 16px; letter-spacing: -0.01em; }
+    h3 { font-size: 1.25rem; font-weight: 600; color: var(--slate-800); margin: 32px 0 12px; }
+    p { margin-bottom: 16px; color: var(--slate-600); }
+    ul, ol { margin-bottom: 16px; padding-left: 24px; }
+    li { margin-bottom: 8px; color: var(--slate-600); }
+    a { color: var(--teal-600); }
+    a:hover { color: var(--teal-700); }
+    code { font-family: 'JetBrains Mono', monospace; background: var(--slate-100); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; color: var(--teal-700); }
+    pre { background: var(--slate-800); color: var(--slate-100); padding: 20px; border-radius: 8px; overflow-x: auto; margin: 16px 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; line-height: 1.6; }
+    pre code { background: none; padding: 0; color: inherit; }
+    .cta-box { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 32px; border-radius: 12px; margin: 40px 0; text-align: center; }
+    .cta-box h3 { color: white; margin: 0 0 12px; font-size: 1.5rem; }
+    .cta-box p { color: rgba(255,255,255,0.9); margin-bottom: 20px; }
+    .cta-box .btn { display: inline-block; background: white; color: var(--teal-600); padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s; }
+    .cta-box .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 0.9rem; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--slate-200); }
+    th { background: var(--slate-50); font-weight: 600; color: var(--slate-700); }
+    tr:hover td { background: var(--slate-50); }
+    .info-box { background: var(--slate-50); border-left: 4px solid var(--teal-500); padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .info-box p { margin: 0; }
+    .warning-box { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .warning-box p { margin: 0; color: #92400e; }
+    .faq-item { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .faq-question { padding: 16px 20px; font-weight: 600; color: var(--slate-800); background: var(--slate-50); }
+    .faq-answer { padding: 16px 20px; border-top: 1px solid var(--slate-200); }
+    .faq-answer p { margin: 0; }
+    .toc { background: var(--slate-50); padding: 24px; border-radius: 8px; margin: 32px 0; }
+    .toc h4 { margin: 0 0 12px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-500); }
+    .toc ol { margin: 0; padding-left: 20px; }
+    .toc li { margin-bottom: 6px; }
+    .toc a { text-decoration: none; }
+    footer { background: var(--slate-50); border-top: 1px solid var(--slate-200); padding: 40px 0; text-align: center; }
+    .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    .footer-logo { height: 32px; margin-bottom: 16px; }
+    footer p { color: var(--slate-500); font-size: 0.875rem; }
+    footer a { color: var(--teal-600); text-decoration: none; }
+    @media (max-width: 640px) {
+      h1 { font-size: 1.875rem; }
+      h2 { font-size: 1.25rem; }
+      .header-inner { flex-direction: column; gap: 16px; }
+      .meta { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3"/>
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / CSV Coordinates Projection
+      </nav>
+
+      <h1>How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)</h1>
+
+      <div class="meta">
+        <span>Published: January 2025</span>
+        <span>Read time: 6 minutes</span>
+      </div>
+
+      <p>You have a CSV file with X and Y coordinate columns, but when you import it into QGIS, ArcGIS, or Google Earth—nothing shows up where you expect. Or worse, your points appear in the middle of the ocean somewhere near 0°, 0°.</p>
+
+      <p>The problem? Your GIS software doesn't know what coordinate system (CRS) those numbers represent. And unlike Shapefiles, <strong>CSV files have no built-in way to store projection metadata</strong>.</p>
+
+      <p>This guide shows you how to identify the coordinate system of any CSV file, whether it's lat/lon, UTM, State Plane, or something else entirely.</p>
+
+      <div class="toc">
+        <h4>Table of Contents</h4>
+        <ol>
+          <li><a href="#quick-solution">Quick Solution: Use Projection Finder</a></li>
+          <li><a href="#csv-problem">Why CSV Files Are Tricky</a></li>
+          <li><a href="#identify-crs">How to Identify the CRS</a></li>
+          <li><a href="#common-formats">Common CSV Coordinate Formats</a></li>
+          <li><a href="#import-gis">How to Import CSV to GIS Correctly</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </div>
+
+      <h2 id="quick-solution">Quick Solution: Use Projection Finder</h2>
+
+      <p><a href="/">Projection Finder</a> handles CSV files automatically:</p>
+
+      <ol>
+        <li><strong>Auto-detects coordinate columns</strong> (lat/lon, x/y, easting/northing)</li>
+        <li><strong>Analyzes coordinate ranges</strong> to identify geographic vs. projected CRS</li>
+        <li><strong>Previews on a map</strong> so you can visually confirm the location is correct</li>
+        <li><strong>Suggests likely projections</strong> based on coordinate patterns</li>
+      </ol>
+
+      <p>Just drag and drop your CSV file—no signup, no uploads to servers. Everything runs in your browser.</p>
+
+      <div class="cta-box">
+        <h3>Try Projection Finder Now</h3>
+        <p>Drop your CSV and see where your points land on the map. Free, instant, 100% browser-based.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2 id="csv-problem">Why CSV Files Are Tricky</h2>
+
+      <p>CSV (Comma-Separated Values) is a plain text format. It stores data in rows and columns—nothing more. Unlike GIS-specific formats:</p>
+
+      <ul>
+        <li><strong>No projection metadata</strong> — There's nowhere to store CRS info</li>
+        <li><strong>No standard column names</strong> — Could be lat/lon, x/y, easting/northing, or anything</li>
+        <li><strong>Numbers are just numbers</strong> — <code>552474.23</code> could be UTM meters or State Plane feet</li>
+      </ul>
+
+      <p>This means you (or your GIS software) have to <em>guess</em> what coordinate system the data uses. And if you guess wrong, your points appear in the wrong place—or don't appear at all.</p>
+
+      <div class="warning-box">
+        <p><strong>Common mistake:</strong> Importing projected coordinates as WGS84. If your CSV has UTM values like <code>552474, 4182938</code> but you tell QGIS they're lat/lon, your points will appear near 0°N, 0°E—in the Gulf of Guinea.</p>
+      </div>
+
+      <h2 id="identify-crs">How to Identify the CRS</h2>
+
+      <h3>Step 1: Look at the Column Names</h3>
+
+      <p>Column headers often reveal the coordinate system:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Column Names</th>
+            <th>Likely CRS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>lat, lon</code> / <code>latitude, longitude</code></td>
+            <td>WGS84 (EPSG:4326)</td>
+          </tr>
+          <tr>
+            <td><code>y, x</code> (in that order)</td>
+            <td>Usually geographic (lat/lon)</td>
+          </tr>
+          <tr>
+            <td><code>easting, northing</code></td>
+            <td>Projected (UTM, State Plane, etc.)</td>
+          </tr>
+          <tr>
+            <td><code>x, y</code> (generic)</td>
+            <td>Could be anything—check values</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Step 2: Examine the Coordinate Values</h3>
+
+      <p>The number ranges are the biggest clue:</p>
+
+      <h4>Geographic Coordinates (Lat/Lon)</h4>
+
+      <pre><code>lat,lon
+37.7749,-122.4194
+51.5074,-0.1278
+35.6762,139.6503</code></pre>
+
+      <p>Characteristics:</p>
+      <ul>
+        <li>Latitude: <code>-90</code> to <code>+90</code></li>
+        <li>Longitude: <code>-180</code> to <code>+180</code></li>
+        <li>Usually has decimal points</li>
+        <li>Relatively small numbers</li>
+      </ul>
+
+      <div class="info-box">
+        <p><strong>This is almost certainly WGS84 (EPSG:4326)</strong>—the same CRS used by GPS devices and Google Maps.</p>
+      </div>
+
+      <h4>Projected Coordinates (Meters/Feet)</h4>
+
+      <pre><code>easting,northing
+552474.23,4182938.15
+529090.00,181440.00
+1929418.50,287864.30</code></pre>
+
+      <p>Characteristics:</p>
+      <ul>
+        <li>Large numbers (typically 100,000+)</li>
+        <li>Often 6-7 digits</li>
+        <li>No obvious lat/lon ranges</li>
+      </ul>
+
+      <div class="info-box">
+        <p><strong>This is a projected CRS</strong>—likely UTM, State Plane, or a national grid. You'll need more context to identify which one.</p>
+      </div>
+
+      <h3>Step 3: Use Context Clues</h3>
+
+      <p>Ask yourself:</p>
+
+      <ul>
+        <li><strong>Where should this data be?</strong> — If it's California data, check UTM Zone 10N or California State Plane</li>
+        <li><strong>Where did the data come from?</strong> — Survey data often uses local projected systems; GPS data is usually WGS84</li>
+        <li><strong>What units?</strong> — US survey data might be in feet; European data is usually meters</li>
+      </ul>
+
+      <h3>Step 4: Verify on a Map</h3>
+
+      <p>The only way to be certain is to preview your data on a map. If you guessed wrong, the points will be in the wrong place.</p>
+
+      <p><a href="/">Projection Finder</a> does this automatically—it shows where your CSV coordinates land on a world map, and lets you try different projections if the first guess is wrong.</p>
+
+      <h2 id="common-formats">Common CSV Coordinate Formats</h2>
+
+      <h3>WGS84 Lat/Lon (Most Common for GPS Data)</h3>
+
+      <pre><code>name,latitude,longitude
+"San Francisco",37.7749,-122.4194
+"London",51.5074,-0.1278
+"Tokyo",35.6762,139.6503</code></pre>
+
+      <p><strong>EPSG:4326</strong> — Used by GPS, Google Maps, most web services</p>
+
+      <h3>UTM Coordinates</h3>
+
+      <pre><code>site_id,easting,northing,zone
+A001,552474.23,4182938.15,10N
+A002,553102.87,4183456.22,10N</code></pre>
+
+      <p><strong>EPSG:326XX</strong> (where XX is the zone number) — Common for survey data</p>
+
+      <h3>US State Plane (Feet)</h3>
+
+      <pre><code>parcel_id,x_ft,y_ft
+12345,6543210.5,2345678.9
+12346,6543890.2,2346012.1</code></pre>
+
+      <p><strong>EPSG varies by state/zone</strong> — Common for US county/city government data</p>
+
+      <h3>British National Grid</h3>
+
+      <pre><code>id,easting,northing
+1,529090,181440
+2,530120,182350</code></pre>
+
+      <p><strong>EPSG:27700</strong> — Common for UK Ordnance Survey data</p>
+
+      <h2 id="import-gis">How to Import CSV to GIS Correctly</h2>
+
+      <h3>In QGIS</h3>
+
+      <ol>
+        <li>Go to <strong>Layer → Add Layer → Add Delimited Text Layer</strong></li>
+        <li>Select your CSV file</li>
+        <li>Under "Geometry Definition", choose the X and Y columns</li>
+        <li><strong>Set the correct CRS</strong> — This is critical. Don't just accept the default</li>
+        <li>Click "Add"</li>
+      </ol>
+
+      <div class="warning-box">
+        <p><strong>Don't know the CRS?</strong> Use <a href="/">Projection Finder</a> first to identify it, then enter that EPSG code in QGIS.</p>
+      </div>
+
+      <h3>In ArcGIS Pro</h3>
+
+      <ol>
+        <li>Right-click your CSV in the Catalog pane</li>
+        <li>Select <strong>Create Points From Table</strong></li>
+        <li>Choose X and Y coordinate columns</li>
+        <li>Under "Coordinate System", click the globe icon and select the correct CRS</li>
+        <li>Run the tool</li>
+      </ol>
+
+      <h3>In Python (GeoPandas)</h3>
+
+      <pre><code>import pandas as pd
+import geopandas as gpd
+from shapely.geometry import Point
+
+# Read CSV
+df = pd.read_csv('data.csv')
+
+# Create geometry
+geometry = [Point(xy) for xy in zip(df['longitude'], df['latitude'])]
+
+# Create GeoDataFrame with correct CRS
+gdf = gpd.GeoDataFrame(df, geometry=geometry, crs='EPSG:4326')
+
+# If your data is in UTM, use the appropriate EPSG
+# gdf = gpd.GeoDataFrame(df, geometry=geometry, crs='EPSG:32610')</code></pre>
+
+      <h2 id="faq">Frequently Asked Questions</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I know if my CSV has lat/lon or projected coordinates?</div>
+        <div class="faq-answer">
+          <p>Check the values. Lat/lon has X between -180 to 180 and Y between -90 to 90. Projected coordinates are large numbers (100,000+). Column names like "lat", "lon" suggest WGS84; "easting", "northing" suggest projected.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">My CSV shows up at 0,0 in the ocean. What happened?</div>
+        <div class="faq-answer">
+          <p>You imported projected coordinates (like UTM) as if they were lat/lon. A value like <code>552474</code> interpreted as longitude puts you way off the map. Use <a href="/">Projection Finder</a> to identify the correct CRS.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What coordinate system does GPS use?</div>
+        <div class="faq-answer">
+          <p>GPS devices output WGS84 (EPSG:4326) coordinates—latitude and longitude in degrees. If your CSV came from a GPS device, phone, or Google Maps, it's almost certainly WGS84.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Can I convert CSV coordinates to a different projection?</div>
+        <div class="faq-answer">
+          <p>Yes. First identify the source CRS using <a href="/">Projection Finder</a>, then use QGIS, ArcGIS, or Python (pyproj/GeoPandas) to reproject to your target CRS.</p>
+        </div>
+      </div>
+
+      <div class="cta-box">
+        <h3>Stop Guessing Your CSV Projection</h3>
+        <p>Projection Finder auto-detects coordinate columns and shows exactly where your points land on the map.</p>
+        <a href="/" class="btn">Try Projection Finder Free</a>
+      </div>
+
+      <h2>Summary</h2>
+
+      <p>To find the coordinate system of a CSV file:</p>
+
+      <ol>
+        <li><strong>Check column names</strong> — "lat/lon" suggests WGS84; "easting/northing" suggests projected</li>
+        <li><strong>Examine values</strong> — Small numbers = geographic; large numbers = projected</li>
+        <li><strong>Use context</strong> — Consider where the data should be and where it came from</li>
+        <li><strong>Verify on a map</strong> — Preview to confirm points appear in the right location</li>
+      </ol>
+
+      <p>Or use <a href="/">Projection Finder</a> to do all this automatically.</p>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">How to Find the Projection of a Shapefile</a></li>
+        <li><a href="/blog/how-to-find-geojson-projection/">How to Find the Projection of a GeoJSON File</a></li>
+        <li><a href="/blog/how-to-find-excel-coordinates-projection/">How to Find the Projection of Excel Coordinates</a></li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>

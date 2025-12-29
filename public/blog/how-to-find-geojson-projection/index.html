@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)</title>
+  <meta name="title" content="How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)">
+  <meta name="description" content="Guide to fixing GeoJSON files with wrong projections. Learn why GeoJSON coordinates in meters appear in the ocean, and how to identify the actual CRS. Free tool included.">
+  <meta name="keywords" content="GeoJSON projection, GeoJSON wrong coordinates, GeoJSON CRS, GeoJSON meters not degrees, GeoJSON in ocean, GeoJSON coordinate system, fix GeoJSON projection, GeoJSON WGS84">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://projectionfinder.com/blog/how-to-find-geojson-projection/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://projectionfinder.com/blog/how-to-find-geojson-projection/">
+  <meta property="og:title" content="How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)">
+  <meta property="og:description" content="Guide to fixing GeoJSON files with wrong projections. Learn why coordinates appear in the ocean.">
+  <meta property="og:image" content="https://projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2025-01-01T00:00:00Z">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)">
+  <meta name="twitter:description" content="Guide to fixing GeoJSON files with wrong projections. Free tool included.">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)",
+    "description": "Guide to fixing GeoJSON files with wrong projections. Learn why GeoJSON coordinates in meters appear in the ocean.",
+    "image": "https://projectionfinder.com/og-image.png",
+    "author": {"@type": "Organization", "name": "Axis Spatial", "url": "https://axisspatial.com"},
+    "publisher": {"@type": "Organization", "name": "Projection Finder", "url": "https://projectionfinder.com"},
+    "datePublished": "2025-01-01"
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why is my GeoJSON showing in the ocean at 0,0?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Your GeoJSON likely has projected coordinates (like UTM in meters) but no CRS specification. GeoJSON viewers assume WGS84 lat/lon, so coordinates like [552474, 4182938] get interpreted as 552474° longitude, which doesn't exist. Use Projection Finder to identify the actual projection."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What coordinate system should GeoJSON use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Per the GeoJSON specification (RFC 7946), coordinates MUST be in WGS84 (EPSG:4326) with longitude first, latitude second [lon, lat]. However, many tools export GeoJSON with projected coordinates, violating the spec but causing confusion."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I convert GeoJSON from projected to WGS84?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "First identify the source CRS using Projection Finder. Then use QGIS (right-click layer → Export → Save Features As → CRS: EPSG:4326), Python with GeoPandas (gdf.to_crs('EPSG:4326')), or ogr2ogr command line tool."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "My GeoJSON has a 'crs' property but it's still wrong. Why?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The 'crs' member was deprecated in RFC 7946 and is ignored by most modern tools. Even if your GeoJSON specifies a CRS, many viewers will still assume WGS84. The solution is to reproject the coordinates to WGS84 before saving as GeoJSON."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Breadcrumb Schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Projection Finder", "item": "https://projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "GeoJSON Projection", "item": "https://projectionfinder.com/blog/how-to-find-geojson-projection/"}
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-500: #14b8a6;
+      --teal-600: #0d9488;
+      --teal-700: #0f766e;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --cream-50: #fefdfb;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.7; color: var(--slate-700); background: var(--cream-50); }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    header { background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--slate-200); position: sticky; top: 0; z-index: 100; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-800); }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+    .logo-text { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+    .cta-btn { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; transition: all 0.2s; box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25); }
+    .cta-btn:hover { box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35); transform: translateY(-1px); }
+    article { padding: 48px 0 80px; }
+    .breadcrumb { font-size: 0.875rem; color: var(--slate-500); margin-bottom: 24px; }
+    .breadcrumb a { color: var(--teal-600); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+    h1 { font-size: 2.5rem; font-weight: 700; color: var(--slate-800); line-height: 1.2; margin-bottom: 16px; letter-spacing: -0.02em; }
+    .meta { display: flex; gap: 16px; color: var(--slate-500); font-size: 0.9rem; margin-bottom: 32px; padding-bottom: 32px; border-bottom: 1px solid var(--slate-200); }
+    h2 { font-size: 1.5rem; font-weight: 600; color: var(--slate-800); margin: 48px 0 16px; letter-spacing: -0.01em; }
+    h3 { font-size: 1.25rem; font-weight: 600; color: var(--slate-800); margin: 32px 0 12px; }
+    p { margin-bottom: 16px; color: var(--slate-600); }
+    ul, ol { margin-bottom: 16px; padding-left: 24px; }
+    li { margin-bottom: 8px; color: var(--slate-600); }
+    a { color: var(--teal-600); }
+    a:hover { color: var(--teal-700); }
+    code { font-family: 'JetBrains Mono', monospace; background: var(--slate-100); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; color: var(--teal-700); }
+    pre { background: var(--slate-800); color: var(--slate-100); padding: 20px; border-radius: 8px; overflow-x: auto; margin: 16px 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; line-height: 1.6; }
+    pre code { background: none; padding: 0; color: inherit; }
+    .cta-box { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 32px; border-radius: 12px; margin: 40px 0; text-align: center; }
+    .cta-box h3 { color: white; margin: 0 0 12px; font-size: 1.5rem; }
+    .cta-box p { color: rgba(255,255,255,0.9); margin-bottom: 20px; }
+    .cta-box .btn { display: inline-block; background: white; color: var(--teal-600); padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; transition: all 0.2s; }
+    .cta-box .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 0.9rem; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--slate-200); }
+    th { background: var(--slate-50); font-weight: 600; color: var(--slate-700); }
+    tr:hover td { background: var(--slate-50); }
+    .info-box { background: var(--slate-50); border-left: 4px solid var(--teal-500); padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .info-box p { margin: 0; }
+    .warning-box { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .warning-box p { margin: 0; color: #92400e; }
+    .error-box { background: #fef2f2; border-left: 4px solid #ef4444; padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .error-box p { margin: 0; color: #991b1b; }
+    .faq-item { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .faq-question { padding: 16px 20px; font-weight: 600; color: var(--slate-800); background: var(--slate-50); }
+    .faq-answer { padding: 16px 20px; border-top: 1px solid var(--slate-200); }
+    .faq-answer p { margin: 0; }
+    .toc { background: var(--slate-50); padding: 24px; border-radius: 8px; margin: 32px 0; }
+    .toc h4 { margin: 0 0 12px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-500); }
+    .toc ol { margin: 0; padding-left: 20px; }
+    .toc li { margin-bottom: 6px; }
+    .toc a { text-decoration: none; }
+    footer { background: var(--slate-50); border-top: 1px solid var(--slate-200); padding: 40px 0; text-align: center; }
+    .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    .footer-logo { height: 32px; margin-bottom: 16px; }
+    footer p { color: var(--slate-500); font-size: 0.875rem; }
+    footer a { color: var(--teal-600); text-decoration: none; }
+    @media (max-width: 640px) {
+      h1 { font-size: 1.875rem; }
+      h2 { font-size: 1.25rem; }
+      .header-inner { flex-direction: column; gap: 16px; }
+      .meta { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3"/>
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / GeoJSON Projection
+      </nav>
+
+      <h1>How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)</h1>
+
+      <div class="meta">
+        <span>Published: January 2025</span>
+        <span>Read time: 7 minutes</span>
+      </div>
+
+      <p>You've loaded a GeoJSON file into your map, and instead of seeing your data in California, you're looking at a tiny speck near Africa—or nothing at all. Or maybe your polygons are microscopic dots near the equator.</p>
+
+      <p>Welcome to one of GIS's most frustrating quirks: <strong>GeoJSON files with the wrong projection</strong>.</p>
+
+      <p>This guide explains why this happens and how to fix it.</p>
+
+      <div class="toc">
+        <h4>Table of Contents</h4>
+        <ol>
+          <li><a href="#quick-solution">Quick Solution: Use Projection Finder</a></li>
+          <li><a href="#geojson-spec">The GeoJSON Spec Problem</a></li>
+          <li><a href="#identify-problem">How to Identify the Problem</a></li>
+          <li><a href="#find-projection">Finding the Actual Projection</a></li>
+          <li><a href="#fix-geojson">How to Fix the GeoJSON</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </div>
+
+      <h2 id="quick-solution">Quick Solution: Use Projection Finder</h2>
+
+      <p><a href="/">Projection Finder</a> detects this problem automatically:</p>
+
+      <ol>
+        <li><strong>Upload your GeoJSON</strong> — Drag and drop the file</li>
+        <li><strong>Detects coordinate mismatch</strong> — Identifies if coordinates look projected, not geographic</li>
+        <li><strong>Suggests likely CRS</strong> — Based on coordinate ranges and patterns</li>
+        <li><strong>Preview on map</strong> — Test different projections to find the right one</li>
+        <li><strong>Export corrected GeoJSON</strong> — Reproject to proper WGS84</li>
+      </ol>
+
+      <div class="cta-box">
+        <h3>Fix Your GeoJSON Now</h3>
+        <p>Upload your file and see where the coordinates actually belong on the map.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2 id="geojson-spec">The GeoJSON Spec Problem</h2>
+
+      <p>Here's the core issue:</p>
+
+      <div class="info-box">
+        <p><strong>The GeoJSON specification (RFC 7946) requires all coordinates to be in WGS84 (EPSG:4326)</strong>—longitude first, latitude second: <code>[lon, lat]</code></p>
+      </div>
+
+      <p>There is no mechanism in GeoJSON to specify a different coordinate system. The spec assumes WGS84. Period.</p>
+
+      <p>But in practice, many tools export GeoJSON with projected coordinates:</p>
+
+      <ul>
+        <li>CAD exports that don't reproject</li>
+        <li>GIS tools with the wrong settings</li>
+        <li>Scripts that copy coordinates without transformation</li>
+        <li>Legacy systems that predate the RFC 7946 spec</li>
+      </ul>
+
+      <p>The result? Files that <em>look</em> like valid GeoJSON but have coordinates in meters (UTM, State Plane) instead of degrees (WGS84).</p>
+
+      <h3>What This Looks Like</h3>
+
+      <h4>Correct GeoJSON (WGS84)</h4>
+
+      <pre><code>{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [-122.4194, 37.7749]
+  }
+}</code></pre>
+
+      <p><strong>Coordinates:</strong> <code>[-122.4194, 37.7749]</code> — San Francisco</p>
+
+      <h4>Broken GeoJSON (Projected Coordinates)</h4>
+
+      <pre><code>{
+  "type": "Feature",
+  "geometry": {
+    "type": "Point",
+    "coordinates": [552474.23, 4182938.15]
+  }
+}</code></pre>
+
+      <p><strong>Coordinates:</strong> <code>[552474.23, 4182938.15]</code> — UTM meters, but interpreted as degrees</p>
+
+      <div class="error-box">
+        <p><strong>Result:</strong> The viewer interprets 552474 as longitude (impossible—max is 180) and either errors out, wraps the coordinates, or shows a point at a meaningless location.</p>
+      </div>
+
+      <h2 id="identify-problem">How to Identify the Problem</h2>
+
+      <h3>Symptom 1: Data Appears at 0°, 0°</h3>
+
+      <p>Your features cluster near the Gulf of Guinea (where the equator meets the prime meridian). This happens when large projected numbers get truncated or wrapped.</p>
+
+      <h3>Symptom 2: Features Are Microscopic</h3>
+
+      <p>Your polygons appear as tiny dots. This happens when meter values (like 500,000) are interpreted as fractions of a degree.</p>
+
+      <h3>Symptom 3: Nothing Shows at All</h3>
+
+      <p>Some viewers reject coordinates outside valid lat/lon ranges (-180 to 180, -90 to 90). If your UTM easting is 552474, that's not a valid longitude, so the viewer shows nothing.</p>
+
+      <h3>Quick Diagnostic: Look at the Coordinates</h3>
+
+      <p>Open your GeoJSON in a text editor and find the <code>coordinates</code> arrays:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Coordinate Range</th>
+            <th>What It Means</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>[-180, 180]</code> and <code>[-90, 90]</code></td>
+            <td>Valid WGS84—this is correct</td>
+          </tr>
+          <tr>
+            <td>Large numbers (100,000+)</td>
+            <td>Projected coordinates—needs conversion</td>
+          </tr>
+          <tr>
+            <td>Numbers like <code>[529090, 181440]</code></td>
+            <td>Likely British National Grid</td>
+          </tr>
+          <tr>
+            <td>Numbers like <code>[552474, 4182938]</code></td>
+            <td>Likely UTM</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="find-projection">Finding the Actual Projection</h2>
+
+      <p>Once you've confirmed your GeoJSON has projected coordinates, you need to identify <em>which</em> projection.</p>
+
+      <h3>Method 1: Use Projection Finder (Fastest)</h3>
+
+      <ol>
+        <li>Go to <a href="/">projectionfinder.com</a></li>
+        <li>Drop your GeoJSON file</li>
+        <li>Tool detects "coordinates don't look like WGS84"</li>
+        <li>Suggests likely projections based on coordinate patterns</li>
+        <li>Preview each option until the map shows the right location</li>
+      </ol>
+
+      <h3>Method 2: Context Clues</h3>
+
+      <p>Ask yourself:</p>
+
+      <ul>
+        <li><strong>Where is this data supposed to be?</strong> — If California, check UTM Zone 10N or California State Plane</li>
+        <li><strong>Where did the file come from?</strong> — CAD exports often use local coordinates; government data uses regional projections</li>
+        <li><strong>Is there accompanying documentation?</strong> — Metadata files or README might specify the CRS</li>
+      </ul>
+
+      <h3>Method 3: Coordinate Range Analysis</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>X Range</th>
+            <th>Y Range</th>
+            <th>Likely Projection</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>100K - 900K</td>
+            <td>0 - 10M</td>
+            <td>UTM (various zones)</td>
+          </tr>
+          <tr>
+            <td>0 - 700K</td>
+            <td>0 - 1.3M</td>
+            <td>British National Grid (EPSG:27700)</td>
+          </tr>
+          <tr>
+            <td>100K - 3M</td>
+            <td>0 - 500K</td>
+            <td>US State Plane (various zones)</td>
+          </tr>
+          <tr>
+            <td>-20M - 20M</td>
+            <td>-20M - 20M</td>
+            <td>Web Mercator (EPSG:3857)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="fix-geojson">How to Fix the GeoJSON</h2>
+
+      <p>Once you know the source projection, you need to reproject the coordinates to WGS84.</p>
+
+      <h3>Option 1: Use Projection Finder</h3>
+
+      <p><a href="/">Projection Finder</a> can export your data as properly-projected WGS84 GeoJSON once you've identified the source CRS.</p>
+
+      <h3>Option 2: QGIS</h3>
+
+      <ol>
+        <li>Open QGIS</li>
+        <li>Drag your GeoJSON file onto the map</li>
+        <li>When prompted for CRS, enter the <em>source</em> projection (e.g., EPSG:32610 for UTM Zone 10N)</li>
+        <li>Right-click the layer → <strong>Export → Save Features As</strong></li>
+        <li>Set CRS to <strong>EPSG:4326</strong> (WGS84)</li>
+        <li>Save as GeoJSON</li>
+      </ol>
+
+      <h3>Option 3: Python with GeoPandas</h3>
+
+      <pre><code>import geopandas as gpd
+
+# Read GeoJSON with the ACTUAL source CRS
+gdf = gpd.read_file('broken.geojson')
+gdf = gdf.set_crs('EPSG:32610')  # Source CRS (e.g., UTM Zone 10N)
+
+# Reproject to WGS84
+gdf_wgs84 = gdf.to_crs('EPSG:4326')
+
+# Save corrected GeoJSON
+gdf_wgs84.to_file('fixed.geojson', driver='GeoJSON')</code></pre>
+
+      <h3>Option 4: ogr2ogr (Command Line)</h3>
+
+      <pre><code># Reproject from UTM Zone 10N to WGS84
+ogr2ogr -f GeoJSON \
+  -s_srs EPSG:32610 \
+  -t_srs EPSG:4326 \
+  fixed.geojson \
+  broken.geojson</code></pre>
+
+      <h2>What About the Old "crs" Property?</h2>
+
+      <p>You might see GeoJSON files with a <code>"crs"</code> member:</p>
+
+      <pre><code>{
+  "type": "FeatureCollection",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "EPSG:32610"
+    }
+  },
+  "features": [...]
+}</code></pre>
+
+      <div class="warning-box">
+        <p><strong>This is deprecated.</strong> RFC 7946 removed the <code>crs</code> member. Most modern tools ignore it completely and assume WGS84 regardless.</p>
+      </div>
+
+      <p>If you have a GeoJSON with a <code>crs</code> property, don't trust that the coordinates actually match. Verify by previewing on a map.</p>
+
+      <h2 id="faq">Frequently Asked Questions</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">Why is my GeoJSON showing in the ocean at 0°, 0°?</div>
+        <div class="faq-answer">
+          <p>Your GeoJSON has projected coordinates (meters) but viewers assume WGS84 (degrees). Large numbers like 552474 get interpreted incorrectly. Use <a href="/">Projection Finder</a> to identify the actual CRS and reproject.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What coordinate system should GeoJSON use?</div>
+        <div class="faq-answer">
+          <p>Per RFC 7946, GeoJSON MUST use WGS84 (EPSG:4326) with coordinates as <code>[longitude, latitude]</code>. Any other CRS violates the spec and causes compatibility issues.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I convert GeoJSON from projected to WGS84?</div>
+        <div class="faq-answer">
+          <p>First identify the source CRS using <a href="/">Projection Finder</a>. Then use QGIS, Python (GeoPandas), or ogr2ogr to reproject to EPSG:4326. The coordinates will change from meters to degrees.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">My GeoJSON has a "crs" property. Why doesn't it work?</div>
+        <div class="faq-answer">
+          <p>The <code>crs</code> member was removed from the GeoJSON spec in RFC 7946. Most tools ignore it and assume WGS84. The only solution is to reproject the actual coordinates to WGS84.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Can I keep GeoJSON in a projected CRS?</div>
+        <div class="faq-answer">
+          <p>Technically the spec says no, but some tools handle it. For maximum compatibility, always convert to WGS84. If you need projected coordinates, consider GeoPackage instead—it properly supports CRS metadata.</p>
+        </div>
+      </div>
+
+      <div class="cta-box">
+        <h3>Fix Your GeoJSON Coordinates</h3>
+        <p>Projection Finder identifies the actual CRS and lets you export properly-formatted WGS84 GeoJSON.</p>
+        <a href="/" class="btn">Try Projection Finder Free</a>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>GeoJSON requires WGS84</strong> — The spec mandates <code>[lon, lat]</code> in degrees</li>
+        <li><strong>Many files violate this</strong> — Tools often export projected coordinates incorrectly</li>
+        <li><strong>Identify the problem</strong> — Large numbers (100,000+) indicate projected coordinates</li>
+        <li><strong>Find the source CRS</strong> — Use context clues or <a href="/">Projection Finder</a></li>
+        <li><strong>Reproject to WGS84</strong> — QGIS, Python, or ogr2ogr can transform coordinates</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">How to Find the Projection of a Shapefile</a></li>
+        <li><a href="/blog/how-to-find-csv-coordinates-projection/">How to Find the Projection of a CSV File</a></li>
+        <li><a href="/blog/how-to-find-excel-coordinates-projection/">How to Find the Projection of an Excel File</a></li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>

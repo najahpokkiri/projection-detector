@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)</title>
+  <meta name="title" content="How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)">
+  <meta name="description" content="Complete guide to finding and fixing shapefile projections. Learn how to identify unknown CRS when the .prj file is missing, wrong, or you don't trust it. Free tool included.">
+  <meta name="keywords" content="find shapefile projection, missing prj file, wrong projection shapefile, identify CRS, EPSG code shapefile, shapefile wrong location, fix prj file, WKT shapefile">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://projectionfinder.com/blog/how-to-find-shapefile-projection/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://projectionfinder.com/blog/how-to-find-shapefile-projection/">
+  <meta property="og:title" content="How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)">
+  <meta property="og:description" content="Complete guide to finding and fixing shapefile projections. Learn how to identify unknown CRS when the .prj file is missing or incorrect.">
+  <meta property="og:image" content="https://projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2025-01-01T00:00:00Z">
+  <meta property="article:author" content="Axis Spatial">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://projectionfinder.com/blog/how-to-find-shapefile-projection/">
+  <meta name="twitter:title" content="How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)">
+  <meta name="twitter:description" content="Complete guide to finding and fixing shapefile projections. Free tool included.">
+  <meta name="twitter:image" content="https://projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)",
+    "description": "Complete guide to finding and fixing shapefile projections when the .prj file is missing, incorrect, or untrusted.",
+    "image": "https://projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://projectionfinder.com",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://projectionfinder.com/favicon.svg"
+      }
+    },
+    "datePublished": "2025-01-01",
+    "dateModified": "2025-01-01",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://projectionfinder.com/blog/how-to-find-shapefile-projection/"
+    }
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why is my shapefile showing in the wrong location?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "This usually means the .prj file has incorrect projection info, is missing entirely, or your GIS software defaulted to the wrong CRS. Projection Finder helps you identify the correct CRS by analyzing coordinates and previewing on a map."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "My shapefile has no .prj file. What do I do?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use Projection Finder to analyze the coordinates and identify the likely CRS. Once identified, you can download a .prj file to add to your shapefile. The tool analyzes coordinate ranges and tests transformations to suggest the correct projection."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS). Problems occur when the .prj is missing, empty, or contains wrong projection info."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I know if my coordinates are in degrees or meters?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "If X values are between -180 to 180 and Y values are between -90 to 90, you likely have geographic coordinates (degrees). If your coordinates are large numbers (100,000+), they're likely projected coordinates in meters or feet."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What's the difference between Define Projection and Reproject?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Define Projection tells software what CRS the coordinates ARE in (doesn't change values). Reproject transforms coordinates from one CRS to another (changes coordinate values). If data is in the wrong place, first Define the correct source CRS, then Reproject if needed."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Breadcrumb Schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Projection Finder",
+        "item": "https://projectionfinder.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Blog",
+        "item": "https://projectionfinder.com/blog/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "How to Find Shapefile Projection",
+        "item": "https://projectionfinder.com/blog/how-to-find-shapefile-projection/"
+      }
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --teal-500: #14b8a6;
+      --teal-600: #0d9488;
+      --teal-700: #0f766e;
+      --slate-50: #f8fafc;
+      --slate-100: #f1f5f9;
+      --slate-200: #e2e8f0;
+      --slate-300: #cbd5e1;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --cream-50: #fefdfb;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.7;
+      color: var(--slate-700);
+      background: var(--cream-50);
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      background: rgba(255,255,255,0.9);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--slate-200);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--slate-800);
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-600));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+
+    .logo-text {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .cta-btn {
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-600));
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.25);
+    }
+
+    .cta-btn:hover {
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35);
+      transform: translateY(-1px);
+    }
+
+    /* Article */
+    article {
+      padding: 48px 0 80px;
+    }
+
+    .breadcrumb {
+      font-size: 0.875rem;
+      color: var(--slate-500);
+      margin-bottom: 24px;
+    }
+
+    .breadcrumb a {
+      color: var(--teal-600);
+      text-decoration: none;
+    }
+
+    .breadcrumb a:hover {
+      text-decoration: underline;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--slate-800);
+      line-height: 1.2;
+      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .meta {
+      display: flex;
+      gap: 16px;
+      color: var(--slate-500);
+      font-size: 0.9rem;
+      margin-bottom: 32px;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 48px 0 16px;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--slate-800);
+      margin: 32px 0 12px;
+    }
+
+    p {
+      margin-bottom: 16px;
+      color: var(--slate-600);
+    }
+
+    ul, ol {
+      margin-bottom: 16px;
+      padding-left: 24px;
+    }
+
+    li {
+      margin-bottom: 8px;
+      color: var(--slate-600);
+    }
+
+    a {
+      color: var(--teal-600);
+    }
+
+    a:hover {
+      color: var(--teal-700);
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--slate-100);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.875em;
+      color: var(--teal-700);
+    }
+
+    pre {
+      background: var(--slate-800);
+      color: var(--slate-100);
+      padding: 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 16px 0 24px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    /* CTA Box */
+    .cta-box {
+      background: linear-gradient(135deg, var(--teal-500), var(--teal-600));
+      color: white;
+      padding: 32px;
+      border-radius: 12px;
+      margin: 40px 0;
+      text-align: center;
+    }
+
+    .cta-box h3 {
+      color: white;
+      margin: 0 0 12px;
+      font-size: 1.5rem;
+    }
+
+    .cta-box p {
+      color: rgba(255,255,255,0.9);
+      margin-bottom: 20px;
+    }
+
+    .cta-box .btn {
+      display: inline-block;
+      background: white;
+      color: var(--teal-600);
+      padding: 12px 28px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .cta-box .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    th {
+      background: var(--slate-50);
+      font-weight: 600;
+      color: var(--slate-700);
+    }
+
+    tr:hover td {
+      background: var(--slate-50);
+    }
+
+    /* Info Box */
+    .info-box {
+      background: var(--slate-50);
+      border-left: 4px solid var(--teal-500);
+      padding: 16px 20px;
+      margin: 24px 0;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .info-box p {
+      margin: 0;
+    }
+
+    /* FAQ */
+    .faq-item {
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .faq-question {
+      padding: 16px 20px;
+      font-weight: 600;
+      color: var(--slate-800);
+      background: var(--slate-50);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .faq-question:hover {
+      background: var(--slate-100);
+    }
+
+    .faq-answer {
+      padding: 16px 20px;
+      border-top: 1px solid var(--slate-200);
+    }
+
+    .faq-answer p {
+      margin: 0;
+    }
+
+    /* TOC */
+    .toc {
+      background: var(--slate-50);
+      padding: 24px;
+      border-radius: 8px;
+      margin: 32px 0;
+    }
+
+    .toc h4 {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    .toc li {
+      margin-bottom: 6px;
+    }
+
+    .toc a {
+      text-decoration: none;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+
+    /* Footer */
+    footer {
+      background: var(--slate-50);
+      border-top: 1px solid var(--slate-200);
+      padding: 40px 0;
+      text-align: center;
+    }
+
+    .footer-inner {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .footer-logo {
+      height: 32px;
+      margin-bottom: 16px;
+    }
+
+    footer p {
+      color: var(--slate-500);
+      font-size: 0.875rem;
+    }
+
+    footer a {
+      color: var(--teal-600);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 640px) {
+      h1 {
+        font-size: 1.875rem;
+      }
+
+      h2 {
+        font-size: 1.25rem;
+      }
+
+      .header-inner {
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .meta {
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      table {
+        font-size: 0.8rem;
+      }
+
+      th, td {
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/>
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / How to Find Shapefile Projection
+      </nav>
+
+      <h1>How to Find the Projection of a Shapefile (When the .prj File is Missing or Wrong)</h1>
+
+      <div class="meta">
+        <span>Published: January 2025</span>
+        <span>Read time: 8 minutes</span>
+      </div>
+
+      <p>You've downloaded a shapefile, loaded it into QGIS or ArcGIS, and... it's showing up in the middle of the ocean. Or maybe it's in the right country but 50 kilometers off. Or perhaps your GIS software just says "Unknown Coordinate System."</p>
+
+      <p>Sound familiar? You're not alone. Projection problems are one of the most common frustrations in GIS work.</p>
+
+      <p>This guide covers exactly how to identify the projection of a shapefile when the .prj file is missing, wrong, or you just don't trust it.</p>
+
+      <div class="toc">
+        <h4>Table of Contents</h4>
+        <ol>
+          <li><a href="#quick-solution">Quick Solution: Use Projection Finder</a></li>
+          <li><a href="#understanding-the-problem">Understanding the Problem</a></li>
+          <li><a href="#method-1">Method 1: Check the .prj File</a></li>
+          <li><a href="#method-2">Method 2: Analyze the Coordinate Values</a></li>
+          <li><a href="#method-3">Method 3: Use Context Clues</a></li>
+          <li><a href="#method-4">Method 4: Trial and Error in GIS Software</a></li>
+          <li><a href="#common-projections">Common Projections by Region</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ol>
+      </div>
+
+      <h2 id="quick-solution">Quick Solution: Use Projection Finder</h2>
+
+      <p>If you want to skip the detective work, <a href="/">Projection Finder</a> is a free online tool that:</p>
+
+      <ol>
+        <li><strong>Extracts CRS metadata</strong> from your shapefile (reads the .prj if it exists)</li>
+        <li><strong>Previews your data on a map</strong> so you can instantly see if the projection is correct</li>
+        <li><strong>Suggests likely projections</strong> if metadata is missing or wrong</li>
+        <li><strong>Lets you download a corrected .prj file</strong> once you identify the right CRS</li>
+      </ol>
+
+      <p>Just drag and drop your shapefile (as a .zip containing .shp, .shx, .dbf, and optionally .prj), and you'll see immediately whether your projection is correct.</p>
+
+      <p><strong>It's 100% browser-based</strong>—your files never leave your computer.</p>
+
+      <div class="cta-box">
+        <h3>Try Projection Finder Now</h3>
+        <p>Drop your shapefile and see where it lands on the map. Free, instant, no signup required.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2 id="understanding-the-problem">Understanding the Problem</h2>
+
+      <p>A shapefile consists of several files:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>.shp</code></td>
+            <td>The geometry (points, lines, polygons)</td>
+          </tr>
+          <tr>
+            <td><code>.shx</code></td>
+            <td>Index for the geometry</td>
+          </tr>
+          <tr>
+            <td><code>.dbf</code></td>
+            <td>Attribute table</td>
+          </tr>
+          <tr>
+            <td><code>.prj</code></td>
+            <td><strong>Projection/coordinate system definition</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>The <code>.prj</code> file is optional. When it's missing, your GIS software doesn't know how to interpret the coordinates. When it's wrong, your data appears in the wrong location.</p>
+
+      <h3>Why Does This Happen?</h3>
+
+      <ol>
+        <li><strong>Exported without .prj</strong> — Some older tools don't write projection files</li>
+        <li><strong>Lost in transfer</strong> — Someone sent only the .shp/.shx/.dbf and forgot the .prj</li>
+        <li><strong>Wrong .prj</strong> — The file exists but contains incorrect projection info</li>
+        <li><strong>Assumed projection</strong> — Software defaulted to WGS84 when the data is actually projected</li>
+      </ol>
+
+      <h2 id="method-1">Method 1: Check the .prj File</h2>
+
+      <p>If you have a .prj file, open it in a text editor. You'll see something like:</p>
+
+      <pre><code>GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["Degree",0.017453292519943295]]</code></pre>
+
+      <p>This is WKT (Well-Known Text) format. Look for:</p>
+
+      <ul>
+        <li><strong>GEOGCS</strong> — Geographic coordinate system (degrees, lat/lon)</li>
+        <li><strong>PROJCS</strong> — Projected coordinate system (meters, feet)</li>
+        <li><strong>DATUM</strong> — The reference ellipsoid (WGS_1984, NAD83, etc.)</li>
+        <li><strong>EPSG codes</strong> — Sometimes embedded as <code>AUTHORITY["EPSG","4326"]</code></li>
+      </ul>
+
+      <h3>Quick .prj Lookup</h3>
+
+      <p>Copy the WKT text and paste it into <a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> to find the EPSG code.</p>
+
+      <h3>But What If the .prj is Wrong?</h3>
+
+      <p>This is trickier. The .prj might say "WGS84" but the coordinates are actually in State Plane feet. You'll need to verify by previewing on a map.</p>
+
+      <p><a href="/">Projection Finder</a> does this automatically—it shows you what the .prj claims AND lets you visually verify if it's correct.</p>
+
+      <h2 id="method-2">Method 2: Analyze the Coordinate Values</h2>
+
+      <p>Open your shapefile's attribute table or look at the raw coordinates. The number ranges tell you a lot:</p>
+
+      <h3>Geographic Coordinates (Degrees)</h3>
+
+      <pre><code>X (Longitude): -180 to +180
+Y (Latitude): -90 to +90</code></pre>
+
+      <p>Examples:</p>
+      <ul>
+        <li><code>-122.4194, 37.7749</code> — San Francisco (WGS84)</li>
+        <li><code>0.1278, 51.5074</code> — London (WGS84)</li>
+      </ul>
+
+      <div class="info-box">
+        <p><strong>If your coordinates look like this, it's likely WGS84 (EPSG:4326) or a similar geographic CRS.</strong></p>
+      </div>
+
+      <h3>Projected Coordinates (Meters or Feet)</h3>
+
+      <p>Large numbers usually mean projected coordinates:</p>
+
+      <pre><code>X: 100,000 to 1,000,000+
+Y: 100,000 to 10,000,000+</code></pre>
+
+      <p>Examples:</p>
+      <ul>
+        <li><code>552474, 180861</code> — UTM Zone 10N (meters)</li>
+        <li><code>1929418, 287864</code> — State Plane Michigan (feet)</li>
+        <li><code>529090, 181440</code> — British National Grid (meters)</li>
+      </ul>
+
+      <div class="info-box">
+        <p><strong>If your coordinates are large numbers, it's a projected CRS.</strong></p>
+      </div>
+
+      <h3>Quick Coordinate Analysis</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Coordinate Range</th>
+            <th>Likely CRS Type</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>X: -180 to 180, Y: -90 to 90</td>
+            <td>Geographic (WGS84, NAD83)</td>
+          </tr>
+          <tr>
+            <td>X: 100K-900K, Y: 0-10M</td>
+            <td>UTM</td>
+          </tr>
+          <tr>
+            <td>X: 0-700K, Y: 0-1.3M</td>
+            <td>British National Grid</td>
+          </tr>
+          <tr>
+            <td>X: 100K-3M, Y: 0-1M</td>
+            <td>US State Plane</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="method-3">Method 3: Use Context Clues</h2>
+
+      <h3>Where Should the Data Be?</h3>
+
+      <p>If you know the data is supposed to be in California:</p>
+      <ul>
+        <li><strong>UTM Zone 10N or 11N</strong> (EPSG:32610, 32611)</li>
+        <li><strong>California State Plane</strong> (various zones)</li>
+        <li><strong>NAD83 / WGS84</strong> if geographic</li>
+      </ul>
+
+      <p>If the data is in the UK:</p>
+      <ul>
+        <li><strong>British National Grid</strong> (EPSG:27700)</li>
+        <li><strong>WGS84</strong> if geographic</li>
+      </ul>
+
+      <h3>Check the Source</h3>
+
+      <ul>
+        <li>Government data often uses national/state coordinate systems</li>
+        <li>GPS data is usually WGS84</li>
+        <li>Old data might use deprecated datums (NAD27, ED50)</li>
+      </ul>
+
+      <h3>File Naming Conventions</h3>
+
+      <p>Sometimes the filename gives hints:</p>
+      <ul>
+        <li><code>parcels_stateplane.shp</code> — State Plane</li>
+        <li><code>roads_utm10n.shp</code> — UTM Zone 10N</li>
+        <li><code>boundary_wgs84.shp</code> — WGS84</li>
+      </ul>
+
+      <h2 id="method-4">Method 4: Trial and Error in GIS Software</h2>
+
+      <h3>In QGIS</h3>
+
+      <ol>
+        <li>Load the shapefile (it will ask for CRS if .prj is missing)</li>
+        <li>Try common projections for the region</li>
+        <li>Add a basemap (QuickMapServices plugin) to see if it aligns</li>
+        <li>Use <strong>Vector → Data Management → Define Current Projection</strong> to test different CRS</li>
+      </ol>
+
+      <h3>In ArcGIS Pro</h3>
+
+      <ol>
+        <li>Add the shapefile to a map</li>
+        <li>Right-click → Properties → Source → check Spatial Reference</li>
+        <li>Use <strong>Define Projection</strong> tool to assign a CRS</li>
+        <li>Compare against a basemap</li>
+      </ol>
+
+      <h3>The Problem with Trial and Error</h3>
+
+      <p>This works, but it's slow. You might try 10+ projections before finding the right one.</p>
+
+      <p><a href="/">Projection Finder</a> speeds this up by:</p>
+      <ul>
+        <li>Analyzing coordinate ranges automatically</li>
+        <li>Showing a map preview instantly</li>
+        <li>Suggesting likely CRS based on coordinate patterns</li>
+      </ul>
+
+      <h2 id="common-projections">Common Projections by Region</h2>
+
+      <h3>United States</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Region</th>
+            <th>Common CRS</th>
+            <th>EPSG Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Nationwide (geographic)</td>
+            <td>NAD83</td>
+            <td>4269</td>
+          </tr>
+          <tr>
+            <td>Nationwide (geographic)</td>
+            <td>WGS84</td>
+            <td>4326</td>
+          </tr>
+          <tr>
+            <td>Web maps</td>
+            <td>Web Mercator</td>
+            <td>3857</td>
+          </tr>
+          <tr>
+            <td>Western states</td>
+            <td>UTM Zones 10-12N</td>
+            <td>32610-32612</td>
+          </tr>
+          <tr>
+            <td>Eastern states</td>
+            <td>UTM Zones 17-19N</td>
+            <td>32617-32619</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>United Kingdom</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Use Case</th>
+            <th>CRS</th>
+            <th>EPSG Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Ordnance Survey data</td>
+            <td>British National Grid</td>
+            <td>27700</td>
+          </tr>
+          <tr>
+            <td>GPS/Web</td>
+            <td>WGS84</td>
+            <td>4326</td>
+          </tr>
+          <tr>
+            <td>Web maps</td>
+            <td>Web Mercator</td>
+            <td>3857</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Europe</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Region</th>
+            <th>Common CRS</th>
+            <th>EPSG Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Pan-European</td>
+            <td>ETRS89</td>
+            <td>4258</td>
+          </tr>
+          <tr>
+            <td>Germany</td>
+            <td>DHDN / Gauss-Kruger</td>
+            <td>31466-31469</td>
+          </tr>
+          <tr>
+            <td>France</td>
+            <td>RGF93 / Lambert-93</td>
+            <td>2154</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Australia</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Use Case</th>
+            <th>CRS</th>
+            <th>EPSG Code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>National</td>
+            <td>GDA2020</td>
+            <td>7844</td>
+          </tr>
+          <tr>
+            <td>Legacy</td>
+            <td>GDA94</td>
+            <td>4283</td>
+          </tr>
+          <tr>
+            <td>UTM zones</td>
+            <td>GDA2020 / MGA zones 49-56</td>
+            <td>7849-7856</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="faq">Frequently Asked Questions</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">Why is my shapefile showing in the wrong location?</div>
+        <div class="faq-answer">
+          <p>This usually means the .prj file has incorrect projection info, is missing entirely, or your GIS software defaulted to the wrong CRS. <a href="/">Projection Finder</a> helps you identify the correct CRS by analyzing coordinates and previewing on a map.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">My shapefile has no .prj file. What do I do?</div>
+        <div class="faq-answer">
+          <p>Use <a href="/">Projection Finder</a> to analyze the coordinates and identify the likely CRS. Once identified, you can download a .prj file to add to your shapefile.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is a .prj file?</div>
+        <div class="faq-answer">
+          <p>A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS). Problems occur when the .prj is missing, empty, or contains wrong projection info.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I know if my coordinates are in degrees or meters?</div>
+        <div class="faq-answer">
+          <p>If X values are between -180 to 180 and Y values are between -90 to 90, you likely have geographic coordinates (degrees). If your coordinates are large numbers (100,000+), they're likely projected coordinates in meters or feet.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What's the difference between "Define Projection" and "Reproject"?</div>
+        <div class="faq-answer">
+          <p><strong>Define Projection</strong> tells software what CRS the coordinates ARE in (doesn't change values). <strong>Reproject</strong> transforms coordinates from one CRS to another (changes coordinate values). If data is in the wrong place, first Define the correct source CRS, then Reproject if needed.</p>
+        </div>
+      </div>
+
+      <div class="cta-box">
+        <h3>Stop Guessing, Start Finding</h3>
+        <p>Projection Finder analyzes your shapefile and shows exactly where it lands on the map. No more trial and error.</p>
+        <a href="/" class="btn">Try Projection Finder Free</a>
+      </div>
+
+      <h2>Summary</h2>
+
+      <p>Finding the projection of a shapefile involves:</p>
+
+      <ol>
+        <li><strong>Check the .prj file</strong> — If it exists, read it or paste into epsg.io</li>
+        <li><strong>Analyze coordinates</strong> — Degrees vs. large numbers tells you geographic vs. projected</li>
+        <li><strong>Use context</strong> — Region, data source, and filename give hints</li>
+        <li><strong>Verify visually</strong> — Preview on a map to confirm</li>
+      </ol>
+
+      <p>Or skip all that and use <a href="/">Projection Finder</a> to do it automatically.</p>
+
+      <h2>Related Resources</h2>
+
+      <ul>
+        <li><a href="https://epsg.io" target="_blank" rel="noopener">EPSG.io</a> — Search and lookup EPSG codes</li>
+        <li><a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a> — CRS definitions in multiple formats</li>
+        <li><a href="https://ihatecoordinatesystems.com" target="_blank" rel="noopener">I Hate Coordinate Systems</a> — Troubleshooting guide for projection problems</li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — Geospatial consultancy for automation & data pipelines</p>
+      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>
