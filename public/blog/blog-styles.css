@@ -429,6 +429,12 @@ a[target="_blank"]::after {
   vertical-align: middle;
 }
 
+/* Don't show external link icon on image links or footer logo */
+footer a[target="_blank"]::after,
+a[target="_blank"]:has(img)::after {
+  display: none;
+}
+
 
 /* ============================================
    8. LISTS
