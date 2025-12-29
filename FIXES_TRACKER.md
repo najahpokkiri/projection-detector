@@ -151,9 +151,63 @@
 
 ---
 
+---
+
+## Design Refresh (2025-12-29)
+
+### 17. Precision Grid Design System
+**Status**: [x] COMPLETED
+**Issue**: Header looked "AI-generated" and generic with teal gradient styling
+**Solution**: Implemented "Precision Grid" design concept:
+- Crosshairs icon instead of globe (matches GIS/surveying aesthetic)
+- Graph paper grid pattern (24px, 3% opacity) applied globally
+- Electric blue (#2563eb) replaced teal throughout
+- Solid dark slate CTA buttons instead of gradients
+- Seamless grid extends through header, body, and footer
+**Files Changed**: `src/App.tsx`, `src/index.css`, all component files, all blog pages
+
+### 18. Blog Styling Consistency
+**Status**: [x] COMPLETED
+**Issue**: Blog pages had inconsistent fonts and styling
+**Solution**:
+- Added Google Fonts (Fraunces, Source Sans 3, JetBrains Mono)
+- Applied grid pattern to all blog pages
+- Updated CTA buttons to match main app
+- Updated logo icon to crosshairs style
+- Removed header/footer border lines for seamless look
+**Files Changed**: `public/blog/index.html`, `public/blog/blog-styles.css`
+
+### 19. FAQ Collapse State
+**Status**: [x] COMPLETED
+**Issue**: FAQ items were expanded by default (both React component and blog HTML)
+**Solution**:
+- React FAQ: Changed conditional render to explicit `hidden`/`block` classes
+- Blog FAQ: Added `display: none` to `.faq-answer`, show on `.faq-item.open`
+- Added toggle JavaScript to all 8 blog post pages
+**Files Changed**: `src/components/features/FAQ.tsx`, `public/blog/blog-styles.css`, all blog post index.html files
+
+### 20. External Link Icon on Footer Logo
+**Status**: [x] COMPLETED
+**Issue**: Floating external link icon appearing after Axis Spatial logo
+**Solution**: Added CSS rule to hide `::after` pseudo-element for footer links and links containing images
+**Files Changed**: `public/blog/blog-styles.css`
+
+---
+
+## Completed Fixes Log (Design Refresh)
+
+| Date | Issue | Status |
+|------|-------|--------|
+| 2025-12-29 | #17 Precision Grid Design | Fixed |
+| 2025-12-29 | #18 Blog Styling Consistency | Fixed |
+| 2025-12-29 | #19 FAQ Collapse State | Fixed |
+| 2025-12-29 | #20 External Link Icon | Fixed |
+
+---
+
 ## Validation
 
-All tests pass (211 tests):
+All tests pass (252 tests):
 ```
 npm run validate ✓
 - format:check ✓
