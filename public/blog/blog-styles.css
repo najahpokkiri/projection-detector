@@ -142,6 +142,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  scroll-padding-top: 80px; /* Account for sticky header */
 }
 
 body {
@@ -221,10 +222,10 @@ header.scrolled {
 }
 
 .logo-text {
-  font-family: 'DM Sans', sans-serif;
-  font-size: var(--text-xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .cta-btn {
@@ -313,6 +314,7 @@ h2 {
   line-height: 1.25;
   position: relative;
   padding-left: var(--space-5);
+  scroll-margin-top: 80px;
 }
 
 /* Decorative accent line for h2 */
@@ -334,6 +336,7 @@ h3 {
   color: var(--slate-800);
   margin: var(--space-10) 0 var(--space-4);
   letter-spacing: -0.01em;
+  scroll-margin-top: 80px;
 }
 
 h4 {

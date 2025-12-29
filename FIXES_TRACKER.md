@@ -1,8 +1,8 @@
 # Fixes Tracker - Projection Detector
 
 ## Summary
-- **Total Issues**: 16
-- **Fixed**: 16
+- **Total Issues**: 22
+- **Fixed**: 22
 - **In Progress**: 0
 - **Pending**: 0
 
@@ -192,6 +192,18 @@
 **Solution**: Added CSS rule to hide `::after` pseudo-element for footer links and links containing images
 **Files Changed**: `public/blog/blog-styles.css`
 
+### 21. Scroll Position Behind Sticky Header
+**Status**: [x] COMPLETED
+**Issue**: When clicking anchor links, content scrolls behind the sticky header
+**Solution**: Added `scroll-padding-top: 80px` to html and `scroll-margin-top: 80px` to h2/h3 elements
+**Files Changed**: `public/blog/blog-styles.css`
+
+### 22. Logo Font Inconsistency
+**Status**: [x] COMPLETED
+**Issue**: Blog pages used different fonts for "Projection Finder" logo text vs main app
+**Solution**: Updated blog `.logo-text` to use Fraunces font (matching main app)
+**Files Changed**: `public/blog/blog-styles.css`, `public/blog/index.html`
+
 ---
 
 ## Completed Fixes Log (Design Refresh)
@@ -202,6 +214,8 @@
 | 2025-12-29 | #18 Blog Styling Consistency | Fixed |
 | 2025-12-29 | #19 FAQ Collapse State | Fixed |
 | 2025-12-29 | #20 External Link Icon | Fixed |
+| 2025-12-29 | #21 Scroll Position Behind Header | Fixed |
+| 2025-12-29 | #22 Logo Font Inconsistency | Fixed |
 
 ---
 
