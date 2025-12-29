@@ -26,57 +26,8 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta name="theme-color" content="#2563eb">
 
-  <!-- Google Fonts - matching main app -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
-  <style>
-    :root {
-      --blue-500: #3b82f6;
-      --blue-600: #2563eb;
-      --blue-700: #1d4ed8;
-      --slate-50: #f8fafc;
-      --slate-100: #f1f5f9;
-      --slate-200: #e2e8f0;
-      --slate-500: #64748b;
-      --slate-600: #475569;
-      --slate-700: #334155;
-      --slate-800: #1e293b;
-      --slate-900: #0f172a;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 1.125rem; line-height: 1.7; color: var(--slate-700); background-color: #ffffff; background-image: linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px); background-size: 24px 24px; background-attachment: fixed; }
-    .container { max-width: 900px; margin: 0 auto; padding: 0 24px; }
-    header { background-color: rgba(255,255,255,0.85); background-image: linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px); background-size: 24px 24px; background-attachment: fixed; backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 100; }
-    .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
-    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-900); }
-    .logo-icon { width: 40px; height: 40px; border: 2px solid var(--slate-900); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--slate-900); }
-    .logo-text { font-family: 'Fraunces', Georgia, serif; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
-    .cta-btn { background: var(--slate-900); color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 500; font-size: 0.9375rem; transition: all 0.2s; }
-    .cta-btn:hover { background: var(--slate-800); }
-    main { padding: 80px 0 100px; }
-    h1 { font-family: 'Fraunces', Georgia, serif; font-size: 3rem; font-weight: 600; color: var(--slate-900); margin-bottom: 20px; letter-spacing: -0.02em; text-align: center; }
-    .subtitle { text-align: center; color: var(--slate-600); margin-bottom: 56px; font-size: 1.25rem; }
-    .blog-grid { display: grid; gap: 24px; }
-    .blog-card { background: white; border: 1px solid var(--slate-200); border-radius: 16px; padding: 32px; transition: all 0.2s; }
-    .blog-card:hover { border-color: var(--blue-500); box-shadow: 0 4px 16px rgba(0,0,0,0.08); transform: translateY(-2px); }
-    .blog-card h2 { font-family: 'Source Sans 3', sans-serif; font-size: 1.375rem; font-weight: 600; margin-bottom: 10px; }
-    .blog-card h2 a { color: var(--slate-800); text-decoration: none; }
-    .blog-card h2 a:hover { color: var(--blue-600); }
-    .blog-card p { color: var(--slate-600); font-size: 1.0625rem; margin-bottom: 14px; line-height: 1.6; }
-    .blog-card .meta { font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; color: var(--slate-500); }
-    .tag { display: inline-block; font-family: 'JetBrains Mono', monospace; background: var(--slate-100); color: var(--slate-600); padding: 4px 12px; border-radius: 4px; font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 8px; }
-    footer { background-color: rgba(255,255,255,0.85); background-image: linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px); background-size: 24px 24px; background-attachment: fixed; padding: 48px 0; text-align: center; }
-    .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
-    .footer-logo { height: 36px; margin-bottom: 16px; }
-    footer p { color: var(--slate-500); font-size: 0.9375rem; }
-    footer a { color: var(--blue-600); text-decoration: none; }
-    @media (max-width: 640px) {
-      h1 { font-size: 2.25rem; }
-      .header-inner { flex-direction: column; gap: 16px; }
-    }
-  </style>
+  <!-- Single source of truth: shared blog styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
 </head>
 <body>
   <header>
@@ -97,10 +48,10 @@
     </div>
   </header>
 
-  <main>
+  <main class="blog-index">
     <div class="container">
-      <h1>GIS Projection Guides</h1>
-      <p class="subtitle">Learn how to identify and fix coordinate system problems in your GIS files</p>
+      <h1 class="blog-index-title">GIS Projection Guides</h1>
+      <p class="blog-index-subtitle">Learn how to identify and fix coordinate system problems in your GIS files</p>
 
       <div class="blog-grid">
         <article class="blog-card">
@@ -168,7 +119,7 @@
         <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
       </a>
       <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a></p>
-      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+      <p class="copyright">&copy; 2025 Projection Finder</p>
     </div>
   </footer>
 </body>
