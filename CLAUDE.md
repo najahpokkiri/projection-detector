@@ -38,13 +38,48 @@ GIS professionals frequently encounter **CRS (Coordinate Reference System) probl
 
 ## Documentation Index
 
+### Root Documents
+
 | Document | Purpose |
 |----------|---------|
-| [FIXES_TRACKER.md](./FIXES_TRACKER.md) | Bug fixes and QA improvements |
-| [SEO_IMPLEMENTATION.md](./SEO_IMPLEMENTATION.md) | SEO tasks and feature roadmap |
-| [docs/PRD.md](./docs/PRD.md) | Product requirements |
-| [docs/adr/](./docs/adr/) | Architecture decision records |
-| [docs/BLOG_STYLE_GUIDE.md](./docs/BLOG_STYLE_GUIDE.md) | Blog design system documentation |
+| [CLAUDE.md](./CLAUDE.md) | Main reference for Claude Code (this file) |
+| [FIXES_TRACKER.md](./FIXES_TRACKER.md) | Bug fixes and QA improvements log |
+| [SEO_IMPLEMENTATION.md](./SEO_IMPLEMENTATION.md) | SEO tasks, blog strategy, feature roadmap |
+
+### Product & Planning
+
+| Document | Purpose |
+|----------|---------|
+| [docs/PRD.md](./docs/PRD.md) | Product requirements document |
+| [docs/PR_OUTREACH_STRATEGY.md](./docs/PR_OUTREACH_STRATEGY.md) | Community outreach and marketing strategy |
+| [docs/GEMINI_CONSULTATION_BRANDING.md](./docs/GEMINI_CONSULTATION_BRANDING.md) | AI consultation on branding approach |
+
+### Design System
+
+| Document | Purpose |
+|----------|---------|
+| [docs/BLOG_STYLE_GUIDE.md](./docs/BLOG_STYLE_GUIDE.md) | Blog typography, colors, components |
+| [public/blog/blog-styles.css](./public/blog/blog-styles.css) | Shared blog stylesheet |
+
+### Architecture Decision Records (ADR)
+
+| Document | Decision |
+|----------|----------|
+| [ADR-001](./docs/adr/ADR-001-build-tooling.md) | Vite for build tooling |
+| [ADR-002](./docs/adr/ADR-002-testing-strategy.md) | Vitest + Playwright testing |
+| [ADR-003](./docs/adr/ADR-003-map-library.md) | Leaflet for map rendering |
+| [ADR-004](./docs/adr/ADR-004-crs-database.md) | EPSG registry approach |
+| [ADR-005](./docs/adr/ADR-005-hosting-deployment.md) | Vercel deployment |
+| [ADR-006](./docs/adr/ADR-006-compute-architecture.md) | Browser-only architecture |
+
+### Technical Research
+
+| Document | Topic |
+|----------|-------|
+| [docs/research/SUMMARY.md](./docs/research/SUMMARY.md) | GIS parsing libraries evaluation |
+| [docs/research/gis-problems-analysis.md](./docs/research/gis-problems-analysis.md) | User problem space analysis |
+| [docs/research/devils-advocate-analysis.md](./docs/research/devils-advocate-analysis.md) | Critical feature analysis |
+| [docs/research/TXT_FILE_SUPPORT.md](./docs/research/TXT_FILE_SUPPORT.md) | TXT file format research |
 
 ---
 
