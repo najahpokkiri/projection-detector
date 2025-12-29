@@ -2,5 +2,24 @@
 User-agent: *
 Allow: /
 
+# AI Search Crawlers - Explicitly allowed for LLM SEO
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
 # Sitemap
 Sitemap: https://projectionfinder.com/sitemap.xml

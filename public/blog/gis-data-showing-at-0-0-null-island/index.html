@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>Why Is My GIS Data Showing at 0,0? (Null Island Problem Explained)</title>
+  <meta name="title" content="Why Is My GIS Data Showing at 0,0? (Null Island Problem Explained)">
+  <meta name="description" content="Fix GIS data appearing at 0,0 coordinates (Null Island) off the coast of Africa. Learn why this happens with wrong projections and how to fix it. Free diagnostic tool.">
+  <meta name="keywords" content="GIS data at 0 0, Null Island, data off coast Africa, wrong coordinates GIS, shapefile wrong location, GeoJSON 0 0, projection error fix">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://projectionfinder.com/blog/gis-data-showing-at-0-0-null-island/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://projectionfinder.com/blog/gis-data-showing-at-0-0-null-island/">
+  <meta property="og:title" content="Why Is My GIS Data Showing at 0,0? (Null Island Problem)">
+  <meta property="og:description" content="Fix GIS data appearing at Null Island. Learn why this happens and how to solve it.">
+  <meta property="og:image" content="https://projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Why Is My GIS Data Showing at 0,0? (Null Island Problem)",
+    "description": "Guide to fixing GIS data that appears at Null Island (0,0 coordinates).",
+    "author": {"@type": "Organization", "name": "Axis Spatial"},
+    "publisher": {"@type": "Organization", "name": "Projection Finder"},
+    "datePublished": "2025-01-01"
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why is my GIS data showing at 0,0 coordinates?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Data appears at 0,0 (Null Island) for two main reasons: 1) Null or missing coordinate values defaulting to 0,0, or 2) Projected coordinates (like UTM in meters) being interpreted as latitude/longitude. A value like 500000 meters becomes 500000 degrees, which wraps to near 0,0."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is Null Island in GIS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Null Island is the location at 0° latitude, 0° longitude in the Gulf of Guinea, off the coast of Africa. It's where misconfigured GIS data often appears due to null coordinates or projection errors. The name is a joke in the GIS community about this common data quality issue."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I fix data showing at Null Island?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "First identify the cause: check if coordinates are actually 0,0 (null values) or if they're projected coordinates misinterpreted as geographic. Use Projection Finder to analyze the coordinate ranges. If projected, assign the correct CRS using Define Projection, don't reproject."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "My shapefile appears off the coast of Africa. Why?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Your shapefile likely has projected coordinates (UTM, State Plane) but the .prj file is missing or says WGS84 incorrectly. Large numbers like 500000 interpreted as degrees place data near 0,0. Upload to Projection Finder to identify the actual CRS from coordinate patterns."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root { --teal-500: #14b8a6; --teal-600: #0d9488; --teal-700: #0f766e; --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0; --slate-500: #64748b; --slate-600: #475569; --slate-700: #334155; --slate-800: #1e293b; --cream-50: #fefdfb; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, sans-serif; line-height: 1.7; color: var(--slate-700); background: var(--cream-50); }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    header { background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--slate-200); position: sticky; top: 0; z-index: 100; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-800); }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+    .logo-text { font-size: 1.25rem; font-weight: 600; }
+    .cta-btn { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; }
+    article { padding: 48px 0 80px; }
+    .breadcrumb { font-size: 0.875rem; color: var(--slate-500); margin-bottom: 24px; }
+    .breadcrumb a { color: var(--teal-600); text-decoration: none; }
+    h1 { font-size: 2.5rem; font-weight: 700; color: var(--slate-800); line-height: 1.2; margin-bottom: 16px; }
+    .meta { display: flex; gap: 16px; color: var(--slate-500); font-size: 0.9rem; margin-bottom: 32px; padding-bottom: 32px; border-bottom: 1px solid var(--slate-200); }
+    h2 { font-size: 1.5rem; font-weight: 600; color: var(--slate-800); margin: 48px 0 16px; }
+    h3 { font-size: 1.25rem; font-weight: 600; color: var(--slate-800); margin: 32px 0 12px; }
+    p { margin-bottom: 16px; color: var(--slate-600); }
+    ul, ol { margin-bottom: 16px; padding-left: 24px; }
+    li { margin-bottom: 8px; color: var(--slate-600); }
+    a { color: var(--teal-600); }
+    code { font-family: 'JetBrains Mono', monospace; background: var(--slate-100); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; color: var(--teal-700); }
+    pre { background: var(--slate-800); color: var(--slate-100); padding: 20px; border-radius: 8px; overflow-x: auto; margin: 16px 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; }
+    pre code { background: none; padding: 0; color: inherit; }
+    .cta-box { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 32px; border-radius: 12px; margin: 40px 0; text-align: center; }
+    .cta-box h3 { color: white; margin: 0 0 12px; font-size: 1.5rem; }
+    .cta-box p { color: rgba(255,255,255,0.9); margin-bottom: 20px; }
+    .cta-box .btn { display: inline-block; background: white; color: var(--teal-600); padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 0.9rem; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--slate-200); }
+    th { background: var(--slate-50); font-weight: 600; }
+    .info-box { background: var(--slate-50); border-left: 4px solid var(--teal-500); padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .info-box p { margin: 0; }
+    .warning-box { background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .warning-box p { margin: 0; color: #92400e; }
+    .faq-item { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .faq-question { padding: 16px 20px; font-weight: 600; color: var(--slate-800); background: var(--slate-50); }
+    .faq-answer { padding: 16px 20px; border-top: 1px solid var(--slate-200); }
+    .faq-answer p { margin: 0; }
+    footer { background: var(--slate-50); border-top: 1px solid var(--slate-200); padding: 40px 0; text-align: center; }
+    .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    .footer-logo { height: 32px; margin-bottom: 16px; }
+    footer p { color: var(--slate-500); font-size: 0.875rem; }
+    footer a { color: var(--teal-600); text-decoration: none; }
+    @media (max-width: 640px) { h1 { font-size: 1.875rem; } .header-inner { flex-direction: column; gap: 16px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3"/>
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / Null Island Problem
+      </nav>
+
+      <h1>Why Is My GIS Data Showing at 0,0?</h1>
+
+      <div class="meta">
+        <span>Published: January 2025</span>
+        <span>Read time: 5 minutes</span>
+      </div>
+
+      <p>You load your data into QGIS, ArcGIS, or a web map, and instead of appearing where expected, it shows up as a tiny dot in the Gulf of Guinea, off the coast of Africa. Welcome to <strong>Null Island</strong>.</p>
+
+      <p>This guide explains why data appears at 0°, 0° and how to fix it.</p>
+
+      <h2>Quick Answer: Why Data Shows at 0,0</h2>
+
+      <div class="info-box">
+        <p><strong>Two main causes:</strong> 1) Null/missing coordinates defaulting to 0,0, or 2) Projected coordinates (meters) being interpreted as latitude/longitude (degrees). Use <a href="/">Projection Finder</a> to diagnose which issue you have.</p>
+      </div>
+
+      <h2>What Is Null Island?</h2>
+
+      <p><strong>Null Island</strong> is the point where the equator (0° latitude) meets the prime meridian (0° longitude)—in the Atlantic Ocean about 600 km off the coast of Ghana and Togo.</p>
+
+      <p>It's not a real island. The name is a running joke in the GIS community because <em>so much bad data</em> ends up there. There's even a fictitious tourism board.</p>
+
+      <p>If you see data at Null Island, something is wrong with your coordinates or projection.</p>
+
+      <h2>Cause 1: Null Coordinate Values</h2>
+
+      <p>The simplest explanation: your data has missing coordinates that defaulted to <code>0, 0</code>.</p>
+
+      <h3>How to Check</h3>
+
+      <pre><code># In the attribute table, look for:
+X: 0.0 or NULL
+Y: 0.0 or NULL</code></pre>
+
+      <h3>Common Sources</h3>
+
+      <ul>
+        <li>GPS devices that logged a point before getting a fix</li>
+        <li>Database exports where NULL became 0</li>
+        <li>Geocoding failures that returned 0,0</li>
+        <li>Join operations that created records without geometry</li>
+      </ul>
+
+      <h3>How to Fix</h3>
+
+      <ol>
+        <li>Filter out features where X=0 AND Y=0</li>
+        <li>Or delete features with null geometry</li>
+        <li>Re-geocode or re-collect the missing points</li>
+      </ol>
+
+      <h2>Cause 2: Wrong Projection (More Common)</h2>
+
+      <p>This is the tricky one. Your coordinates are <em>correct</em> in their original projection, but they're being <em>interpreted</em> as lat/lon when they're actually in meters.</p>
+
+      <h3>What Happens</h3>
+
+      <p>Say your shapefile has UTM coordinates:</p>
+
+      <pre><code>X: 552474.23 (meters)
+Y: 4182938.15 (meters)</code></pre>
+
+      <p>If the .prj file is missing or says WGS84, your GIS interprets these as:</p>
+
+      <pre><code>Longitude: 552474.23° (impossible!)
+Latitude: 4182938.15° (impossible!)</code></pre>
+
+      <p>Since valid longitude is only -180 to +180, the software either:</p>
+      <ul>
+        <li>Shows nothing (coordinates out of range)</li>
+        <li>Wraps the values, landing somewhere near 0,0</li>
+        <li>Shows a tiny speck (the entire dataset collapsed to a point)</li>
+      </ul>
+
+      <div class="warning-box">
+        <p><strong>Key insight:</strong> If all your data appears as a tiny cluster near Africa but should be spread across California, this is almost certainly a projection mismatch, not null values.</p>
+      </div>
+
+      <h3>How to Diagnose</h3>
+
+      <ol>
+        <li>Look at your raw coordinate values</li>
+        <li>Are they small numbers (-180 to 180, -90 to 90)? → Geographic, likely WGS84</li>
+        <li>Are they large numbers (100,000+)? → Projected (UTM, State Plane, etc.)</li>
+      </ol>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Coordinate Values</th>
+            <th>What They Are</th>
+            <th>Problem If Loaded as WGS84</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>-122.4, 37.8</code></td>
+            <td>Lat/lon degrees</td>
+            <td>None—this is correct</td>
+          </tr>
+          <tr>
+            <td><code>552474, 4182938</code></td>
+            <td>UTM meters</td>
+            <td>Appears at Null Island</td>
+          </tr>
+          <tr>
+            <td><code>6543210, 2345678</code></td>
+            <td>State Plane feet</td>
+            <td>Appears at Null Island</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>How to Fix</h3>
+
+      <ol>
+        <li><strong>Identify the correct CRS</strong> — Use <a href="/">Projection Finder</a> to analyze coordinate patterns</li>
+        <li><strong>Define (don't reproject)</strong> — Tell your GIS what CRS the coordinates ARE in</li>
+        <li><strong>Then reproject if needed</strong> — Convert to your target CRS</li>
+      </ol>
+
+      <div class="cta-box">
+        <h3>Diagnose Your Null Island Problem</h3>
+        <p>Upload your file and see where the coordinates actually belong on the map.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2>Step-by-Step Fix in QGIS</h2>
+
+      <ol>
+        <li>Load the layer (it appears at Null Island)</li>
+        <li>Right-click → <strong>Set CRS</strong> → <strong>Set Layer CRS</strong></li>
+        <li>Search for the correct CRS (e.g., EPSG:32610 for UTM Zone 10N)</li>
+        <li>The data should now appear in the correct location</li>
+        <li>If you need to save in a different CRS, use <strong>Export → Save Features As</strong> and set the target CRS</li>
+      </ol>
+
+      <h2>Step-by-Step Fix in ArcGIS Pro</h2>
+
+      <ol>
+        <li>Use the <strong>Define Projection</strong> tool (NOT Project)</li>
+        <li>Set the coordinate system to what the data IS in</li>
+        <li>The data should snap to the correct location</li>
+        <li>Use <strong>Project</strong> tool if you need to convert to a different CRS</li>
+      </ol>
+
+      <h2>Define vs. Project: Critical Difference</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>What It Does</th>
+            <th>When to Use</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Define Projection</strong></td>
+            <td>Tells software what CRS the coordinates ARE in</td>
+            <td>Data in wrong place due to missing/wrong CRS</td>
+          </tr>
+          <tr>
+            <td><strong>Project/Reproject</strong></td>
+            <td>Transforms coordinates to a different CRS</td>
+            <td>Converting between known projections</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="warning-box">
+        <p><strong>Don't use Project when you mean Define!</strong> Projecting data that already has the wrong CRS defined will make things worse—you'll transform already-wrong coordinates, creating a double-error.</p>
+      </div>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">Why is my GIS data showing at 0,0 coordinates?</div>
+        <div class="faq-answer">
+          <p>Either you have null coordinate values defaulting to 0,0, or projected coordinates (meters) are being interpreted as latitude/longitude (degrees). Check if your values are large numbers (projected) vs. small decimals (geographic).</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is Null Island in GIS?</div>
+        <div class="faq-answer">
+          <p>Null Island is the point at 0° latitude, 0° longitude in the Gulf of Guinea. It's where misconfigured GIS data often appears due to null coordinates or projection errors. It's a joke name for a real data quality problem.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I fix data showing at Null Island?</div>
+        <div class="faq-answer">
+          <p>First diagnose the cause: check if coordinates are actually 0,0 (filter them out) or if they're projected coordinates misinterpreted as geographic (use Define Projection to assign the correct CRS). Use <a href="/">Projection Finder</a> to identify the correct projection.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">My shapefile appears off the coast of Africa. Why?</div>
+        <div class="faq-answer">
+          <p>Your shapefile has projected coordinates (UTM, State Plane) but the .prj file is missing or incorrectly says WGS84. Large numbers like 500000 interpreted as degrees place data near 0,0. Use Define Projection to set the correct CRS.</p>
+        </div>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>Check coordinate values</strong> — Large numbers = projected, small decimals = geographic</li>
+        <li><strong>If values are 0,0</strong> — Filter out null coordinates</li>
+        <li><strong>If values are large numbers</strong> — Use Define Projection, not Project</li>
+        <li><strong>Use Projection Finder</strong> — To identify the correct CRS from coordinate patterns</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">How to Find the Projection of a Shapefile</a></li>
+        <li><a href="/blog/how-to-find-geojson-projection/">How to Find the Projection of a GeoJSON File</a></li>
+        <li><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84: Why Your Data Has a Slight Offset</a></li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>

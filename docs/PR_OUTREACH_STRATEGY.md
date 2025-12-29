@@ -217,6 +217,145 @@ site:gis.stackexchange.com GeoTIFF projection
 
 ---
 
+## LLM SEO & Featured Snippets Strategy
+
+### Getting Featured in LLM Search (ChatGPT, Perplexity, Claude)
+
+**Key Insights (Dec 2024 Research):**
+
+1. **Optimize for Bing** - ChatGPT uses Bing for web search, not Google
+   - Submit sitemap to Bing Webmaster Tools
+   - Bing favors exact-match keywords in titles
+   - Ensure proper `robots.txt` allows Bing crawlers
+
+2. **Allow AI Crawlers** - Add to `robots.txt`:
+   ```
+   User-agent: OAI-SearchBot
+   Allow: /
+
+   User-agent: anthropic-ai
+   Allow: /
+
+   User-agent: PerplexityBot
+   Allow: /
+   ```
+
+3. **Structured Content**
+   - Use clear H2/H3 hierarchy with question-format headings
+   - FAQ sections are pulled directly by ChatGPT
+   - Direct, concise answers (40-60 words) at start of sections
+   - HowTo schema for procedural content
+
+4. **Unique Data & Authority**
+   - Original research, statistics, and data get cited more
+   - Authoritative sources on niche topics get priority
+   - Internal linking to related content builds topical authority
+
+5. **Schema Markup** - Implemented in all blog posts:
+   - `FAQPage` - Questions pulled by LLMs for Q&A
+   - `Article` - Publication metadata
+   - `HowTo` - Step-by-step procedures
+   - `BreadcrumbList` - Site navigation context
+
+### Google Featured Snippets
+
+**Optimization Tactics:**
+
+1. **Answer Boxes (Paragraph Snippets)**
+   - Put 40-60 word direct answer after question heading
+   - Start with "X is..." or "To do X, you need to..."
+   - Use bold for key terms
+
+2. **List Snippets**
+   - Numbered lists for "how to" queries (5-8 steps)
+   - Bullet points for "types of" or "examples of" queries
+   - H2 as question, immediate list follows
+
+3. **Table Snippets**
+   - Comparison tables with clear headers
+   - Use HTML tables, not images
+   - Keep rows concise
+
+4. **Question-Based Headings** - Match search queries:
+   - "How to find the projection of a shapefile"
+   - "Why is my GIS data showing at 0,0"
+   - "What is the difference between NAD83 and WGS84"
+
+### Twitter/X Marketing
+
+**Best Practices for Engagement:**
+
+1. **Timing**
+   - First 30 minutes critical for algorithm boost
+   - Tweet when GIS professionals are active (8-10 AM, 12-1 PM)
+
+2. **Format**
+   - Threads get 60% more profile visits than single tweets
+   - Media (images/GIFs) get 2-3x engagement
+   - 71-100 characters optimal for replies/engagement
+   - Use line breaks for readability
+
+3. **Content Strategy**
+   - Lead with problem: "Shapefile appearing in the wrong place?"
+   - Share before/after screenshots
+   - Use relevant hashtags: #GIS #QGIS #geospatial #mapping
+
+4. **Thread Template:**
+   ```
+   1/5 Ever uploaded a shapefile only to find it appearing in the ocean? 🗺️
+
+   Here's what's actually happening (and how to fix it) 🧵
+
+   2/5 The problem isn't usually that the .prj file is MISSING...
+   it's that the .prj file is WRONG.
+
+   3/5 [Image: data at 0,0 coordinates]
+   This is called "Null Island" - your data lands here when
+   projected coordinates get interpreted as lat/lon.
+
+   4/5 Before reprojecting, you need to IDENTIFY the real CRS.
+   Look at the coordinate ranges:
+   - Small decimals = degrees
+   - Large numbers = meters/feet
+
+   5/5 We built a free tool to help: projectionfinder.com
+   Drop your file, see it on a map, and identify the real CRS.
+   ```
+
+### Blog Post SEO Checklist
+
+Applied to all 8 blog posts:
+
+- [ ] Title includes primary keyword
+- [ ] Meta description 150-160 chars with keyword
+- [ ] H1 matches title (single H1 per page)
+- [ ] Question-format H2s for featured snippets
+- [ ] 40-60 word direct answers after each H2
+- [ ] FAQ section with 5+ questions
+- [ ] FAQPage schema markup
+- [ ] Article schema with author, dates
+- [ ] HowTo schema for procedural content
+- [ ] Internal links to main tool
+- [ ] External links to authoritative sources (QGIS, ArcGIS docs)
+- [ ] Alt text on all images
+- [ ] Canonical URL set
+- [ ] Open Graph tags for social sharing
+
+### Target Keywords by Post
+
+| Post | Primary Keyword | Search Volume |
+|------|-----------------|---------------|
+| Shapefile projection | how to find shapefile projection | High |
+| GeoJSON projection | geojson wrong projection | Medium |
+| CSV coordinates | csv file coordinates projection | Medium |
+| Excel coordinates | excel lat lon projection | Medium |
+| GeoTIFF projection | geotiff projection unknown | Medium |
+| WKT to EPSG | convert wkt to epsg | High |
+| Null Island 0,0 | gis data showing at 0 0 | Medium |
+| NAD83 vs WGS84 | nad83 vs wgs84 difference | High |
+
+---
+
 ## Engagement Rules
 
 ### DO:

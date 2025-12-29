@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>How to Convert WKT to EPSG Code (Well-Known Text to EPSG Lookup)</title>
+  <meta name="title" content="How to Convert WKT to EPSG Code (Well-Known Text to EPSG Lookup)">
+  <meta name="description" content="Convert Well-Known Text (WKT) projection strings to EPSG codes. Free online lookup tool. Paste your WKT and get the matching EPSG code instantly.">
+  <meta name="keywords" content="WKT to EPSG, convert WKT EPSG, Well-Known Text lookup, WKT EPSG code, projection WKT converter, prj to EPSG, ESRI WKT EPSG">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://projectionfinder.com/blog/convert-wkt-to-epsg-code/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://projectionfinder.com/blog/convert-wkt-to-epsg-code/">
+  <meta property="og:title" content="How to Convert WKT to EPSG Code (Well-Known Text to EPSG Lookup)">
+  <meta property="og:description" content="Convert Well-Known Text projection strings to EPSG codes. Free online lookup tool.">
+  <meta property="og:image" content="https://projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "How to Convert WKT to EPSG Code",
+    "description": "Guide to converting Well-Known Text projection strings to EPSG codes.",
+    "author": {"@type": "Organization", "name": "Axis Spatial"},
+    "publisher": {"@type": "Organization", "name": "Projection Finder"},
+    "datePublished": "2025-01-01"
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I convert WKT to EPSG code?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Paste your WKT string into epsg.io search box or use Projection Finder. The tools parse the WKT and match it against the EPSG database. Look for AUTHORITY[\"EPSG\",\"4326\"] in the WKT—if present, that's your EPSG code directly."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is WKT (Well-Known Text)?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "WKT is a text markup language for representing coordinate reference systems. It defines the projection parameters, datum, and units in a human-readable format. Example: GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",...],AUTHORITY[\"EPSG\",\"4326\"]]"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why doesn't my WKT have an EPSG code?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Older WKT formats (especially ESRI-style) often omit the AUTHORITY tag containing the EPSG code. Custom or modified projections also won't have EPSG codes. Use epsg.io or Projection Finder to match the WKT parameters against known EPSG definitions."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What's the difference between OGC WKT and ESRI WKT?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "OGC WKT follows ISO 19162 standard with AUTHORITY tags. ESRI WKT uses slightly different naming conventions and often omits EPSG codes. ESRI uses names like \"GCS_WGS_1984\" while OGC uses \"WGS 84\". Both represent the same CRS but with different syntax."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I read the EPSG code from a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open the .prj file in a text editor—it contains WKT. Search for AUTHORITY[\"EPSG\", followed by a number. If not present, copy the entire WKT string to epsg.io or upload the shapefile to Projection Finder for automatic EPSG identification."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Schema.org HowTo -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "How to Convert WKT to EPSG Code",
+    "description": "Steps to find the EPSG code from a Well-Known Text projection string",
+    "step": [
+      {
+        "@type": "HowToStep",
+        "name": "Get the WKT string",
+        "text": "Open your .prj file in a text editor or extract WKT from your GIS software"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Check for AUTHORITY tag",
+        "text": "Search for AUTHORITY[\"EPSG\",\"XXXX\"] in the WKT. If found, XXXX is your EPSG code"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Use epsg.io lookup",
+        "text": "If no AUTHORITY tag, paste the WKT into epsg.io search to find matching EPSG codes"
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Verify with Projection Finder",
+        "text": "Upload your file to projectionfinder.com to verify the CRS visually on a map"
+      }
+    ]
+  }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root { --teal-500: #14b8a6; --teal-600: #0d9488; --teal-700: #0f766e; --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0; --slate-500: #64748b; --slate-600: #475569; --slate-700: #334155; --slate-800: #1e293b; --cream-50: #fefdfb; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, sans-serif; line-height: 1.7; color: var(--slate-700); background: var(--cream-50); }
+    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    header { background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--slate-200); position: sticky; top: 0; z-index: 100; }
+    .header-inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--slate-800); }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; }
+    .logo-text { font-size: 1.25rem; font-weight: 600; }
+    .cta-btn { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 0.9rem; }
+    article { padding: 48px 0 80px; }
+    .breadcrumb { font-size: 0.875rem; color: var(--slate-500); margin-bottom: 24px; }
+    .breadcrumb a { color: var(--teal-600); text-decoration: none; }
+    h1 { font-size: 2.5rem; font-weight: 700; color: var(--slate-800); line-height: 1.2; margin-bottom: 16px; }
+    .meta { display: flex; gap: 16px; color: var(--slate-500); font-size: 0.9rem; margin-bottom: 32px; padding-bottom: 32px; border-bottom: 1px solid var(--slate-200); }
+    h2 { font-size: 1.5rem; font-weight: 600; color: var(--slate-800); margin: 48px 0 16px; }
+    h3 { font-size: 1.25rem; font-weight: 600; color: var(--slate-800); margin: 32px 0 12px; }
+    p { margin-bottom: 16px; color: var(--slate-600); }
+    ul, ol { margin-bottom: 16px; padding-left: 24px; }
+    li { margin-bottom: 8px; color: var(--slate-600); }
+    a { color: var(--teal-600); }
+    code { font-family: 'JetBrains Mono', monospace; background: var(--slate-100); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; color: var(--teal-700); }
+    pre { background: var(--slate-800); color: var(--slate-100); padding: 20px; border-radius: 8px; overflow-x: auto; margin: 16px 0 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; line-height: 1.6; }
+    pre code { background: none; padding: 0; color: inherit; }
+    .cta-box { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); color: white; padding: 32px; border-radius: 12px; margin: 40px 0; text-align: center; }
+    .cta-box h3 { color: white; margin: 0 0 12px; font-size: 1.5rem; }
+    .cta-box p { color: rgba(255,255,255,0.9); margin-bottom: 20px; }
+    .cta-box .btn { display: inline-block; background: white; color: var(--teal-600); padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 0.9rem; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--slate-200); }
+    th { background: var(--slate-50); font-weight: 600; }
+    .info-box { background: var(--slate-50); border-left: 4px solid var(--teal-500); padding: 16px 20px; margin: 24px 0; border-radius: 0 8px 8px 0; }
+    .info-box p { margin: 0; }
+    .faq-item { border: 1px solid var(--slate-200); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .faq-question { padding: 16px 20px; font-weight: 600; color: var(--slate-800); background: var(--slate-50); }
+    .faq-answer { padding: 16px 20px; border-top: 1px solid var(--slate-200); }
+    .faq-answer p { margin: 0; }
+    footer { background: var(--slate-50); border-top: 1px solid var(--slate-200); padding: 40px 0; text-align: center; }
+    .footer-inner { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+    .footer-logo { height: 32px; margin-bottom: 16px; }
+    footer p { color: var(--slate-500); font-size: 0.875rem; }
+    footer a { color: var(--teal-600); text-decoration: none; }
+    @media (max-width: 640px) { h1 { font-size: 1.875rem; } .header-inner { flex-direction: column; gap: 16px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3"/>
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / WKT to EPSG
+      </nav>
+
+      <h1>How to Convert WKT to EPSG Code</h1>
+
+      <div class="meta">
+        <span>Published: January 2025</span>
+        <span>Read time: 5 minutes</span>
+      </div>
+
+      <p>You've got a WKT (Well-Known Text) string from a .prj file or GIS software, and you need the EPSG code. Maybe your code requires <code>EPSG:4326</code> instead of a long WKT definition, or you need to look up the projection details.</p>
+
+      <p>This guide shows you how to convert WKT to EPSG codes quickly.</p>
+
+      <h2>Quick Answer: How to Convert WKT to EPSG</h2>
+
+      <div class="info-box">
+        <p><strong>Fastest method:</strong> Paste your WKT into <a href="https://epsg.io" target="_blank">epsg.io</a> search box. It parses the string and returns matching EPSG codes. Or check if <code>AUTHORITY["EPSG","XXXX"]</code> already exists in your WKT—that's the EPSG code.</p>
+      </div>
+
+      <h2>What Is WKT?</h2>
+
+      <p>WKT (Well-Known Text) is a text format for representing coordinate reference systems. It defines the projection, datum, units, and parameters in a structured, readable format.</p>
+
+      <h3>Example WKT (WGS84)</h3>
+
+      <pre><code>GEOGCS["WGS 84",
+    DATUM["WGS_1984",
+        SPHEROID["WGS 84",6378137,298.257223563,
+            AUTHORITY["EPSG","7030"]],
+        AUTHORITY["EPSG","6326"]],
+    PRIMEM["Greenwich",0,
+        AUTHORITY["EPSG","8901"]],
+    UNIT["degree",0.0174532925199433,
+        AUTHORITY["EPSG","9122"]],
+    AUTHORITY["EPSG","4326"]]</code></pre>
+
+      <p>The <code>AUTHORITY["EPSG","4326"]</code> at the end tells you this is EPSG:4326 (WGS84).</p>
+
+      <h2>Method 1: Check for AUTHORITY Tag</h2>
+
+      <p>Many WKT strings already contain the EPSG code. Search for:</p>
+
+      <pre><code>AUTHORITY["EPSG","XXXX"]</code></pre>
+
+      <p>The number after "EPSG" is your code. In the example above, it's <strong>4326</strong>.</p>
+
+      <h3>Where to Find It</h3>
+
+      <ul>
+        <li><strong>Geographic CRS:</strong> Look at the end of <code>GEOGCS[...]</code></li>
+        <li><strong>Projected CRS:</strong> Look at the end of <code>PROJCS[...]</code></li>
+        <li><strong>May appear multiple times:</strong> Datum, spheroid, and CRS each can have AUTHORITY tags</li>
+      </ul>
+
+      <h2>Method 2: Use epsg.io</h2>
+
+      <ol>
+        <li>Go to <a href="https://epsg.io" target="_blank">epsg.io</a></li>
+        <li>Paste your entire WKT string into the search box</li>
+        <li>The site parses the WKT and shows matching EPSG codes</li>
+      </ol>
+
+      <p>This works even if your WKT doesn't have an AUTHORITY tag—epsg.io matches the projection parameters.</p>
+
+      <h2>Method 3: Use Projection Finder</h2>
+
+      <p>If you have a file (Shapefile with .prj, GeoTIFF, etc.):</p>
+
+      <ol>
+        <li>Upload to <a href="/">projectionfinder.com</a></li>
+        <li>The tool extracts the CRS and shows the EPSG code</li>
+        <li>Verify visually on the map preview</li>
+      </ol>
+
+      <div class="cta-box">
+        <h3>Got a File Instead of WKT?</h3>
+        <p>Drop your Shapefile or GeoTIFF and get the EPSG code automatically.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2>OGC WKT vs ESRI WKT</h2>
+
+      <p>There are two main WKT flavors, which can cause confusion:</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>OGC WKT</th>
+            <th>ESRI WKT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Standard</td>
+            <td>ISO 19162</td>
+            <td>ESRI proprietary</td>
+          </tr>
+          <tr>
+            <td>AUTHORITY tag</td>
+            <td>Usually present</td>
+            <td>Often missing</td>
+          </tr>
+          <tr>
+            <td>WGS84 name</td>
+            <td><code>"WGS 84"</code></td>
+            <td><code>"GCS_WGS_1984"</code></td>
+          </tr>
+          <tr>
+            <td>Common source</td>
+            <td>GDAL, PostGIS, QGIS</td>
+            <td>ArcGIS, .prj files</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>ESRI WKT Example (No AUTHORITY)</h3>
+
+      <pre><code>GEOGCS["GCS_WGS_1984",
+    DATUM["D_WGS_1984",
+        SPHEROID["WGS_1984",6378137,298.257223563]],
+    PRIMEM["Greenwich",0],
+    UNIT["Degree",0.017453292519943295]]</code></pre>
+
+      <p>This is WGS84 (EPSG:4326) but has no AUTHORITY tag. Use epsg.io to match it.</p>
+
+      <h2>Method 4: Python with pyproj</h2>
+
+      <pre><code>from pyproj import CRS
+
+wkt = '''GEOGCS["WGS 84",DATUM["WGS_1984",
+    SPHEROID["WGS 84",6378137,298.257223563]],
+    PRIMEM["Greenwich",0],
+    UNIT["degree",0.0174532925199433]]'''
+
+crs = CRS.from_wkt(wkt)
+print(f"EPSG: {crs.to_epsg()}")  # Output: 4326</code></pre>
+
+      <h2>Method 5: GDAL/ogr2ogr</h2>
+
+      <pre><code># From a .prj file
+gdalsrsinfo -o epsg yourfile.prj
+
+# From WKT string
+echo 'GEOGCS["WGS 84"...]' | gdalsrsinfo -o epsg /vsistdin/</code></pre>
+
+      <h2>Common WKT → EPSG Mappings</h2>
+
+      <table>
+        <thead>
+          <tr>
+            <th>WKT Name</th>
+            <th>EPSG</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>GCS_WGS_1984</code> / <code>WGS 84</code></td>
+            <td>4326</td>
+            <td>GPS coordinates (lat/lon)</td>
+          </tr>
+          <tr>
+            <td><code>WGS_1984_Web_Mercator</code></td>
+            <td>3857</td>
+            <td>Google Maps, web tiles</td>
+          </tr>
+          <tr>
+            <td><code>NAD_1983</code> / <code>NAD83</code></td>
+            <td>4269</td>
+            <td>North American Datum</td>
+          </tr>
+          <tr>
+            <td><code>British_National_Grid</code></td>
+            <td>27700</td>
+            <td>UK Ordnance Survey</td>
+          </tr>
+          <tr>
+            <td><code>WGS_1984_UTM_Zone_10N</code></td>
+            <td>32610</td>
+            <td>UTM Zone 10 North</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I convert WKT to EPSG code?</div>
+        <div class="faq-answer">
+          <p>Search for <code>AUTHORITY["EPSG","XXXX"]</code> in the WKT—that's your EPSG code. If not present, paste the WKT into epsg.io or use pyproj to match the parameters against the EPSG database.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is WKT (Well-Known Text)?</div>
+        <div class="faq-answer">
+          <p>WKT is a text markup language for representing coordinate reference systems. It defines projection parameters, datum, and units in a human-readable format used in .prj files and GIS databases.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Why doesn't my WKT have an EPSG code?</div>
+        <div class="faq-answer">
+          <p>ESRI-style WKT often omits AUTHORITY tags. Custom or modified projections also won't have EPSG codes. Use epsg.io to match the WKT parameters against known EPSG definitions.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What's the difference between OGC WKT and ESRI WKT?</div>
+        <div class="faq-answer">
+          <p>OGC WKT follows ISO 19162 and includes AUTHORITY tags with EPSG codes. ESRI WKT uses different naming (like "GCS_WGS_1984" vs "WGS 84") and often lacks EPSG codes. Both represent the same projections.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I read the EPSG code from a .prj file?</div>
+        <div class="faq-answer">
+          <p>Open the .prj file in a text editor—it contains WKT. Search for <code>AUTHORITY["EPSG",</code> followed by a number. If not present, paste the WKT into epsg.io or upload the shapefile to <a href="/">Projection Finder</a>.</p>
+        </div>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>Check for AUTHORITY tag</strong> — The EPSG code may already be in the WKT</li>
+        <li><strong>Use epsg.io</strong> — Paste WKT to find matching EPSG codes</li>
+        <li><strong>Use Projection Finder</strong> — Upload files to extract CRS automatically</li>
+        <li><strong>Know OGC vs ESRI</strong> — ESRI WKT often lacks EPSG codes but epsg.io can match it</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">How to Find the Projection of a Shapefile</a></li>
+        <li><a href="/blog/how-to-find-geotiff-projection/">How to Find the Projection of a GeoTIFF</a></li>
+        <li><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0?</a></li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p style="margin-top: 16px;">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>
