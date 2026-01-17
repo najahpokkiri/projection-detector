@@ -41,7 +41,74 @@
     <meta name="theme-color" content="#2563eb" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- Structured Data (SEO) -->
+    <!-- Organization Schema -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://projectionfinder.com",
+      "logo": "https://projectionfinder.com/favicon.svg",
+      "description": "Free browser-based tool for detecting and fixing GIS coordinate reference system problems",
+      "parentOrganization": {
+        "@type": "Organization",
+        "name": "Axis Spatial",
+        "url": "https://axisspatial.com"
+      }
+    }
+    </script>
+
+    <!-- FAQPage Schema -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why is my GIS data showing in the wrong location?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "This usually means the coordinate reference system (CRS) is wrong or missing. Common causes: the .prj file has incorrect projection info, GeoJSON with projected coordinates mislabeled as WGS84, or software defaulting to the wrong CRS. Projection Finder helps you identify the correct CRS by analyzing coordinates and previewing on a map."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I verify if my .prj file is correct?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Upload your shapefile to Projection Finder. We extract the CRS from the .prj file and preview your data on a map. If features appear in the wrong location, the .prj is incorrect. You can then select the correct CRS from our suggestions and download a corrected .prj file."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is a .prj file?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS). Problems occur when the .prj is missing, empty, or contains wrong projection info."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is my data secure?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, completely. Projection Finder runs 100% in your browser using client-side JavaScript. Your files are never uploaded to any server. All processing happens locally on your device, making it safe for sensitive or proprietary GIS data."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is an EPSG code?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "EPSG codes are unique identifiers for coordinate reference systems maintained by the EPSG Geodetic Parameter Dataset. For example, EPSG:4326 is WGS84 (GPS coordinates), and EPSG:3857 is Web Mercator (used by Google Maps)."
+          }
+        }
+      ]
+    }
+    </script>
+
+    <!-- WebApplication Schema -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
