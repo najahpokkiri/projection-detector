@@ -542,6 +542,13 @@ function App() {
               — Geospatial consultancy for automation & data pipelines
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+              <a
+                href="/blog/"
+                className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
+              >
+                Projection Guides
+              </a>
+              <span className="hidden h-4 w-px bg-slate-300 sm:block" />
               <p className="flex items-center gap-1.5 text-slate-500">
                 <span className="text-blue-500">●</span> 100% browser-based — files never leave your
                 device
