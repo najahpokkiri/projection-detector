@@ -1,0 +1,53 @@
+# Projection Finder
+
+> Free browser-based tool to detect, verify, and fix coordinate reference system (CRS) problems in GIS files.
+
+## What It Does
+
+Projection Finder identifies unknown or incorrect projections in geospatial files. It solves the common GIS problem of shapefiles showing in the wrong location due to missing or wrong .prj files.
+
+## Key Features
+
+- Detects CRS from file metadata (GeoTIFF GeoKeys, .prj files, GeoJSON)
+- Suggests likely projections when metadata is missing or wrong
+- Previews data on an interactive map to verify correctness
+- Exports corrected .prj files and WKT strings
+- Reprojects vector data to WGS84 GeoJSON
+- 100% browser-based - files never leave your device
+
+## Supported File Formats
+
+- Shapefiles (.shp, .shx, .dbf, .prj as .zip)
+- GeoTIFF (.tif, .tiff)
+- GeoJSON (.geojson, .json)
+- CSV with coordinate columns (.csv)
+- Excel with coordinate columns (.xlsx)
+
+## Common Use Cases
+
+1. Shapefile has no .prj file - identify the projection from coordinates
+2. .prj file exists but data shows in wrong location - verify and fix
+3. GeoJSON has projected coordinates mislabeled as WGS84 - detect actual CRS
+4. GeoTIFF missing CRS metadata - identify from extent coordinates
+5. Legacy data with undocumented projection - rank candidate projections
+
+## How CRS Detection Works
+
+1. FOUND: CRS extracted from embedded metadata (deterministic)
+2. GUESSED: CRS inferred from coordinate analysis (heuristic, verify on map)
+3. UNKNOWN: Cannot determine, user must select manually
+
+## Technical Details
+
+- Built with: React, TypeScript, Vite
+- GIS Libraries: shpjs, geotiff.js, proj4
+- Map: Leaflet with OpenStreetMap tiles
+- CRS Database: EPSG Registry definitions
+
+## Website
+
+https://projectionfinder.com
+
+## Creator
+
+Built by Axis Spatial (https://axisspatial.com) - B2B Geospatial Consultancy specializing in automation and data pipelines.

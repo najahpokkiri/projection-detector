@@ -11,19 +11,25 @@ Based on consultations with Gemini 2.5 Pro and Gemini 3 Pro Preview (as $500K SE
 ## Implementation Checklist
 
 ### 1. Meta & Technical SEO
-- [ ] Update canonical URL to projectionfinder.com
-- [ ] Update sitemap.xml with projectionfinder.com
-- [ ] Update robots.txt
-- [ ] Add Schema.org SoftwareApplication markup (enhanced)
-- [ ] Ensure H1 is "Projection Finder"
-- [ ] Add H2s for each file type (Shapefile, GeoTIFF, GeoJSON, CSV)
+- [x] Update canonical URL to projectionfinder.com ✅
+- [x] Update sitemap.xml with projectionfinder.com ✅
+- [x] Update robots.txt (with AI crawler allowances) ✅
+- [x] Add Schema.org SoftwareApplication markup (enhanced) ✅
+- [x] Ensure H1 is "Projection Finder" ✅
+- [x] Add H2s for each file type (Shapefile, GeoTIFF, GeoJSON, CSV) ✅
+- [x] Add og-image.png for social sharing ✅
+- [x] Fix www → non-www 301 redirect ✅
+- [x] Fix trailingSlash to match canonical URLs ✅
+- [x] Add IndexNow support for fast Bing/Yandex indexing ✅
+- [x] Create llms.txt for AI/LLM crawlers ✅
 
 ### 2. On-Page Content (Critical)
-- [ ] Add "A free tool by Axis Spatial" with link
-- [ ] Add FAQ section below the tool
-- [ ] Add "How it works" brief explanation
-- [ ] Add privacy/security statement prominently ("Files never leave your browser")
-- [ ] Include both "projection" AND "CRS" terminology in content
+- [x] Add "A free tool by Axis Spatial" with link ✅
+- [x] Add FAQ section below the tool ✅
+- [x] Add "How it works" brief explanation ✅
+- [x] Add privacy/security statement prominently ("Files never leave your browser") ✅
+- [x] Include both "projection" AND "CRS" terminology in content ✅
+- [x] Add blog link in homepage footer ✅
 
 ### 3. Target Keywords in Content
 - [x] "Find projection of shapefile"
@@ -120,6 +126,50 @@ Content: "View on epsg.io" link when EPSG code is detected
 
 ---
 
+## Generative Engine Optimization (GEO) - AI Search Readiness
+
+> For AI-driven search (ChatGPT, Gemini, Perplexity) - 2026 standard
+
+### GEO Implementation Checklist
+
+| Task | Status | Notes |
+|------|--------|-------|
+| **llms.txt** | ✅ Done | `/llms.txt` and `/.well-known/llms.txt` |
+| **Direct-Answer Formatting** | ✅ Done | Homepage starts with clear tool description |
+| **FAQ Schema** | ✅ Done | FAQPage JSON-LD in index.html |
+| **SoftwareApplication Schema** | ✅ Done | Enhanced schema with audience, category |
+| **Semantic HTML** | ✅ Done | React components use `<main>`, `<article>`, `<section>` |
+| **Structured Headers** | ✅ Done | H2/H3 hierarchy in blog posts |
+| **robots.txt AI Crawlers** | ✅ Done | Explicitly allows GPTBot, Claude, Perplexity |
+
+### llms.txt Contents
+
+Located at `/public/llms.txt`:
+- Tool name and description
+- Key features (bulleted)
+- Supported file formats
+- Common use cases
+- Technical details
+- Creator info
+
+### AI Crawler Allowances (robots.txt)
+
+```
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+```
+
+---
+
 ## Progress Log
 
 | Date | Task | Status |
@@ -137,6 +187,18 @@ Content: "View on epsg.io" link when EPSG code is detected
 | 2025-12-28 | Update meta tags for "verify" and "fix" keywords | ✅ Done |
 | 2025-12-28 | Add FAQ questions about wrong projections | ✅ Done |
 | 2025-12-28 | Add Axis Spatial CTAs with UTM tracking | ✅ Done |
+| 2026-01-18 | Create og-image.png for social sharing | ✅ Done |
+| 2026-01-18 | Add Organization schema | ✅ Done |
+| 2026-01-18 | Add FAQPage schema to index.html | ✅ Done |
+| 2026-01-18 | Add BreadcrumbList schema to blog posts | ✅ Done |
+| 2026-01-18 | Update blog publication dates (staggered) | ✅ Done |
+| 2026-01-18 | Add blog link to homepage footer | ✅ Done |
+| 2026-01-18 | Add internal linking between blog posts | ✅ Done |
+| 2026-01-18 | Create IndexNow key + ping script | ✅ Done |
+| 2026-01-18 | Fix www → non-www redirect (301) | ✅ Done |
+| 2026-01-18 | Fix trailingSlash mismatch | ✅ Done |
+| 2026-01-18 | Create llms.txt for AI crawlers | ✅ Done |
+| 2026-01-18 | Enhance schema to SoftwareApplication | ✅ Done |
 
 ---
 
