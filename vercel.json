@@ -11,10 +11,7 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|llms\\.txt|favicon|og-image|apple-touch|manifest|assets|blog).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {
