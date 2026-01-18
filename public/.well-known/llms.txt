@@ -1,0 +1,32 @@
+# Projection Finder
+
+> Free browser-based tool to detect, verify, and fix coordinate reference system (CRS) problems in GIS files.
+
+## What It Does
+
+Projection Finder identifies unknown or incorrect projections in geospatial files. It solves the common GIS problem of shapefiles showing in the wrong location due to missing or wrong .prj files.
+
+## Key Features
+
+- Detects CRS from file metadata (GeoTIFF GeoKeys, .prj files, GeoJSON)
+- Suggests likely projections when metadata is missing or wrong
+- Previews data on an interactive map to verify correctness
+- Exports corrected .prj files and WKT strings
+- Reprojects vector data to WGS84 GeoJSON
+- 100% browser-based - files never leave your device
+
+## Supported File Formats
+
+- Shapefiles (.shp, .shx, .dbf, .prj as .zip)
+- GeoTIFF (.tif, .tiff)
+- GeoJSON (.geojson, .json)
+- CSV with coordinate columns (.csv)
+- Excel with coordinate columns (.xlsx)
+
+## Website
+
+https://projectionfinder.com
+
+## Creator
+
+Built by Axis Spatial (https://axisspatial.com)
