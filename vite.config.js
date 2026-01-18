@@ -31,6 +31,10 @@ export default defineConfig({
             workbox: {
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,json}'],
                 maximumFileSizeToCacheInBytes: 50 * 1024 * 1024, // 50MB for WASM
+                // Force immediate activation and cleanup of old caches
+                skipWaiting: true,
+                clientsClaim: true,
+                cleanupOutdatedCaches: true,
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\/.*/i,
