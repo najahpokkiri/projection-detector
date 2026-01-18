@@ -11,10 +11,7 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|llms\\.txt|favicon|og-image|apple-touch|manifest|assets|blog).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -33,7 +30,7 @@
       ]
     },
     {
-      "source": "/(favicon.svg|og-image.png|apple-touch-icon.png|manifest.webmanifest)",
+      "source": "/(favicon.svg|og-image.png|apple-touch-icon.png|manifest.webmanifest|sitemap.xml|robots.txt|llms.txt)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
