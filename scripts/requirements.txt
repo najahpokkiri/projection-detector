@@ -1,5 +1,5 @@
 # Python dependencies for GIS validation and testing
-# Install: python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# Install: python -m venv .venv && source .venv/bin/activate && pip install -r scripts/requirements.txt
 
 # Core GIS libraries
 pyproj>=3.6.0          # PROJ bindings for coordinate transformations
