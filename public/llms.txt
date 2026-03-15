@@ -46,7 +46,7 @@ Projection Finder identifies unknown or incorrect projections in geospatial file
 
 ## Website
 
-https://projectionfinder.com
+https://www.projectionfinder.com
 
 ## Creator
 
