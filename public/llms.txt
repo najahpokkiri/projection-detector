@@ -50,4 +50,4 @@ https://www.projectionfinder.com
 
 ## Creator
 
-Built by Axis Spatial (https://axisspatial.com) - B2B Geospatial Consultancy specializing in automation and data pipelines.
+Built by Axis Spatial (https://axisspatial.com) - One-click GIS migration to cloud for GIS teams.

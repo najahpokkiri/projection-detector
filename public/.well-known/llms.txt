@@ -29,4 +29,4 @@ https://www.projectionfinder.com
 
 ## Creator
 
-Built by Axis Spatial (https://axisspatial.com)
+Built by Axis Spatial (https://axisspatial.com) - One-click GIS migration to cloud for GIS teams.

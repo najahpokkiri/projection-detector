@@ -2,7 +2,7 @@
 
 > Browser-only tool for detecting CRS/projections in GIS files. Live at [projectionfinder.com](https://projectionfinder.com)
 >
-> A free tool by [Axis Spatial](https://axisspatial.com) - B2B Geospatial Consultancy
+> A free tool by [Axis Spatial](https://axisspatial.com) - One-click GIS migration to cloud for GIS teams
 
 ## The Problem We Solve
 
