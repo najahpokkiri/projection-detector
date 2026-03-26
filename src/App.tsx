@@ -200,7 +200,7 @@ function App() {
                   Projection Finder
                 </h1>
                 <p className="font-mono text-sm text-slate-500">
-                  Find the projection of Shapefiles, GeoTIFFs & GeoJSON{' '}
+                  Detect & fix wrong CRS in Shapefiles, GeoTIFFs & GeoJSON{' '}
                   <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600">
                     in-browser
                   </span>
