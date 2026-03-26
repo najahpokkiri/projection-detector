@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>What Is a .prj File? (And How to Read, Fix, or Create One)</title>
+  <meta name="title" content="What Is a .prj File? (And How to Read, Fix, or Create One)">
+  <meta name="description" content="A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix missing or corrupt .prj files, and generate correct ones with a free tool.">
+  <meta name="keywords" content="prj file, what is prj file, open prj file, prj file missing, projection file, how to read prj file, shapefile projection, WKT projection file">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://www.projectionfinder.com/blog/what-is-a-prj-file/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.projectionfinder.com/blog/what-is-a-prj-file/">
+  <meta property="og:title" content="What Is a .prj File? (And How to Read, Fix, or Create One)">
+  <meta property="og:description" content="A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix missing or corrupt .prj files, and generate correct ones with a free tool.">
+  <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2026-03-26T09:00:00Z">
+  <meta property="article:author" content="Axis Spatial">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.projectionfinder.com/blog/what-is-a-prj-file/">
+  <meta name="twitter:title" content="What Is a .prj File? (And How to Read, Fix, or Create One)">
+  <meta name="twitter:description" content="A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix missing or corrupt .prj files, and generate correct ones.">
+  <meta name="twitter:image" content="https://www.projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org BreadcrumbList -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://www.projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "What Is a .prj File?", "item": "https://www.projectionfinder.com/blog/what-is-a-prj-file/"}
+    ]
+  }
+  </script>
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "What Is a .prj File? (And How to Read, Fix, or Create One)",
+    "description": "A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix missing or corrupt .prj files, and generate correct ones.",
+    "image": "https://www.projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://www.projectionfinder.com",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.projectionfinder.com/favicon.svg"
+      }
+    },
+    "datePublished": "2026-03-26",
+    "dateModified": "2026-03-26",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://www.projectionfinder.com/blog/what-is-a-prj-file/"
+    }
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A .prj file is a plain-text sidecar file that accompanies a Shapefile. It contains the coordinate reference system (CRS) definition written in Well-Known Text (WKT) format. Without it, GIS software cannot correctly place or reproject the data."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I open a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open a .prj file in any plain-text editor — Notepad on Windows, TextEdit on macOS (plain text mode), or any code editor such as VS Code. The file contains a single WKT projection string. You can also open it by renaming it to .txt."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens if a .prj file is missing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "GIS software will either refuse to display the file, assume a default CRS (often WGS84), or prompt you to assign a projection manually. If the wrong CRS is assumed, features will appear in the wrong location — sometimes thousands of kilometres off."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can a .prj file be wrong even if it exists?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes — and this is the more common problem. A .prj file can exist but contain the wrong projection, especially with legacy datasets or when files have been copied between systems. Always verify by checking whether features land in the expected location on a map."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I create or fix a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Upload your Shapefile to Projection Finder (projectionfinder.com). The tool analyses the coordinate ranges, suggests the most likely CRS with a confidence score, shows a map preview so you can verify, and generates a correct .prj file you can download."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Blog Styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / What Is a .prj File?
+      </nav>
+
+      <h1>What Is a .prj File? (And How to Read, Fix, or Create One)</h1>
+
+      <div class="meta">
+        <span>Published: March 2026</span>
+        <span>Read time: 7 minutes</span>
+      </div>
+
+      <p>If you work with Shapefiles, you've seen the <code>.prj</code> file sitting in the folder next to <code>.shp</code>, <code>.dbf</code>, and <code>.shx</code>. It's small — sometimes just a single line — and most GIS professionals ignore it until something breaks.</p>
+
+      <p>When something breaks, it usually breaks badly: features landing in the ocean, coordinates off by hundreds of kilometres, or software refusing to reproject the data at all.</p>
+
+      <p>This guide explains what a <code>.prj</code> file actually contains, how to read one, and what to do when it's missing, wrong, or corrupt.</p>
+
+      <h2>What Is a .prj File?</h2>
+
+      <p>A <code>.prj</code> file is a plain-text sidecar file that stores the coordinate reference system (CRS) for a Shapefile. The Shapefile format was designed by Esri and splits geographic data across several files, each with a different role. The <code>.prj</code> file holds the projection definition.</p>
+
+      <p>Its contents are written in <strong>Well-Known Text (WKT)</strong> format — a human-readable string that describes the datum, ellipsoid, prime meridian, projection method, and units. One <code>.prj</code> file = one WKT string.</p>
+
+      <div class="info-box">
+        <p><strong>Key facts:</strong> One <code>.prj</code> per Shapefile. Plain text. WKT format. Rename it to <code>.txt</code> and open in any text editor. The entire file is typically a single line (though it can be formatted across multiple lines for readability).</p>
+      </div>
+
+      <p>Without the <code>.prj</code> file, GIS software has no way to know what coordinate system the data uses. It may display the file with an assumed CRS, silently place features in the wrong location, or refuse to perform reprojection operations.</p>
+
+      <h2>How to Open and Read a .prj File</h2>
+
+      <p>Any plain-text editor works: Notepad, TextEdit (in plain-text mode), VS Code, Sublime Text. You can also rename it to <code>.prj.txt</code> if your OS won't open it directly.</p>
+
+      <p>What you'll see is a WKT string. Here is a typical example for WGS84 (EPSG:4326):</p>
+
+      <p><code>GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]</code></p>
+
+      <p>Breaking that down:</p>
+
+      <ul>
+        <li><strong><code>GEOGCS</code></strong> — Geographic coordinate system (latitude/longitude). If you see <code>PROJCS</code> instead, the data is in a projected system (metres or feet).</li>
+        <li><strong><code>DATUM</code></strong> — The reference frame. <code>WGS_1984</code> is the GPS standard. <code>NAD83</code> and <code>GDA2020</code> are common alternatives.</li>
+        <li><strong><code>SPHEROID</code></strong> — The mathematical shape of the Earth used by the datum. WGS84 uses a semi-major axis of 6,378,137 metres.</li>
+        <li><strong><code>PRIMEM</code></strong> — Prime meridian. Greenwich = 0 for almost all modern data.</li>
+        <li><strong><code>UNIT</code></strong> — Angular or linear units. Degrees for geographic CRS, metres or feet for projected.</li>
+        <li><strong><code>AUTHORITY["EPSG","4326"]</code></strong> — The EPSG registry code. If this is present, your CRS is fully identified.</li>
+      </ul>
+
+      <p>For projected data, you will see an outer <code>PROJCS</code> wrapper with a <code>PROJECTION</code> element naming the method (e.g., <code>"Transverse_Mercator"</code>, <code>"Lambert_Conformal_Conic"</code>) and <code>PARAMETER</code> entries defining the projection constants.</p>
+
+      <h3>ESRI WKT vs OGC WKT</h3>
+
+      <p>There are two WKT dialects, and they are not identical. ESRI WKT — produced by ArcGIS — uses different naming conventions and often omits <code>AUTHORITY</code> tags entirely. The same WGS84 datum appears as <code>D_WGS_1984</code> in ESRI format and <code>WGS_1984</code> in OGC format.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>OGC WKT</th>
+            <th>ESRI WKT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Standard</td>
+            <td>ISO 19162</td>
+            <td>Esri proprietary</td>
+          </tr>
+          <tr>
+            <td>AUTHORITY tag</td>
+            <td>Usually present</td>
+            <td>Often absent</td>
+          </tr>
+          <tr>
+            <td>WGS84 datum name</td>
+            <td><code>WGS_1984</code></td>
+            <td><code>D_WGS_1984</code></td>
+          </tr>
+          <tr>
+            <td>CRS name</td>
+            <td><code>WGS 84</code></td>
+            <td><code>GCS_WGS_1984</code></td>
+          </tr>
+          <tr>
+            <td>Common source</td>
+            <td>GDAL, QGIS, PostGIS</td>
+            <td>ArcGIS, older Shapefiles</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>Both dialects represent the same projections. The practical issue is that ESRI WKT without an <code>AUTHORITY</code> tag requires parameter matching to identify the EPSG code, rather than a simple lookup.</p>
+
+      <h2>Common .prj Problems</h2>
+
+      <h3>Missing .prj File</h3>
+
+      <p>The most visible problem. Someone exported a Shapefile without writing the <code>.prj</code>, deleted it accidentally, or received only part of the Shapefile bundle. GIS software either assigns a default CRS or asks you to specify one.</p>
+
+      <p>The danger: if you assign the wrong CRS, the data will appear to display — just in the completely wrong location.</p>
+
+      <h3>Wrong .prj File</h3>
+
+      <p>This is the more insidious problem, and it's more common than most GIS professionals realise. The <code>.prj</code> file exists, the software accepts it without complaint, but it contains the wrong projection. The data displays offset from its true location — sometimes by metres, sometimes by hundreds of kilometres.</p>
+
+      <p>Common causes: a previous operator assigned a default CRS without checking, data was migrated between systems and the <code>.prj</code> was regenerated with incorrect parameters, or someone manually edited the WKT and introduced an error.</p>
+
+      <h3>Corrupt or Empty .prj File</h3>
+
+      <p>A <code>.prj</code> file that is 0 bytes or contains malformed WKT will cause software to either ignore it or throw a parse error. GDAL's <code>gdalinfo</code> will report "Unknown" for the CRS. The file exists — it just cannot be read.</p>
+
+      <h3>ESRI WKT Without AUTHORITY Tags</h3>
+
+      <p>Older Shapefiles from ArcGIS often have <code>.prj</code> files with ESRI-dialect WKT and no <code>AUTHORITY["EPSG","XXXX"]</code> tag. The CRS is technically defined, but automated tools that rely on EPSG lookup will fail to identify it. You need to match by projection parameters rather than code.</p>
+
+      <h2>How to Identify the Correct CRS When the .prj Is Missing</h2>
+
+      <p>When you have no <code>.prj</code> file, the most reliable approach is coordinate range analysis — examining the raw coordinate values in the Shapefile to infer the likely CRS.</p>
+
+      <p>The logic works because different coordinate systems produce numbers in distinctive ranges:</p>
+
+      <ul>
+        <li>Coordinates in the range <code>-180 to 180</code> (X) and <code>-90 to 90</code> (Y) are consistent with a geographic CRS (degrees). The candidate pool includes WGS84, NAD83, GDA2020, and others.</li>
+        <li>Coordinates in the range of hundreds of thousands to millions, with Y values above zero for the northern hemisphere, suggest a projected system — likely UTM or a national grid.</li>
+        <li>Negative Y values in the millions suggest a southern hemisphere projection.</li>
+        <li>Coordinates in the range <code>0 to 1000</code> suggest local or engineering coordinates with no geographic reference.</li>
+      </ul>
+
+      <p>Within each category, the geographic region of the data further narrows the candidates. UTM zones are 6° wide; if you know the data covers London, you are looking at UTM Zone 30N (EPSG:32630) or the British National Grid (EPSG:27700). Context matters.</p>
+
+      <p>This analysis produces a ranked list of candidates with confidence scores, not a definitive answer. Always verify by previewing the data on a basemap — features should land where the real-world objects are.</p>
+
+      <h2>How to Generate a Correct .prj File</h2>
+
+      <p>Once you have identified the correct EPSG code, generating the <code>.prj</code> file is straightforward.</p>
+
+      <p><strong>Using Projection Finder:</strong> Upload your Shapefile (or just the <code>.shp</code> and <code>.dbf</code> if the <code>.prj</code> is missing). The tool analyses the coordinates, ranks candidate CRS options by confidence, shows a map preview so you can verify visually, and generates a downloadable <code>.prj</code> file once you confirm the correct projection.</p>
+
+      <p><strong>Using GDAL:</strong> If you know the EPSG code, run <code>gdalsrsinfo -o wkt "EPSG:27700"</code> and write the output to a <code>.prj</code> file alongside your Shapefile.</p>
+
+      <p><strong>Using Python with pyproj:</strong> <code>CRS.from_epsg(27700).to_wkt()</code> returns the WKT string. Write that string to a file with the same base name as your Shapefile and a <code>.prj</code> extension.</p>
+
+      <p><strong>Using QGIS:</strong> Load the Shapefile, right-click the layer, select Set CRS → Layer CRS, choose the correct CRS, then export to a new Shapefile. QGIS will write a correct <code>.prj</code> file.</p>
+
+      <div class="cta-box">
+        <h3>Missing or Incorrect .prj File?</h3>
+        <p>Upload your Shapefile to Projection Finder. It analyses the coordinate ranges, ranks candidate CRS options, shows a map preview for verification, and generates a correct <code>.prj</code> file — free, in your browser, no data leaves your machine.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2>When This Does NOT Help</h2>
+
+      <p>Coordinate range analysis cannot distinguish between CRS options that produce numerically similar coordinate ranges but are geodetically different. For example, WGS84 and ETRS89 coordinates for a European dataset are nearly identical — the datum shift between them is under a metre. No tool can tell them apart from coordinates alone.</p>
+
+      <p>Similarly, if you have a dataset in an unknown local coordinate system — a site survey using an arbitrary origin — coordinate analysis will not identify the CRS because it does not correspond to any registered EPSG code.</p>
+
+      <p>In these cases, you need metadata from the data producer: a project file, a survey report, or correspondence that documents what coordinate system was used.</p>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">What is a .prj file?</div>
+        <div class="faq-answer">
+          <p>A <code>.prj</code> file is a plain-text sidecar file that accompanies a Shapefile. It contains the coordinate reference system (CRS) definition written in Well-Known Text (WKT) format. Without it, GIS software cannot correctly place or reproject the data.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I open a .prj file?</div>
+        <div class="faq-answer">
+          <p>Open it in any plain-text editor — Notepad on Windows, TextEdit on macOS (plain-text mode), or a code editor such as VS Code. If your OS does not recognise the extension, rename the file to add <code>.txt</code> at the end. The file contains a single WKT projection string.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What happens if a .prj file is missing?</div>
+        <div class="faq-answer">
+          <p>GIS software will either refuse to display the Shapefile, assume a default CRS (often WGS84), or prompt you to assign a projection manually. If the wrong CRS is assumed, features will appear in the wrong location — sometimes thousands of kilometres off.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Can a .prj file be wrong even if it exists?</div>
+        <div class="faq-answer">
+          <p>Yes — and this is the more common problem. A <code>.prj</code> file can exist but contain the wrong projection, particularly with legacy datasets or files copied between systems. Always verify by checking whether features land in the expected location on a map.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I create or fix a .prj file?</div>
+        <div class="faq-answer">
+          <p>Upload your Shapefile to <a href="/">Projection Finder</a>. The tool analyses the coordinate ranges, suggests the most likely CRS with a confidence score, shows a map preview so you can verify, and generates a correct <code>.prj</code> file you can download. You can also use GDAL (<code>gdalsrsinfo</code>), pyproj, or QGIS's export function once you know the correct EPSG code.</p>
+        </div>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>A <code>.prj</code> file is plain-text WKT</strong> — open it in any text editor to read the projection definition.</li>
+        <li><strong>Look for <code>AUTHORITY["EPSG","XXXX"]</code></strong> — if present, that number is your EPSG code.</li>
+        <li><strong>Missing is not the only problem</strong> — a <code>.prj</code> can exist and still be wrong. Always verify on a map.</li>
+        <li><strong>Coordinate range analysis</strong> identifies likely CRS candidates when the file is absent — but always confirm visually.</li>
+        <li><strong>Generate a correct <code>.prj</code></strong> using Projection Finder, GDAL, pyproj, or QGIS once you have confirmed the right EPSG code.</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">Find Shapefile Projection — Free .prj Checker &amp; Fixer</a></li>
+        <li><a href="/blog/how-to-find-geotiff-projection/">Find GeoTIFF Projection — Read CRS from Any Raster File</a></li>
+        <li><a href="/blog/convert-wkt-to-epsg-code/">How to Convert WKT to EPSG Code</a></li>
+        <li><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84 — What's the Difference?</a></li>
+        <li><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0?</a></li>
+      </ul>
+
+      <h2>Related Resources</h2>
+
+      <ul>
+        <li><a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> — Look up any EPSG code and download the corresponding WKT for a <code>.prj</code> file.</li>
+        <li><a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a> — Extensive reference for CRS definitions in multiple formats including ESRI WKT.</li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — One-click GIS migration to cloud</p>
+      <p style="margin-top: 16px;">&copy; 2026 Projection Finder</p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
+</body>
+</html>

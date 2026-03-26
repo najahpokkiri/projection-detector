@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>Fix: "The CRS of a Map Projection Could Not Be Parsed" (QGIS Error Guide)</title>
+  <meta name="title" content="Fix: &quot;The CRS of a Map Projection Could Not Be Parsed&quot; (QGIS Error Guide)">
+  <meta name="description" content="Getting &quot;The CRS of a map projection could not be parsed&quot; in QGIS? This error means your .prj file has corrupt or unrecognised WKT. Step-by-step fix with a free CRS detection tool.">
+  <meta name="keywords" content="the crs of a map projection could not be parsed, crs mismatch, invalid crs, crs parse error QGIS, QGIS CRS error, CRS could not be parsed, fix CRS QGIS, corrupt prj file">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://www.projectionfinder.com/blog/crs-could-not-be-parsed/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.projectionfinder.com/blog/crs-could-not-be-parsed/">
+  <meta property="og:title" content="Fix: &quot;The CRS of a Map Projection Could Not Be Parsed&quot; (QGIS Error Guide)">
+  <meta property="og:description" content="Getting &quot;The CRS of a map projection could not be parsed&quot; in QGIS? This error means your .prj file has corrupt or unrecognised WKT. Step-by-step fix with a free CRS detection tool.">
+  <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2026-03-26T09:00:00Z">
+  <meta property="article:author" content="Axis Spatial">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.projectionfinder.com/blog/crs-could-not-be-parsed/">
+  <meta name="twitter:title" content="Fix: &quot;The CRS of a Map Projection Could Not Be Parsed&quot; (QGIS Error Guide)">
+  <meta name="twitter:description" content="Getting &quot;The CRS of a map projection could not be parsed&quot; in QGIS? This error means your .prj file has corrupt or unrecognised WKT. Step-by-step fix with a free CRS detection tool.">
+  <meta name="twitter:image" content="https://www.projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org BreadcrumbList -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://www.projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "CRS Could Not Be Parsed", "item": "https://www.projectionfinder.com/blog/crs-could-not-be-parsed/"}
+    ]
+  }
+  </script>
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Fix: The CRS of a Map Projection Could Not Be Parsed (QGIS Error Guide)",
+    "description": "Step-by-step guide to diagnosing and fixing the QGIS CRS parse error caused by corrupt WKT, empty .prj files, ESRI-format projections, and encoding issues.",
+    "image": "https://www.projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://www.projectionfinder.com",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.projectionfinder.com/favicon.svg"
+      }
+    },
+    "datePublished": "2026-03-26",
+    "dateModified": "2026-03-26",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://www.projectionfinder.com/blog/crs-could-not-be-parsed/"
+    }
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What causes the 'CRS of a map projection could not be parsed' error in QGIS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "This error occurs when QGIS cannot interpret the WKT (Well-Known Text) string in your .prj file. Common causes include an empty or zero-byte .prj file, ESRI-format WKT that QGIS does not recognise, a custom or non-standard projection definition, encoding issues (e.g. BOM characters or wrong character set), or a truncated/corrupt .prj file."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I fix an invalid CRS in QGIS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Right-click the layer in the Layers panel, go to Layer Properties > Source, and use 'Set source CRS' to manually assign the correct EPSG code. If you don't know the correct CRS, upload the file to Projection Finder — it analyses the coordinates and suggests likely candidates ranked by confidence."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I find the correct CRS when my .prj file is corrupt or missing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can determine the CRS from the coordinate values themselves. Lat/lon data in degrees (x between -180 and 180, y between -90 and 90) is typically EPSG:4326. Large metre-based values often indicate a projected CRS like UTM or a national grid. Projection Finder automates this analysis — upload your file and it ranks likely CRS candidates based on coordinate patterns and geographic extent."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is ESRI WKT and why does QGIS reject it?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "ESRI WKT is a slightly different dialect of Well-Known Text used by ArcGIS products. It uses different naming conventions (e.g. 'GCS_WGS_1984' instead of 'WGS 84') and sometimes omits AUTHORITY tags. Older versions of QGIS struggle with this format. The fix is to replace the .prj content with an OGC-compliant WKT string from epsg.io or spatialreference.org."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I fix a CRS parse error in ArcGIS?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. In ArcGIS Pro or ArcMap, use the Define Projection geoprocessing tool (Data Management Tools > Projections and Transformations). Select the layer, then choose the correct coordinate system. This overwrites the corrupt .prj file with a valid one. If you're unsure of the correct CRS, use Projection Finder first to identify it."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Blog Styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / CRS Could Not Be Parsed
+      </nav>
+
+      <h1>Fix: "The CRS of a Map Projection Could Not Be Parsed" (QGIS Error Guide)</h1>
+
+      <div class="meta">
+        <span>Published: March 2026</span>
+        <span>Read time: 7 minutes</span>
+      </div>
+
+      <p>You've opened a Shapefile or raster in QGIS and hit this message: <code>The CRS of a map projection could not be parsed</code>. The layer loads — or doesn't — and the coordinates land somewhere wrong, or the CRS field shows blank.</p>
+
+      <p>This isn't a minor warning. It means QGIS tried to read the projection definition from your file and found something it cannot interpret. The data may still be usable, but until the CRS is fixed, any measurements, overlays, or exports will be unreliable.</p>
+
+      <p>This guide walks through what causes the error, how to diagnose it, and how to fix it — in both QGIS and ArcGIS.</p>
+
+      <h2>What This Error Actually Means</h2>
+
+      <p>QGIS reads CRS information from a <code>.prj</code> file (for Shapefiles) or embedded metadata (for GeoTIFF, GeoPackage, etc.). The <code>.prj</code> file contains a WKT (Well-Known Text) string — a structured text format that describes the coordinate reference system: datum, projection type, units, parameters.</p>
+
+      <p>When QGIS says the CRS "could not be parsed," it means the WKT it found is either malformed, empty, in an unrecognised format, or contains characters that break the parser. The layer has no usable CRS until you assign one manually.</p>
+
+      <div class="info-box">
+        <p><strong>Important distinction:</strong> This error is about the CRS definition being <em>unreadable</em> — not about the CRS being wrong. Your data might be in a perfectly valid projection. The problem is that the file describing that projection is corrupt or unrecognised.</p>
+      </div>
+
+      <h2>The Most Common Causes</h2>
+
+      <h3>1. Empty or Zero-Byte .prj File</h3>
+
+      <p>The <code>.prj</code> file exists alongside your <code>.shp</code> but contains nothing — or a single blank line. This happens when files are exported with incomplete metadata, or when a <code>.prj</code> is created as a placeholder that never gets populated.</p>
+
+      <p>Check: open the <code>.prj</code> file in a text editor. If it's blank or shows only whitespace, that's the problem.</p>
+
+      <h3>2. ESRI WKT Format That QGIS Cannot Parse</h3>
+
+      <p>ArcGIS writes <code>.prj</code> files using ESRI-dialect WKT. This dialect uses different naming conventions from the OGC standard and often omits the <code>AUTHORITY["EPSG","XXXX"]</code> tag that QGIS relies on for matching.</p>
+
+      <p>Older QGIS versions (pre-3.x) are particularly sensitive to this. You'll see the parse error even when the WKT looks reasonable, because the parser doesn't recognise the ESRI naming scheme.</p>
+
+      <h3>3. Custom or Non-Standard Projection</h3>
+
+      <p>If the data was created in a custom CRS — a modified UTM zone, a local grid, or a national projection not in the main EPSG registry — QGIS may not be able to match it to any known definition. The WKT itself might be valid, but QGIS has no record of that projection.</p>
+
+      <h3>4. Encoding Issues</h3>
+
+      <p>A <code>.prj</code> file saved with a BOM (Byte Order Mark) at the start, or in a non-UTF-8 encoding, can cause parse failures even when the WKT content is otherwise correct. This is most common on files created on Windows with older software.</p>
+
+      <p>Check: open the file in a hex editor or a text editor that shows encoding. If you see <code>EF BB BF</code> at the very start (UTF-8 BOM) or unusual characters before the opening bracket, encoding is the issue.</p>
+
+      <h3>5. Truncated or Corrupt WKT</h3>
+
+      <p>The WKT string was cut off mid-way — mismatched brackets, missing closing tokens, or a file that was partially written and never completed. WKT relies on balanced bracket nesting; a single missing closing bracket makes the entire string unparseable.</p>
+
+      <h2>Step-by-Step Fix in QGIS</h2>
+
+      <h3>Step 1: Check What's in the .prj File</h3>
+
+      <p>Before changing anything in QGIS, open the <code>.prj</code> file in a plain text editor (Notepad, TextEdit, VS Code). You're looking for:</p>
+
+      <ul>
+        <li>Is the file empty? → Cause is a missing or blank <code>.prj</code></li>
+        <li>Does it start with <code>PROJCS[</code> or <code>GEOGCS[</code>? → Valid WKT structure, likely an ESRI format or encoding issue</li>
+        <li>Are the brackets balanced? Count opening and closing brackets — they must match</li>
+        <li>Are there unusual characters at the very start? → Encoding issue</li>
+      </ul>
+
+      <h3>Step 2: Assign the CRS Manually in QGIS</h3>
+
+      <p>If you know (or can determine) the correct CRS:</p>
+
+      <ol>
+        <li>Right-click the layer in the Layers panel and select <strong>Layer Properties</strong></li>
+        <li>Go to the <strong>Source</strong> tab</li>
+        <li>Click <strong>Set source CRS</strong> (the button next to the CRS field)</li>
+        <li>Search for the EPSG code or projection name and select it</li>
+        <li>Click <strong>OK</strong> and then <strong>Apply</strong></li>
+      </ol>
+
+      <p>This tells QGIS how to interpret the coordinates without modifying the underlying file.</p>
+
+      <div class="info-box">
+        <p><strong>Note:</strong> "Set source CRS" in Layer Properties only changes how QGIS reads the file in this project. To permanently fix the <code>.prj</code> file, you need to export the layer with the corrected CRS, or replace the <code>.prj</code> content directly.</p>
+      </div>
+
+      <h3>Step 3: Replace the .prj Content</h3>
+
+      <p>If the <code>.prj</code> file is empty, corrupt, or ESRI-format and you know the correct EPSG code:</p>
+
+      <ol>
+        <li>Go to <a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> and search for your EPSG code</li>
+        <li>Click <strong>Export</strong> and copy the <strong>OGC WKT</strong> string</li>
+        <li>Open your <code>.prj</code> file in a text editor</li>
+        <li>Delete all existing content and paste the OGC WKT string</li>
+        <li>Save the file as UTF-8 (no BOM)</li>
+        <li>Reload the layer in QGIS</li>
+      </ol>
+
+      <h3>Step 4: Export with Correct CRS</h3>
+
+      <p>Once you've assigned the correct CRS manually in QGIS (Step 2), you can make the fix permanent by re-exporting:</p>
+
+      <ol>
+        <li>Right-click the layer → <strong>Export</strong> → <strong>Save Features As</strong></li>
+        <li>Set the CRS to your corrected EPSG code</li>
+        <li>Save to a new file</li>
+      </ol>
+
+      <p>The exported file will have a correctly formed <code>.prj</code> file and the error will not reappear.</p>
+
+      <h2>Step-by-Step Fix in ArcGIS</h2>
+
+      <p>ArcGIS provides the <strong>Define Projection</strong> tool specifically for this situation. It overwrites the <code>.prj</code> file with a valid definition.</p>
+
+      <ol>
+        <li>Open <strong>ArcToolbox</strong> (or the Geoprocessing pane in ArcGIS Pro)</li>
+        <li>Navigate to <strong>Data Management Tools</strong> → <strong>Projections and Transformations</strong></li>
+        <li>Open <strong>Define Projection</strong></li>
+        <li>Set the input dataset to your layer</li>
+        <li>Click the coordinate system selector and choose the correct CRS</li>
+        <li>Click <strong>Run</strong></li>
+      </ol>
+
+      <p>After running, the <code>.prj</code> file will be replaced with a valid ESRI WKT definition. The layer should then load without errors in both ArcGIS and QGIS.</p>
+
+      <div class="info-box">
+        <p><strong>ArcGIS Pro note:</strong> Do not confuse <strong>Define Projection</strong> with <strong>Project</strong>. Define Projection only fixes the metadata — it does not reproject the coordinates. Use Project if you need to convert the data to a different CRS.</p>
+      </div>
+
+      <h2>How to Find the Correct CRS When You Don't Know It</h2>
+
+      <p>The hardest part of this error is often not the fix — it's identifying which CRS the data is actually in. If the <code>.prj</code> is corrupt or missing, you have to work backwards from the coordinate values.</p>
+
+      <h3>Read the Coordinates Directly</h3>
+
+      <p>Open the attribute table or use Identify Features in QGIS to read a few coordinate pairs. Then ask:</p>
+
+      <ul>
+        <li><strong>Are x values between -180 and 180, and y values between -90 and 90?</strong> The data is likely in a geographic CRS (latitude/longitude). EPSG:4326 (WGS84) is the most common.</li>
+        <li><strong>Are x values large numbers like 500000 or 612000?</strong> The data is in a projected CRS using metres. This could be UTM, a national grid, or a state/local projection.</li>
+        <li><strong>Are x values around 6,000,000–8,000,000 and y values similar?</strong> Possibly a Transverse Mercator or similar projection with a large false easting/northing.</li>
+        <li><strong>Are values in the millions with a recognisable false origin?</strong> Check national grid systems for the country the data covers.</li>
+      </ul>
+
+      <h3>Use the Geographic Extent as a Clue</h3>
+
+      <p>If you know roughly where the data should be geographically — a city, a country, a region — you can narrow down the CRS candidates significantly. Most countries use a defined set of official projections, and UTM zones are predictable by longitude.</p>
+
+      <h2>Using Projection Finder to Detect the CRS Automatically</h2>
+
+      <p>If reading coordinates manually isn't enough, Projection Finder automates the analysis. Upload your file — Shapefile, GeoTIFF, GeoJSON, or CSV — and the tool:</p>
+
+      <ul>
+        <li>Extracts whatever CRS information exists in the file (even partial or corrupt metadata)</li>
+        <li>Analyses the coordinate values and range</li>
+        <li>Ranks likely CRS candidates by confidence</li>
+        <li>Shows a map preview so you can verify the result visually</li>
+      </ul>
+
+      <p>When the CRS is extracted from valid metadata, it's shown as <strong>FOUND</strong>. When inferred from coordinates, it's shown as <strong>GUESSED</strong> — which is honest: it's a strong candidate, not a certainty. If the coordinates are too ambiguous to narrow down, it returns <strong>UNKNOWN</strong> and asks you to select manually.</p>
+
+      <div class="cta-box">
+        <h3>CRS Parse Error? Upload Your File Here</h3>
+        <p>Projection Finder reads your file, analyses the coordinates, and identifies the most likely CRS — free, in your browser, no account required.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2>When This Does NOT Help</h2>
+
+      <p>There are situations where the steps above won't fully resolve the problem:</p>
+
+      <ul>
+        <li><strong>Truly custom projections.</strong> If the data was created in a local engineering or survey grid with no EPSG code, you'll need the original projection parameters from the data producer. No tool can recover parameters that were never recorded.</li>
+        <li><strong>Data from classified or proprietary systems.</strong> Some government or military datasets use non-public projection definitions. These can't be matched against public registries.</li>
+        <li><strong>Corrupt coordinate data.</strong> If the coordinates themselves are garbled — not just the metadata — fixing the CRS won't make the data display correctly.</li>
+        <li><strong>Mixed CRS within a single file.</strong> Some datasets contain features from multiple projections. Assigning a single CRS to the whole file won't produce correct results.</li>
+      </ul>
+
+      <h2>Preventing This Error in Future</h2>
+
+      <p>A few practices that prevent CRS parse errors from appearing in the first place:</p>
+
+      <ul>
+        <li>Always keep the <code>.prj</code> file with the <code>.shp</code> when moving or copying data. Shapefiles require all component files — <code>.shp</code>, <code>.dbf</code>, <code>.shx</code>, and <code>.prj</code> — to stay together.</li>
+        <li>When exporting from ArcGIS for use in QGIS, prefer GeoPackage or GeoJSON formats — they embed the CRS definition inside the file rather than in a separate <code>.prj</code>.</li>
+        <li>After any export or format conversion, verify the CRS loaded correctly before doing any analysis.</li>
+        <li>If you're receiving data from others, ask them to confirm the EPSG code and include it in the delivery documentation.</li>
+      </ul>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">What causes the "CRS of a map projection could not be parsed" error in QGIS?</div>
+        <div class="faq-answer">
+          <p>This error occurs when QGIS cannot interpret the WKT string in your <code>.prj</code> file. Common causes include an empty or zero-byte <code>.prj</code> file, ESRI-format WKT that QGIS does not recognise, a custom or non-standard projection definition, encoding issues (BOM characters or wrong character set), or a truncated WKT string with mismatched brackets.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I fix an invalid CRS in QGIS?</div>
+        <div class="faq-answer">
+          <p>Right-click the layer in the Layers panel, go to <strong>Layer Properties → Source</strong>, and use <strong>Set source CRS</strong> to manually assign the correct EPSG code. If you don't know the correct CRS, upload the file to <a href="/">Projection Finder</a> — it analyses the coordinates and suggests likely candidates ranked by confidence.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I find the correct CRS when my .prj file is corrupt or missing?</div>
+        <div class="faq-answer">
+          <p>You can determine the CRS from the coordinate values themselves. Lat/lon data in degrees (x between -180 and 180, y between -90 and 90) is typically EPSG:4326. Large metre-based values often indicate a projected CRS like UTM or a national grid. Projection Finder automates this analysis — upload your file and it ranks likely CRS candidates based on coordinate patterns and geographic extent.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is ESRI WKT and why does QGIS reject it?</div>
+        <div class="faq-answer">
+          <p>ESRI WKT is a dialect of Well-Known Text used by ArcGIS products. It uses different naming conventions (e.g. <code>GCS_WGS_1984</code> instead of <code>WGS 84</code>) and sometimes omits <code>AUTHORITY</code> tags. Older versions of QGIS are particularly sensitive to this. The fix is to replace the <code>.prj</code> content with an OGC-compliant WKT string from <a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> or <a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a>.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Can I fix a CRS parse error in ArcGIS?</div>
+        <div class="faq-answer">
+          <p>Yes. In ArcGIS Pro or ArcMap, use the <strong>Define Projection</strong> geoprocessing tool (<strong>Data Management Tools → Projections and Transformations</strong>). Select the layer, choose the correct coordinate system, and run it. This overwrites the corrupt <code>.prj</code> file with a valid one. If you're unsure of the correct CRS, use <a href="/">Projection Finder</a> first to identify it.</p>
+        </div>
+      </div>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">Find Shapefile Projection — Free .prj Checker &amp; Fixer</a></li>
+        <li><a href="/blog/convert-wkt-to-epsg-code/">How to Convert WKT to EPSG Code</a></li>
+        <li><a href="/blog/how-to-find-geojson-projection/">Fix GeoJSON Projection — Why Coordinates Show in the Ocean</a></li>
+        <li><a href="/blog/how-to-find-geotiff-projection/">Find GeoTIFF Projection — Read CRS from Any Raster File</a></li>
+        <li><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0? (Null Island)</a></li>
+      </ul>
+
+      <h2>Related Resources</h2>
+
+      <ul>
+        <li><a href="https://epsg.io" target="_blank" rel="noopener">EPSG.io</a> — Search and look up EPSG codes, download OGC WKT</li>
+        <li><a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a> — CRS definitions in multiple formats including OGC WKT and ESRI WKT</li>
+        <li><a href="https://ihatecoordinatesystems.com" target="_blank" rel="noopener">I Hate Coordinate Systems</a> — Troubleshooting guide for projection problems</li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — One-click GIS migration to cloud</p>
+      <p style="margin-top: 16px;">&copy; 2026 Projection Finder</p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
+</body>
+</html>

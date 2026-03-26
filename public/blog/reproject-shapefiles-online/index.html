@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>Reproject Shapefiles Online — Change CRS Without Desktop GIS</title>
+  <meta name="title" content="Reproject Shapefiles Online — Change CRS Without Desktop GIS">
+  <meta name="description" content="Need to reproject a Shapefile but don't have QGIS or ArcGIS? Step-by-step guide to changing a Shapefile's CRS using free online tools and command-line options. Includes free CRS detection.">
+  <meta name="keywords" content="reproject shapefiles online, change shapefile projection, convert shapefile crs, online shapefile reprojection tool, ogr2ogr reproject, mapshaper reproject, change epsg shapefile">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://www.projectionfinder.com/blog/reproject-shapefiles-online/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.projectionfinder.com/blog/reproject-shapefiles-online/">
+  <meta property="og:title" content="Reproject Shapefiles Online — Change CRS Without Desktop GIS">
+  <meta property="og:description" content="Need to reproject a Shapefile but don't have QGIS or ArcGIS? Step-by-step guide to changing a Shapefile's CRS using free online tools and command-line options.">
+  <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2026-03-26T09:00:00Z">
+  <meta property="article:author" content="Axis Spatial">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.projectionfinder.com/blog/reproject-shapefiles-online/">
+  <meta name="twitter:title" content="Reproject Shapefiles Online — Change CRS Without Desktop GIS">
+  <meta name="twitter:description" content="Need to reproject a Shapefile but don't have QGIS or ArcGIS? Step-by-step guide to changing a Shapefile's CRS using free online tools and command-line options.">
+  <meta name="twitter:image" content="https://www.projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org BreadcrumbList -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://www.projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "Reproject Shapefiles Online", "item": "https://www.projectionfinder.com/blog/reproject-shapefiles-online/"}
+    ]
+  }
+  </script>
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Reproject Shapefiles Online — Change CRS Without Desktop GIS",
+    "description": "Step-by-step guide to reprojecting a Shapefile using free online tools and command-line options, without needing QGIS or ArcGIS.",
+    "image": "https://www.projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://www.projectionfinder.com",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.projectionfinder.com/favicon.svg"
+      }
+    },
+    "datePublished": "2026-03-26",
+    "dateModified": "2026-03-26",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://www.projectionfinder.com/blog/reproject-shapefiles-online/"
+    }
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is the difference between assigning a CRS and reprojecting?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Assigning a CRS (or 'define projection') changes only the metadata—it tells software what CRS to use but does not move any coordinates. Reprojecting actually transforms the coordinate values from one CRS to another. If your data is in the wrong place on a map, you need to reproject, not just assign."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I reproject a Shapefile online for free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. MapShaper (mapshaper.org) and MyGeodata Converter (mygeodata.cloud) both reproject Shapefiles in the browser or via upload. MapShaper handles files up to several hundred MB and supports hundreds of EPSG codes. MyGeodata supports more exotic projections and outputs multiple formats."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the ogr2ogr command to reproject a Shapefile?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The basic command is: ogr2ogr -t_srs EPSG:4326 output.shp input.shp — This reprojects input.shp to WGS84 (EPSG:4326) and saves as output.shp. If your source CRS is not in the .prj file, add -s_srs EPSG:XXXX to specify it manually."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Will reprojection change the shape or size of my features?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, all projections introduce some distortion. When you reproject, features may appear to change shape slightly because different CRS systems preserve different properties (area, distance, angles). The underlying geography is the same—only the mathematical representation changes. For precision work, choose a CRS appropriate for your region."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I know what CRS my Shapefile is currently in?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open the .prj file in a text editor, or upload the Shapefile to Projection Finder (projectionfinder.com). Projection Finder reads the .prj metadata and shows the EPSG code, or guesses the CRS from coordinate ranges if the .prj is missing or wrong."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Blog Styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / Reproject Shapefiles Online
+      </nav>
+
+      <h1>Reproject Shapefiles Online — Change CRS Without Desktop GIS</h1>
+
+      <div class="meta">
+        <span>Published: March 2026</span>
+        <span>Read time: 7 minutes</span>
+      </div>
+
+      <p>Your Shapefile is in the wrong projection. Maybe it came from a colleague who works in a national grid, or you pulled it from a government portal that uses a local CRS, and now everything appears offset on your map. You need to reproject it — but you don't have QGIS installed, or you just want a faster path than opening desktop software.</p>
+
+      <p>This guide covers what reprojection actually does, how to identify your current CRS first (essential — skipping this step is the most common mistake), and the free tools that can handle the transformation online or from a single command.</p>
+
+      <h2>What Reprojection Actually Does</h2>
+
+      <p>Reprojection is <strong>not</strong> the same as assigning a CRS. This distinction matters enormously and gets confused constantly.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Operation</th>
+            <th>What Changes</th>
+            <th>When to Use</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Assign / Define CRS</strong></td>
+            <td>Metadata only — coordinate values stay the same</td>
+            <td>File has no .prj, but you know the correct CRS</td>
+          </tr>
+          <tr>
+            <td><strong>Reproject</strong></td>
+            <td>Coordinate values are mathematically transformed</td>
+            <td>File has the wrong CRS and features appear in the wrong place</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>When you reproject, every vertex in every feature gets its X and Y values recalculated. If your data is in British National Grid (EPSG:27700) and you reproject to WGS84 (EPSG:4326), those easting/northing values in the hundreds of thousands become decimal degrees between -90 and 90.</p>
+
+      <p>Assigning a CRS when you need to reproject — or reprojecting when you only need to assign — will make things worse, not better.</p>
+
+      <h2>Step 1: Identify Your Current CRS</h2>
+
+      <p>Before you reproject anything, you need to know the source CRS. Guessing is not an option — if you get this wrong, your reprojected output will be garbage.</p>
+
+      <p>The quickest check: open the <code>.prj</code> file that sits alongside your <code>.shp</code> file in a text editor. It contains WKT (Well-Known Text) describing the projection. Look for <code>AUTHORITY["EPSG","XXXX"]</code> — that number is your EPSG code.</p>
+
+      <p>If the <code>.prj</code> file is missing, empty, or you suspect it's wrong (data appears in the ocean, coordinates look like metres when you expect degrees), upload the Shapefile to <a href="/">Projection Finder</a>. It reads the <code>.prj</code> metadata and also analyses the coordinate ranges to detect the most likely CRS — showing whether the result is <strong>FOUND</strong> (from metadata) or <strong>GUESSED</strong> (from coordinates).</p>
+
+      <div class="cta-box">
+        <h3>Not Sure What CRS Your Shapefile Is In?</h3>
+        <p>Drop your Shapefile into Projection Finder. It reads the .prj and checks if the coordinates make sense — free, browser-only, no sign-up.</p>
+        <a href="/" class="btn">Detect Your CRS</a>
+      </div>
+
+      <h2>Step 2: Choose Your Target CRS</h2>
+
+      <p>For most web mapping work, <strong>WGS84 (EPSG:4326)</strong> is the right target. It's the standard geographic coordinate system used by GPS, GeoJSON, and most web APIs. Coordinates are decimal degrees (latitude/longitude).</p>
+
+      <p>If you're loading data into a web map tile service (Leaflet, Mapbox, Google Maps), you may need <strong>Web Mercator (EPSG:3857)</strong> instead — this is the projection behind all slippy-map tiles. Most libraries handle the conversion internally, but some require data in 3857 explicitly.</p>
+
+      <p>For analysis work — measuring areas, distances, buffers — stay in a projected CRS appropriate for your region. Reprojecting to WGS84 for analysis introduces distortion. Use a local UTM zone or national grid instead.</p>
+
+      <h2>Free Online Tools for Reprojection</h2>
+
+      <h3>MapShaper (mapshaper.org)</h3>
+
+      <p><a href="https://mapshaper.org" target="_blank" rel="noopener">MapShaper</a> is the fastest browser-based option for most users. It handles Shapefiles, GeoJSON, CSV, and TopoJSON — and reprojection is built in.</p>
+
+      <ol>
+        <li>Go to <a href="https://mapshaper.org" target="_blank" rel="noopener">mapshaper.org</a></li>
+        <li>Drag all Shapefile components (<code>.shp</code>, <code>.dbf</code>, <code>.prj</code>, <code>.shx</code>) onto the page at the same time</li>
+        <li>Click <strong>Console</strong> (top right)</li>
+        <li>Type <code>proj wgs84</code> and press Enter to reproject to WGS84, or <code>proj +init=epsg:3857</code> for Web Mercator</li>
+        <li>Click <strong>Export</strong>, choose Shapefile, and download</li>
+      </ol>
+
+      <p>MapShaper reads the existing <code>.prj</code> automatically as the source CRS. If your <code>.prj</code> is missing or wrong, the reprojection will be incorrect — which is why Step 1 matters.</p>
+
+      <p>For precise EPSG targets, use <code>proj +init=epsg:XXXX</code> where XXXX is any valid EPSG code.</p>
+
+      <h3>MyGeodata Converter (mygeodata.cloud)</h3>
+
+      <p><a href="https://mygeodata.cloud/converter" target="_blank" rel="noopener">MyGeodata Converter</a> takes a different approach: upload-based with a GUI dropdown for selecting the target CRS. It supports a wider range of obscure projections and can output multiple formats simultaneously.</p>
+
+      <ol>
+        <li>Go to <a href="https://mygeodata.cloud/converter" target="_blank" rel="noopener">mygeodata.cloud/converter</a></li>
+        <li>Upload your Shapefile (zip the components together first)</li>
+        <li>Select your output format (Shapefile)</li>
+        <li>Under <strong>Coordinate System</strong>, search for your target EPSG code</li>
+        <li>Convert and download</li>
+      </ol>
+
+      <p>The free tier has file size limits. For larger files, the command-line approach below is more practical.</p>
+
+      <h2>Command-Line: ogr2ogr One-Liner</h2>
+
+      <p>If you have GDAL installed (available via <code>brew install gdal</code> on macOS, or <code>apt install gdal-bin</code> on Ubuntu), <code>ogr2ogr</code> is the fastest and most reliable reprojection tool available.</p>
+
+      <p>Basic syntax: <code>ogr2ogr -t_srs EPSG:4326 output.shp input.shp</code></p>
+
+      <p>This reads the CRS from the <code>.prj</code> file and reprojects to EPSG:4326. The <code>-t_srs</code> flag sets the target CRS.</p>
+
+      <p>If your source CRS is not in the <code>.prj</code> (or is wrong), override it with <code>-s_srs</code>: <code>ogr2ogr -s_srs EPSG:27700 -t_srs EPSG:4326 output.shp input.shp</code></p>
+
+      <p>To reproject to Web Mercator: <code>ogr2ogr -t_srs EPSG:3857 output.shp input.shp</code></p>
+
+      <p><code>ogr2ogr</code> handles files of any size, preserves all attributes, and writes a correct <code>.prj</code> in the output. It also handles datum shifts automatically (important when converting between NAD27, NAD83, and WGS84).</p>
+
+      <h2>QGIS Method (If You Have It)</h2>
+
+      <p>If QGIS is available, the built-in reproject tool is straightforward and worth knowing:</p>
+
+      <ol>
+        <li>Load your layer</li>
+        <li>Right-click the layer → <strong>Export → Save Features As</strong></li>
+        <li>Under <strong>CRS</strong>, click the globe icon and search for your target EPSG code</li>
+        <li>Set the output file name and click OK</li>
+      </ol>
+
+      <p>Note: right-clicking and choosing <strong>Set Layer CRS</strong> only assigns the CRS — it does not reproject. Use <strong>Save Features As</strong> with a different CRS to actually transform the coordinates.</p>
+
+      <p>Alternatively, use <strong>Vector → Data Management Tools → Reproject Layer</strong> from the menu for a dedicated dialog.</p>
+
+      <h2>Common Mistakes</h2>
+
+      <h3>Assigning Instead of Reprojecting</h3>
+
+      <p>The most frequent error. If you use <strong>Set Layer CRS</strong> in QGIS, or edit the <code>.prj</code> file manually, you are only changing the label — the coordinates remain unchanged. Features will jump to a different location on the map rather than being transformed correctly. Always use an export or reprojection tool that actually recalculates coordinates.</p>
+
+      <h3>Losing Z Values</h3>
+
+      <p>Some online tools strip the Z dimension (elevation) from 3D Shapefiles during reprojection. If your data has Z values, check the output before discarding the original. <code>ogr2ogr</code> preserves Z values by default; browser tools vary.</p>
+
+      <h3>Ignoring Datum Shifts</h3>
+
+      <p>Reprojecting from NAD27 to WGS84 is not a simple mathematical transformation — it requires a datum shift that can be metres to tens of metres depending on location. Tools like <code>ogr2ogr</code> apply the correct datum transformation automatically using PROJ's shift grids. Online tools may or may not handle this correctly. For precision surveying work, verify the datum transformation being applied.</p>
+
+      <h3>Forgetting to Include the .prj File</h3>
+
+      <p>When uploading to online tools, always include the <code>.shp</code>, <code>.dbf</code>, <code>.shx</code>, and <code>.prj</code> together (zip them). Without the <code>.prj</code>, the tool cannot determine the source CRS and may default to WGS84 — giving you a silently wrong result.</p>
+
+      <h2>When This Does Not Help</h2>
+
+      <p>Reprojection only works correctly when the <strong>source CRS is known and correct</strong>. If your data was created in the wrong projection to begin with (e.g., coordinates were recorded as if they were WGS84 but are actually UTM), reprojection will not fix the underlying data problem — it will just transform the wrong coordinates into a different wrong coordinate system.</p>
+
+      <p>Similarly, if the <code>.prj</code> file is present but contains incorrect information, tools that rely on it will reproject from the wrong starting point. Always verify the source CRS first — check that the data actually lands in the right place on a map before reprojecting.</p>
+
+      <p>Online tools are also not suitable for very large Shapefiles (multi-GB) or batch processing. For those cases, <code>ogr2ogr</code> scripted over a directory is the right approach.</p>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">What is the difference between assigning a CRS and reprojecting?</div>
+        <div class="faq-answer">
+          <p>Assigning a CRS changes only the metadata — it tells software what CRS to interpret the coordinates as, but does not move them. Reprojecting mathematically transforms the coordinate values from one CRS to another. If your data appears in the wrong location on a map, you need to reproject, not just assign.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Can I reproject a Shapefile online for free?</div>
+        <div class="faq-answer">
+          <p>Yes. <a href="https://mapshaper.org" target="_blank" rel="noopener">MapShaper</a> and <a href="https://mygeodata.cloud/converter" target="_blank" rel="noopener">MyGeodata Converter</a> both reproject Shapefiles for free. MapShaper runs entirely in the browser and handles files up to several hundred MB. MyGeodata supports more obscure projections and offers a GUI for selecting the target CRS.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is the ogr2ogr command to reproject a Shapefile?</div>
+        <div class="faq-answer">
+          <p>The basic command is <code>ogr2ogr -t_srs EPSG:4326 output.shp input.shp</code>. This reprojects <code>input.shp</code> to WGS84 (EPSG:4326). If your source CRS is not recorded in the <code>.prj</code> file, add <code>-s_srs EPSG:XXXX</code> to specify it manually.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Will reprojection change the shape or size of my features?</div>
+        <div class="faq-answer">
+          <p>Yes, visually. All projections introduce some distortion — different CRS systems preserve different properties (area, distance, angles). Features may look slightly different after reprojection because the mathematical representation changes. The underlying geography is the same. For precision analysis, choose a CRS appropriate for your region rather than reprojecting to a global system.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I know what CRS my Shapefile is currently in?</div>
+        <div class="faq-answer">
+          <p>Open the <code>.prj</code> file in a text editor and look for <code>AUTHORITY["EPSG","XXXX"]</code>. Or upload the Shapefile to <a href="/">Projection Finder</a> — it reads the <code>.prj</code> and also detects the CRS from coordinate ranges if the file is missing or the metadata looks wrong.</p>
+        </div>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>Identify your source CRS first</strong> — upload to Projection Finder or read the <code>.prj</code> file</li>
+        <li><strong>Understand what you need</strong> — assigning changes metadata, reprojecting transforms coordinates</li>
+        <li><strong>Choose WGS84 (EPSG:4326)</strong> as the target for web mapping; use a local projected CRS for analysis</li>
+        <li><strong>Use MapShaper</strong> for quick browser-based reprojection — drag all Shapefile components and use the <code>proj</code> console command</li>
+        <li><strong>Use ogr2ogr</strong> for larger files, batch processing, or when datum shifts need to be applied correctly</li>
+        <li><strong>Verify the output</strong> — load the reprojected file and check that features appear in the correct location</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-shapefile-projection/">Find Shapefile Projection — Free .prj Checker &amp; Fixer</a></li>
+        <li><a href="/blog/how-to-find-geojson-projection/">Fix GeoJSON Projection — Why Coordinates Show in the Ocean</a></li>
+        <li><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84 — What's the Difference?</a></li>
+        <li><a href="/blog/what-is-a-prj-file/">What Is a .prj File? The Shapefile Projection Guide</a></li>
+        <li><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0?</a></li>
+      </ul>
+
+      <h2>Related Resources</h2>
+
+      <ul>
+        <li><a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> — Look up any EPSG code or WKT definition</li>
+        <li><a href="https://mapshaper.org" target="_blank" rel="noopener">mapshaper.org</a> — Browser-based Shapefile reprojection and simplification</li>
+        <li><a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a> — EPSG and ESRI CRS reference database</li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — One-click GIS migration to cloud</p>
+      <p style="margin-top: 16px;">&copy; 2026 Projection Finder</p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
+</body>
+</html>

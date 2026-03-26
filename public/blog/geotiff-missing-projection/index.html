@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>GeoTIFF Missing Projection — How to Find and Assign the Correct CRS</title>
+  <meta name="title" content="GeoTIFF Missing Projection — How to Find and Assign the Correct CRS">
+  <meta name="description" content="Got a GeoTIFF with no projection information? Learn why GeoTIFFs lose their CRS, how to identify the correct projection from coordinates, and how to assign it. Free detection tool included.">
+  <meta name="keywords" content="geotiff with no projection information, geotiff no crs, geotiff missing projection, geotiff unknown coordinate system, geotiff no projection gdal, assign projection geotiff, gdal_edit.py projection">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://www.projectionfinder.com/blog/geotiff-missing-projection/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.projectionfinder.com/blog/geotiff-missing-projection/">
+  <meta property="og:title" content="GeoTIFF Missing Projection — How to Find and Assign the Correct CRS">
+  <meta property="og:description" content="Got a GeoTIFF with no projection information? Learn why GeoTIFFs lose their CRS, how to identify the correct projection from coordinates, and how to assign it.">
+  <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+  <meta property="article:published_time" content="2026-03-26T09:00:00Z">
+  <meta property="article:author" content="Axis Spatial">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.projectionfinder.com/blog/geotiff-missing-projection/">
+  <meta name="twitter:title" content="GeoTIFF Missing Projection — How to Find and Assign the Correct CRS">
+  <meta name="twitter:description" content="Got a GeoTIFF with no projection information? Learn why GeoTIFFs lose their CRS and how to find and assign the correct CRS.">
+  <meta name="twitter:image" content="https://www.projectionfinder.com/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <meta name="theme-color" content="#0d9488">
+
+  <!-- Schema.org BreadcrumbList -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://www.projectionfinder.com/blog/"},
+      {"@type": "ListItem", "position": 3, "name": "GeoTIFF Missing Projection", "item": "https://www.projectionfinder.com/blog/geotiff-missing-projection/"}
+    ]
+  }
+  </script>
+
+  <!-- Schema.org Article -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "GeoTIFF Missing Projection — How to Find and Assign the Correct CRS",
+    "description": "Why GeoTIFFs lose their CRS, how to identify the correct projection from coordinates, and how to assign it without reprojecting.",
+    "image": "https://www.projectionfinder.com/og-image.png",
+    "author": {
+      "@type": "Organization",
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Projection Finder",
+      "url": "https://www.projectionfinder.com",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://www.projectionfinder.com/favicon.svg"
+      }
+    },
+    "datePublished": "2026-03-26",
+    "dateModified": "2026-03-26",
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://www.projectionfinder.com/blog/geotiff-missing-projection/"
+    }
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I check if a GeoTIFF has a projection?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Run gdalinfo on the file and look for a 'Coordinate System' section. If it shows an empty string or 'Unknown', the projection is missing. You can also upload the file to Projection Finder, which will show UNKNOWN status and let you verify coordinates manually."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does my GeoTIFF have no projection information?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The most common causes are: conversion tools that strip georeference metadata (especially non-GIS image editors), exports from legacy remote sensing software that does not write standard GeoTIFF tags, and manual raster creation without setting a CRS. Some tools write pixel coordinates but omit the CRS definition."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the difference between assigning a projection and reprojecting?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Assigning a projection (also called 'defining' the CRS) labels the existing coordinates without moving any pixels. Reprojecting mathematically transforms coordinates from one CRS to another. If your GeoTIFF has the right coordinates but no CRS label, you assign. If the coordinates are in the wrong CRS, you reproject. Mixing the two up corrupts the file."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I assign a projection to a GeoTIFF without reprojecting?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use gdal_edit.py -a_srs EPSG:XXXX yourfile.tif to assign the CRS in-place. In QGIS, right-click the layer, go to Layer CRS and set the CRS — do not use Reproject. Both methods label the existing coordinates without altering pixel values."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How can I identify the correct CRS for a GeoTIFF with no projection?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Check the coordinate extent from gdalinfo. If values are roughly -180 to 180 (X) and -90 to 90 (Y), it is likely WGS84 (EPSG:4326). Large values in metres (e.g. 200000–900000) suggest a projected system such as UTM or a national grid. Upload to Projection Finder to get ranked CRS candidates based on the coordinate range."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Blog Styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Try the Tool Free</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/blog/">Blog</a> / GeoTIFF Missing Projection
+      </nav>
+
+      <h1>GeoTIFF Missing Projection — How to Find and Assign the Correct CRS</h1>
+
+      <div class="meta">
+        <span>Published: March 2026</span>
+        <span>Read time: 7 minutes</span>
+      </div>
+
+      <p>You have a GeoTIFF that loads in your GIS software but lands in the wrong place — or shows up with no coordinate system at all. <code>gdalinfo</code> returns an empty projection string. QGIS asks you to select a CRS on import. The file is georeferenced in all the wrong ways.</p>
+
+      <p>This is a GeoTIFF with no projection information. It is more common than it should be, and it is fixable — but only if you know whether the coordinates are correct and the CRS label is simply missing, or whether the coordinates themselves are in the wrong system.</p>
+
+      <h2>Why GeoTIFFs Lose Projection Information</h2>
+
+      <p>GeoTIFF stores CRS metadata in TIFF tags alongside the pixel data. Those tags are easy to strip and easy to omit.</p>
+
+      <h3>Conversion Tools That Strip Metadata</h3>
+
+      <p>Non-GIS image editors — Photoshop, GIMP, Paint.NET, and most web-based converters — open TIFF files but write them back without the GeoTIFF tags. The pixel data survives intact. The georeference does not. This is the most common cause of a GeoTIFF with no projection information.</p>
+
+      <p>Even some GIS-adjacent tools make this mistake. Certain image compression workflows, thumbnail generators, and cloud optimisation scripts drop the <code>TIFFTAG_GEOTIFF</code> metadata if they are not specifically told to preserve it.</p>
+
+      <h3>Legacy Remote Sensing Software</h3>
+
+      <p>Older sensors and older processing pipelines write pixel coordinates and resolution into the GeoTIFF but omit the CRS definition. The file knows where its top-left corner is, but not what coordinate system those values belong to. You will see a valid geotransform in <code>gdalinfo</code> output but an empty <code>Coordinate System</code> field.</p>
+
+      <h3>Manual or Scripted Raster Creation</h3>
+
+      <p>When creating rasters programmatically — with NumPy arrays, rasterio, or GDAL Python bindings — forgetting to call <code>dataset.SetProjection()</code> produces a valid raster with no CRS. The geotransform may also be missing if <code>SetGeoTransform()</code> was skipped, leaving the file with no spatial reference at all.</p>
+
+      <h3>Satellite Data Download Pipelines</h3>
+
+      <p>Some satellite data portals or processing APIs return files with the CRS stripped at the delivery stage — especially older platforms that output raw band files and expect the user to apply georeferencing. Sentinel-2 Level-1C data in JPEG2000 format, for example, is sometimes converted to TIFF in ways that lose the embedded CRS if the conversion tool does not handle JP2 georeference properly.</p>
+
+      <h2>How to Check If CRS Is Truly Missing</h2>
+
+      <p>Run <code>gdalinfo yourfile.tif</code> and look at the output. You are looking for two sections: <code>Coordinate System</code> and <code>Origin</code>.</p>
+
+      <h3>What a Missing CRS Looks Like</h3>
+
+      <p>A GeoTIFF with no projection information will show something like this in the <code>gdalinfo</code> output:</p>
+
+      <p><code>Coordinate System is ''</code> or <code>Coordinate System is `'</code></p>
+
+      <p>The geotransform section may still show values under <code>Origin</code> and <code>Pixel Size</code> — those are the coordinate values without a named CRS. Or it may show the file origin at <code>(0.0, 0.0)</code> with a pixel size of <code>(1, -1)</code>, which means no georeference at all.</p>
+
+      <h3>What a Present CRS Looks Like</h3>
+
+      <p>A correctly georeferenced file will show a full WKT block under <code>Coordinate System</code>. It will include <code>PROJCS[...]</code> for projected systems or <code>GEOGCS[...]</code> for geographic ones. The <code>AUTHORITY["EPSG","XXXX"]</code> tag at the end gives you the EPSG code directly.</p>
+
+      <h3>The Borderline Case: CRS Present but Wrong</h3>
+
+      <p>A GeoTIFF can have a CRS but still be broken. The metadata says EPSG:4326, but the coordinates are in metres. This is a mislabelled GeoTIFF — a distinct problem from a missing one. If your file shows a CRS in <code>gdalinfo</code> but still renders in the wrong location, the CRS metadata is incorrect, not absent. Check the coordinate values against the stated CRS before assuming the label is right.</p>
+
+      <h2>How to Identify the Correct CRS from the Coordinate Extent</h2>
+
+      <p>Once you have confirmed the CRS is missing, look at the coordinate extent from <code>gdalinfo</code>. The <code>Upper Left</code>, <code>Lower Right</code>, and <code>Center</code> values are your primary diagnostic tool.</p>
+
+      <h3>Geographic vs Projected: The First Split</h3>
+
+      <p>If the X values fall between -180 and 180, and Y values between -90 and 90, the coordinates are in decimal degrees — a geographic CRS. The most likely candidate is WGS84 (EPSG:4326), though NAD83 (EPSG:4269) covers North America and uses the same degree-based range.</p>
+
+      <p>If the X values are large integers — hundreds of thousands or millions — the coordinates are in metres and belong to a projected system. This is where it gets specific to geography.</p>
+
+      <h3>Reading the Coordinate Range</h3>
+
+      <table>
+        <thead>
+          <tr>
+            <th>X range</th>
+            <th>Y range</th>
+            <th>Likely CRS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>-180 to 180</td>
+            <td>-90 to 90</td>
+            <td>WGS84 (EPSG:4326) or NAD83 (EPSG:4269)</td>
+          </tr>
+          <tr>
+            <td>100,000–900,000</td>
+            <td>0–10,000,000</td>
+            <td>UTM (zone depends on X value)</td>
+          </tr>
+          <tr>
+            <td>3,000,000–3,900,000</td>
+            <td>5,000,000–6,500,000</td>
+            <td>German Gauß-Krüger Zone 3</td>
+          </tr>
+          <tr>
+            <td>0–700,000</td>
+            <td>0–1,300,000</td>
+            <td>British National Grid (EPSG:27700)</td>
+          </tr>
+          <tr>
+            <td>−20,000,000–20,000,000</td>
+            <td>−20,000,000–20,000,000</td>
+            <td>Web Mercator (EPSG:3857)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>For UTM, the zone can be estimated from the easting (X) value. A central meridian easting of 500,000 metres is the midpoint of any UTM zone. Values between 100,000 and 900,000 are plausible UTM eastings. The zone itself maps to a longitude band — you need to know roughly where the data comes from geographically to narrow it down.</p>
+
+      <h3>Using Projection Finder for Ranked Candidates</h3>
+
+      <p>Upload the GeoTIFF to <a href="/">Projection Finder</a>. Even without a CRS label, the tool analyses the coordinate extent and returns ranked candidates based on known coordinate ranges for common EPSG codes. It will flag the status as <strong>GUESSED</strong> — indicating heuristic inference, not a confirmed match — and show confidence scores. You can then verify by checking whether the preview map places the raster in the correct location.</p>
+
+      <div class="cta-box">
+        <h3>Upload Your GeoTIFF</h3>
+        <p>Projection Finder analyses the coordinate extent and returns CRS candidates. Verify visually on the map before assigning.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+      <h2>How to Assign the CRS (Without Reprojecting)</h2>
+
+      <p>Once you have identified the correct CRS, you need to write it into the file metadata. This operation is called <em>assigning</em> or <em>defining</em> the projection — and it is critically different from reprojecting. See the next section for why that distinction matters.</p>
+
+      <h3>Using gdal_edit.py</h3>
+
+      <p>The <code>gdal_edit.py</code> script modifies GeoTIFF metadata in-place. It does not touch pixel values. Run:</p>
+
+      <p><code>gdal_edit.py -a_srs EPSG:32632 yourfile.tif</code></p>
+
+      <p>Replace <code>32632</code> with the correct EPSG code. The <code>-a_srs</code> flag means "assign spatial reference system". This writes the CRS into the GeoTIFF tags and is the standard command-line method.</p>
+
+      <p>If you also need to set the geotransform (i.e., the file has no coordinate values at all, not just no CRS label), use <code>gdal_translate</code> with <code>-a_ullr</code> to set the upper-left and lower-right corners, then <code>-a_srs</code> to assign the CRS.</p>
+
+      <h3>Using QGIS</h3>
+
+      <p>In QGIS, right-click the layer in the Layers panel and select <strong>Layer CRS &rarr; Set Layer CRS</strong>. Search for your EPSG code and confirm. This writes the CRS to the file's metadata via QGIS's GDAL backend.</p>
+
+      <p>Do not use the <strong>Reproject Layer</strong> option in the Processing toolbox — that is a different operation. The setting you want is under Layer CRS, not under any processing or geoprocessing menu.</p>
+
+      <h3>Using rasterio (Python)</h3>
+
+      <p>To assign a CRS programmatically with rasterio:</p>
+
+      <p>Open the file in read-write mode with <code>rasterio.open('yourfile.tif', 'r+')</code>, then set <code>dataset.crs = CRS.from_epsg(32632)</code> and close. This is the equivalent of <code>gdal_edit.py -a_srs</code> in Python.</p>
+
+      <h2>Common Pitfall: Assigning vs Reprojecting</h2>
+
+      <div class="info-box">
+        <p><strong>This is the most important distinction in this guide.</strong> Assigning a CRS and reprojecting are not interchangeable. Using the wrong one corrupts your file.</p>
+      </div>
+
+      <p><strong>Assign</strong> when: the coordinates in the file are already in the correct system, but the CRS label is missing or wrong. You are just telling the software what the coordinates mean. No pixel values change. No coordinates are recalculated.</p>
+
+      <p><strong>Reproject</strong> when: the coordinates are in the wrong system and need to be mathematically converted to a different one. Reprojection changes the coordinate values and resamples the pixel grid.</p>
+
+      <h3>A Concrete Example</h3>
+
+      <p>Your GeoTIFF has coordinates around X: 500,000, Y: 5,700,000. You know from context this is data from central Germany. Those coordinates are consistent with UTM Zone 32N (EPSG:32632). The file just has no CRS tag.</p>
+
+      <p>The correct action: assign EPSG:32632. The pixel data is already in that coordinate space.</p>
+
+      <p>The wrong action: run a reproject operation from "unknown" to EPSG:32632. That would attempt to mathematically transform the coordinates as if they were in some other system — producing garbage output.</p>
+
+      <p>If you accidentally reproject a file that needed an assignment, the resulting coordinates will be wrong, typically by hundreds of kilometres. The file will appear to cover the correct area in software that trusts the new CRS, but the actual pixel positions will not match reality.</p>
+
+      <h2>When This Does Not Help</h2>
+
+      <p>Assigning a CRS only works when you are confident about which CRS the coordinates belong to. If you genuinely do not know — for example, you have an unlabelled raster from an unknown source with no accompanying documentation — assigning an incorrect CRS is worse than having no CRS at all. It creates false confidence and silent errors in downstream analysis.</p>
+
+      <p>In that situation, you have two options: find the data's provenance (the original data supplier, project documentation, or a colleague who knows the source), or use Projection Finder to get candidate matches and visually verify each one against known landmarks before committing to an assignment.</p>
+
+      <p>Also note: if the file has <em>no geotransform at all</em> (origin at 0,0, pixel size 1×1), you are not dealing with a missing CRS label — you are dealing with a completely unreferenced raster. Assigning a CRS alone will not fix this. You will need to georeference the raster from scratch using control points.</p>
+
+      <h2>Using Projection Finder to Detect the CRS Automatically</h2>
+
+      <p>Projection Finder analyses GeoTIFF files in the browser. It reads the GeoTIFF tags using geotiff.js and checks for embedded CRS metadata. When a CRS is present, it shows a <strong>FOUND</strong> status with the EPSG code. When CRS is absent but coordinates exist, it analyses the extent and returns ranked <strong>GUESSED</strong> candidates. When it cannot determine anything, it returns <strong>UNKNOWN</strong> and asks you to select manually.</p>
+
+      <p>The map preview is the critical step. A <strong>GUESSED</strong> result with a confidence score is a starting point, not a verdict. Load the top candidate, look at where the raster lands on the map, and compare it against a known reference layer or expected geography. Only assign the CRS once you have confirmed the placement visually.</p>
+
+      <p>Upload your file at <a href="/">projectionfinder.com</a> — no account required, all processing happens in your browser.</p>
+
+      <h2>FAQ</h2>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I check if a GeoTIFF has a projection?</div>
+        <div class="faq-answer">
+          <p>Run <code>gdalinfo yourfile.tif</code> and look for the <code>Coordinate System</code> section. An empty string or missing section means no CRS. You can also upload to <a href="/">Projection Finder</a> — it will show <strong>UNKNOWN</strong> status if no CRS is detected.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">Why does my GeoTIFF have no projection information?</div>
+        <div class="faq-answer">
+          <p>The most common causes are: non-GIS image editors that strip GeoTIFF metadata on save, legacy remote sensing software that writes pixel coordinates without a CRS definition, and programmatic raster creation where <code>SetProjection()</code> was not called. Some conversion pipelines also drop georeference tags silently.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">What is the difference between assigning a projection and reprojecting?</div>
+        <div class="faq-answer">
+          <p>Assigning labels the existing coordinates with a CRS — no pixel values change. Reprojecting mathematically converts coordinates from one CRS to another. Use assignment when the CRS label is missing but coordinates are correct. Use reprojection when the coordinates are in the wrong system and need converting. Mixing the two up corrupts the file.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How do I assign a projection to a GeoTIFF without reprojecting?</div>
+        <div class="faq-answer">
+          <p>Use <code>gdal_edit.py -a_srs EPSG:XXXX yourfile.tif</code> to assign the CRS in-place. In QGIS, right-click the layer and use <strong>Layer CRS &rarr; Set Layer CRS</strong>. Both methods label the existing coordinates without altering pixel values.</p>
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <div class="faq-question">How can I identify the correct CRS for a GeoTIFF with no projection?</div>
+        <div class="faq-answer">
+          <p>Check the coordinate extent from <code>gdalinfo</code>. Values between -180 and 180 (X) and -90 to 90 (Y) indicate a geographic CRS such as WGS84. Large metre-based values indicate a projected system — the range helps narrow the UTM zone or national grid. Upload to <a href="/">Projection Finder</a> for ranked CRS candidates based on the coordinate range.</p>
+        </div>
+      </div>
+
+      <h2>Summary</h2>
+
+      <ol>
+        <li><strong>Confirm the CRS is missing</strong> — run <code>gdalinfo</code> and check the <code>Coordinate System</code> field</li>
+        <li><strong>Read the coordinate extent</strong> — degree values point to geographic CRS; metre values point to projected</li>
+        <li><strong>Get candidate CRS codes</strong> — use Projection Finder for ranked matches based on coordinate range</li>
+        <li><strong>Verify visually</strong> — check the map preview before committing to any CRS assignment</li>
+        <li><strong>Assign, do not reproject</strong> — use <code>gdal_edit.py -a_srs</code> or QGIS Layer CRS to label in-place</li>
+        <li><strong>Know when to stop</strong> — if provenance is unknown, do not guess; find the source data or georeference from control points</li>
+      </ol>
+
+      <h2>Related Guides</h2>
+
+      <ul>
+        <li><a href="/blog/how-to-find-geotiff-projection/">Find GeoTIFF Projection — Read CRS from Any Raster File</a></li>
+        <li><a href="/blog/how-to-find-shapefile-projection/">Find Shapefile Projection — Free .prj Checker &amp; Fixer</a></li>
+        <li><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84 — What's the Difference?</a></li>
+        <li><a href="/blog/convert-wkt-to-epsg-code/">How to Convert WKT to EPSG Code</a></li>
+        <li><a href="/blog/what-is-a-prj-file/">What Is a .prj File and What Does It Contain?</a></li>
+      </ul>
+
+      <h2>Related Resources</h2>
+
+      <ul>
+        <li><a href="https://epsg.io" target="_blank" rel="noopener">epsg.io</a> — Search EPSG codes by name, area, or WKT</li>
+        <li><a href="https://spatialreference.org" target="_blank" rel="noopener">spatialreference.org</a> — Projection definitions in multiple formats</li>
+      </ul>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — One-click GIS migration to cloud</p>
+      <p style="margin-top: 16px;">&copy; 2026 Projection Finder</p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
+</body>
+</html>

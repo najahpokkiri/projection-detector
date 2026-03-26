@@ -26,7 +26,11 @@ RESPONSE=$(curl -s -w "\n%{http_code}" "https://api.indexnow.org/indexnow" \
       "'"$DOMAIN"'/blog/how-to-find-geotiff-projection/",
       "'"$DOMAIN"'/blog/convert-wkt-to-epsg-code/",
       "'"$DOMAIN"'/blog/gis-data-showing-at-0-0-null-island/",
-      "'"$DOMAIN"'/blog/nad83-vs-wgs84-datum-offset/"
+      "'"$DOMAIN"'/blog/nad83-vs-wgs84-datum-offset/",
+      "'"$DOMAIN"'/blog/what-is-a-prj-file/",
+      "'"$DOMAIN"'/blog/crs-could-not-be-parsed/",
+      "'"$DOMAIN"'/blog/geotiff-missing-projection/",
+      "'"$DOMAIN"'/blog/reproject-shapefiles-online/"
     ]
   }')
 
