@@ -37,6 +37,23 @@ Projection Finder identifies unknown or incorrect projections in geospatial file
 2. GUESSED: CRS inferred from coordinate analysis (heuristic, verify on map)
 3. UNKNOWN: Cannot determine, user must select manually
 
+## Blog Guides
+
+Practical guides for solving specific GIS projection problems:
+
+- [Find Shapefile Projection](https://www.projectionfinder.com/blog/how-to-find-shapefile-projection/) — How to identify the CRS when the .prj file is missing, wrong, or corrupt. Upload your shapefile for instant detection.
+- [Fix GeoJSON Projection](https://www.projectionfinder.com/blog/how-to-find-geojson-projection/) — Why GeoJSON coordinates appear in the ocean (metres instead of degrees) and how to detect the actual CRS.
+- [Find GeoTIFF Projection](https://www.projectionfinder.com/blog/how-to-find-geotiff-projection/) — Extract and read CRS from GeoTIFF raster files, including when GeoKeys are missing.
+- [Find CSV Coordinate System](https://www.projectionfinder.com/blog/how-to-find-csv-coordinates-projection/) — Identify whether CSV X/Y columns are lat/lon, UTM, or another projected CRS.
+- [Find Excel Coordinate System](https://www.projectionfinder.com/blog/how-to-find-excel-coordinates-projection/) — Import XLSX coordinates correctly into GIS by identifying the CRS first.
+- [Convert WKT to EPSG Code](https://www.projectionfinder.com/blog/convert-wkt-to-epsg-code/) — Look up EPSG codes from Well-Known Text projection strings found in .prj files.
+- [NAD83 vs WGS84 Difference](https://www.projectionfinder.com/blog/nad83-vs-wgs84-datum-offset/) — The 1-2 metre offset between NAD83 and WGS84: when it matters and when to ignore it.
+- [Null Island (0,0) Problem](https://www.projectionfinder.com/blog/gis-data-showing-at-0-0-null-island/) — Why GIS data appears at 0,0 off the coast of Africa and how to fix it.
+- [What Is a .prj File?](https://www.projectionfinder.com/blog/what-is-a-prj-file/) — How to open, read, fix, or generate a correct .prj file for your shapefile.
+- [Fix "CRS Could Not Be Parsed"](https://www.projectionfinder.com/blog/crs-could-not-be-parsed/) — Step-by-step fix for the QGIS error when .prj files have corrupt or unrecognised WKT.
+- [GeoTIFF Missing Projection](https://www.projectionfinder.com/blog/geotiff-missing-projection/) — How to find and assign the correct CRS to a GeoTIFF with no projection information.
+- [Reproject Shapefiles Online](https://www.projectionfinder.com/blog/reproject-shapefiles-online/) — Change a shapefile's CRS using free online tools without installing desktop GIS.
+
 ## Technical Details
 
 - Built with: React, TypeScript, Vite

@@ -166,6 +166,8 @@
 
       <h1>Why Is My GIS Data Showing at 0,0?</h1>
 
+      <p class="quick-answer">GIS data appearing at 0,0 (Null Island, off the west coast of Africa) is almost always a projection mismatch — coordinates stored in metres are being interpreted as decimal degrees. Upload your file to Projection Finder to detect the actual CRS; once you know the real projection, reproject to EPSG:4326 and your data will snap to its correct location.</p>
+
       <div class="meta">
         <span>Published: January 2025</span>
         <span>Read time: 5 minutes</span>

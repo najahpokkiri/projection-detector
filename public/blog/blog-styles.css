@@ -366,6 +366,18 @@ article > .container > p:first-of-type {
   line-height: 1.6;
 }
 
+/* Quick-answer paragraph for AI extraction */
+.quick-answer {
+  font-size: var(--text-lg);
+  color: var(--slate-700);
+  line-height: 1.7;
+  background: #f0f4ff;
+  border-left: 4px solid var(--blue-600, #2563eb);
+  padding: 1rem 1.25rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  margin-bottom: 1.5rem;
+}
+
 strong {
   font-weight: 600;
   color: var(--slate-700);

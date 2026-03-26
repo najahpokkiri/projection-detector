@@ -167,6 +167,8 @@
 
       <h1>How to Find the Coordinate System of an Excel File (XLSX with XY Columns)</h1>
 
+      <p class="quick-answer">Excel files have no built-in CRS metadata, so you need to identify the projection from the coordinate values themselves. If your X column values fall between -180 and 180 the data is likely WGS84 (EPSG:4326); large values in the hundreds of thousands or millions indicate a projected CRS. Upload the XLSX to Projection Finder and it will analyse the coordinate ranges to suggest the correct EPSG code.</p>
+
       <div class="meta">
         <span>Published: January 2025</span>
         <span>Read time: 6 minutes</span>

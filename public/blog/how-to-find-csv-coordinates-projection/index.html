@@ -167,6 +167,8 @@
 
       <h1>How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)</h1>
 
+      <p class="quick-answer">Check the range of your X and Y column values: if X is between -180 and 180 and Y is between -90 and 90, the CSV uses geographic coordinates (likely WGS84/EPSG:4326). Values in the hundreds of thousands or millions indicate a projected CRS such as UTM or a national grid — upload the CSV to Projection Finder to identify the specific EPSG code from coordinate ranges.</p>
+
       <div class="meta">
         <span>Published: January 2025</span>
         <span>Read time: 6 minutes</span>
