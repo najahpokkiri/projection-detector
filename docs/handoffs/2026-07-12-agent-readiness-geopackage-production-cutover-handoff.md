@@ -21,7 +21,7 @@ Use the next thread to:
 - HEAD: `c05b178` (`main` aligned with `origin/main`)
 - Worktree: clean
 - Production: `https://www.projectionfinder.com` (Vercel, auto-deploy from `main`)
-- Cloudflare Pages: `https://projectionfinder.pages.dev`
+- Cloudflare Pages: `https://projectionfinder.pages.dev` — STOPPED deploying. Do not run `wrangler pages deploy` anymore. This URL will go stale. Only Vercel serves the frontend.
 - API: `https://api.projectionfinder.com` (Cloudflare Worker `projectionfinder-api`)
 - Markdown Worker: `https://projectionfinder-md.najah.workers.dev` (route: `www.projectionfinder.com/*`)
 - Cloudflare zone: `projectionfinder.com` (ID `56d7924bbc049673c25b1421c012b782`), status `active`, NS at Cloudflare
