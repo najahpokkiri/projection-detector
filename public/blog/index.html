@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- Primary Meta Tags -->
-  <title>GIS Projection Guides - Projection Finder Blog</title>
-  <meta name="title" content="GIS Projection Guides - Projection Finder Blog">
-  <meta name="description" content="Free guides to finding and fixing projection problems in GIS files. Learn how to identify coordinate systems in Shapefiles, GeoJSON, CSV, and Excel.">
-  <meta name="keywords" content="GIS projection guide, find CRS, coordinate system help, shapefile projection, GeoJSON coordinates, CSV lat lon">
+  <title>GIS CRS &amp; Projection Guides — Fix Shapefile, GeoJSON &amp; GeoTIFF | Projection Finder</title>
+  <meta name="title" content="GIS CRS &amp; Projection Guides — Fix Shapefile, GeoJSON &amp; GeoTIFF | Projection Finder">
+  <meta name="description" content="Free guides to finding, verifying, and fixing coordinate reference systems in GIS files. Detect CRS in Shapefiles, GeoJSON, GeoTIFF, CSV, and Excel. Understand EPSG codes, .prj files, datums, and projections.">
+  <meta name="keywords" content="GIS projection guide, find CRS, coordinate reference system, shapefile projection, GeoJSON coordinates, GeoTIFF CRS, EPSG code, prj file, NAD83 WGS84, datum offset">
   <meta name="author" content="Axis Spatial">
   <meta name="robots" content="index, follow">
 
@@ -18,9 +18,16 @@
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://www.projectionfinder.com/blog/">
-  <meta property="og:title" content="GIS Projection Guides - Projection Finder Blog">
-  <meta property="og:description" content="Free guides to finding and fixing projection problems in GIS files.">
+  <meta property="og:title" content="GIS CRS &amp; Projection Guides — Fix Shapefile, GeoJSON &amp; GeoTIFF | Projection Finder">
+  <meta property="og:description" content="Free guides to finding, verifying, and fixing coordinate reference systems in GIS files. Detect CRS in Shapefiles, GeoJSON, GeoTIFF, CSV, and Excel.">
   <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+
+  <!-- Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://www.projectionfinder.com/blog/">
+  <meta name="twitter:title" content="GIS CRS &amp; Projection Guides | Projection Finder">
+  <meta name="twitter:description" content="Free guides to finding and fixing coordinate reference systems in GIS files.">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -28,6 +35,60 @@
 
   <!-- Single source of truth: shared blog styles -->
   <link rel="stylesheet" href="/blog/blog-styles.css">
+
+  <!-- Schema.org BreadcrumbList -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.projectionfinder.com/"},
+      {"@type": "ListItem", "position": 2, "name": "Blog"}
+    ]
+  }
+  </script>
+
+  <!-- Schema.org FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I find the projection of a GIS file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Check for a .prj file (Shapefile) or embedded CRS metadata (GeoTIFF). If metadata is missing or wrong, analyze the coordinate values: degrees (−180 to 180) indicate a geographic CRS like WGS84, while large numbers (100,000+) indicate a projected CRS like UTM. Upload the file to Projection Finder to detect the CRS automatically and preview it on a map."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is a .prj file?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A .prj file is a small text file that stores a Shapefile's coordinate reference system in Well-Known Text (WKT) format. It is one of the required sidecar files in a Shapefile bundle (.shp, .shx, .dbf, .prj). If the .prj is missing or contains the wrong projection, the data will render in the wrong location."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why is my GIS data showing at 0,0?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Data appearing at 0,0 (Null Island, off the coast of Africa) usually means the CRS is missing or mismatched, so the GIS software treats coordinates as WGS84 decimal degrees. If your coordinates are actually in a projected CRS (metres), they are interpreted as tiny degree values near zero. Assign the correct CRS to fix the location."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the difference between NAD83 and WGS84?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "NAD83 and WGS84 are both geodetic datums that are nearly identical (within 1–2 metres). The difference matters for surveying and high-precision engineering but is negligible for web maps and most GIS workflows. Always check your project's accuracy requirements before transforming between them."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header>
@@ -50,94 +111,158 @@
 
   <main class="blog-index">
     <div class="container">
-      <h1 class="blog-index-title">GIS Projection Guides</h1>
-      <p class="blog-index-subtitle">Learn how to identify and fix coordinate system problems in your GIS files</p>
+      <h1 class="blog-index-title">GIS Projection &amp; CRS Guides</h1>
+      <p class="blog-index-subtitle">Practical guides to finding, verifying, and fixing coordinate reference systems — without desktop GIS.</p>
 
-      <div class="blog-grid">
-        <article class="blog-card">
-          <span class="tag">Shapefile</span>
-          <h2><a href="/blog/how-to-find-shapefile-projection/">How to Find the Projection of a Shapefile (When .prj is Missing or Wrong)</a></h2>
-          <p>Complete guide to finding and fixing shapefile projections. Learn how to identify unknown CRS when the .prj file is missing, wrong, or you don't trust it.</p>
-          <div class="meta">8 min read</div>
-        </article>
+      <p class="blog-index-intro">
+        A <strong>coordinate reference system (CRS)</strong> tells your GIS software where coordinates sit on the Earth.
+        When the CRS is missing, wrong, or corrupt, data lands in the wrong place — often at <a href="/blog/gis-data-showing-at-0-0-null-island/">Null Island (0,0)</a>
+        or shifted by metres. These guides cover every common format, show you how to read a <a href="/blog/what-is-a-prj-file/"><code>.prj</code> file</a>,
+        look up an <a href="/blog/convert-wkt-to-epsg-code/">EPSG code from WKT</a>, and fix mismatched datums like
+        <a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84</a>. Every guide links to the free
+        <a href="/">Projection Finder</a> tool so you can verify the result in your browser.
+      </p>
 
-        <article class="blog-card">
-          <span class="tag">GeoJSON</span>
-          <h2><a href="/blog/how-to-find-geojson-projection/">How to Find the Projection of a GeoJSON File (When Coordinates Are Wrong)</a></h2>
-          <p>Guide to fixing GeoJSON files with wrong projections. Learn why GeoJSON coordinates in meters appear in the ocean, and how to identify the actual CRS.</p>
-          <div class="meta">7 min read</div>
-        </article>
+      <section class="blog-category">
+        <h2 class="blog-category-title">By File Format</h2>
+        <p class="blog-category-desc">Detect and fix the CRS in specific GIS file types — Shapefile, GeoJSON, GeoTIFF, CSV, and Excel.</p>
+        <div class="blog-grid">
+          <article class="blog-card">
+            <span class="tag">Shapefile</span>
+            <h2><a href="/blog/how-to-find-shapefile-projection/">Find Shapefile Projection — Free .prj Checker &amp; Fixer Tool</a></h2>
+            <p>Detect or fix a shapefile's projection when the .prj is missing, wrong, or corrupt. Works in your browser, no signup.</p>
+            <div class="meta">8 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">CSV</span>
-          <h2><a href="/blog/how-to-find-csv-coordinates-projection/">How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)</a></h2>
-          <p>Guide to identifying coordinate systems in CSV files with X/Y columns. Learn to detect if your CSV has lat/lon (WGS84), UTM, or other projections.</p>
-          <div class="meta">6 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">GeoJSON</span>
+            <h2><a href="/blog/how-to-find-geojson-projection/">Fix GeoJSON Projection — Why Coordinates Show in the Ocean</a></h2>
+            <p>GeoJSON showing at 0,0 or in the ocean? Coordinates are probably in metres, not degrees. Detect the real CRS instantly.</p>
+            <div class="meta">7 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">Excel</span>
-          <h2><a href="/blog/how-to-find-excel-coordinates-projection/">How to Find the Coordinate System of an Excel File (XLSX with XY Columns)</a></h2>
-          <p>Guide to identifying coordinate systems in Excel spreadsheets with latitude/longitude or XY columns. Import XLSX coordinates correctly into GIS.</p>
-          <div class="meta">6 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">GeoTIFF</span>
+            <h2><a href="/blog/how-to-find-geotiff-projection/">Find GeoTIFF Projection — Read CRS from Any Raster File</a></h2>
+            <p>Upload a GeoTIFF and instantly read its projection. Extracts embedded GeoKeys, identifies unknown CRS, and verifies coordinates.</p>
+            <div class="meta">6 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">GeoTIFF</span>
-          <h2><a href="/blog/how-to-find-geotiff-projection/">How to Find the Projection of a GeoTIFF File (Read CRS from Raster)</a></h2>
-          <p>Guide to finding the coordinate system of GeoTIFF raster files. Extract embedded GeoKeys, identify unknown projections, and verify CRS.</p>
-          <div class="meta">6 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">CSV</span>
+            <h2><a href="/blog/how-to-find-csv-coordinates-projection/">How to Find the Coordinate System of a CSV File (Lat/Lon vs Projected)</a></h2>
+            <p>Identify coordinate systems in CSV files with X/Y columns. Detect whether your CSV has lat/lon (WGS84), UTM, or another projection.</p>
+            <div class="meta">6 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">WKT</span>
-          <h2><a href="/blog/convert-wkt-to-epsg-code/">How to Convert WKT to EPSG Code (Well-Known Text Lookup)</a></h2>
-          <p>Convert Well-Known Text projection strings to EPSG codes. Learn to extract EPSG from .prj files and WKT definitions.</p>
-          <div class="meta">5 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">Excel</span>
+            <h2><a href="/blog/how-to-find-excel-coordinates-projection/">How to Find the Coordinate System of an Excel File (XLSX with XY Columns)</a></h2>
+            <p>Identify coordinate systems in Excel spreadsheets with latitude/longitude or XY columns. Import XLSX coordinates correctly into GIS.</p>
+            <div class="meta">6 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">QGIS</span>
-          <h2><a href="/blog/crs-could-not-be-parsed/">Fix: "The CRS of a Map Projection Could Not Be Parsed" (QGIS Error Guide)</a></h2>
-          <p>Getting a CRS parse error in QGIS? This error means your .prj file has corrupt or unrecognised WKT. Step-by-step fix for QGIS and ArcGIS.</p>
-          <div class="meta">7 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">.prj File</span>
+            <h2><a href="/blog/what-is-a-prj-file/">What Is a .prj File? (And How to Read, Fix, or Create One)</a></h2>
+            <p>A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix, or generate a correct .prj file.</p>
+            <div class="meta">6 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">Troubleshooting</span>
-          <h2><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0? (Null Island Problem)</a></h2>
-          <p>Fix GIS data appearing at 0,0 coordinates off the coast of Africa. Diagnose whether it's null values or a projection mismatch.</p>
-          <div class="meta">5 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">GeoTIFF</span>
+            <h2><a href="/blog/geotiff-missing-projection/">GeoTIFF Missing Projection — How to Find and Assign the Correct CRS</a></h2>
+            <p>Got a GeoTIFF with no projection information? Learn why GeoTIFFs lose their CRS and how to identify and assign the correct one.</p>
+            <div class="meta">6 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">Datums</span>
-          <h2><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84: Why Your Data Has a Slight Offset (1-2 Meters)</a></h2>
-          <p>Understand the difference between NAD83 and WGS84 datums. Learn when the 1-2 meter offset matters and how to handle it.</p>
-          <div class="meta">5 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">Reprojection</span>
+            <h2><a href="/blog/reproject-shapefiles-online/">Reproject Shapefiles Online — Change CRS Without Desktop GIS</a></h2>
+            <p>Need to reproject a Shapefile but don't have QGIS or ArcGIS? Free online tools and command-line options to change CRS.</p>
+            <div class="meta">6 min read</div>
+          </article>
+        </div>
+      </section>
 
-        <article class="blog-card">
-          <span class="tag">Shapefile</span>
-          <h2><a href="/blog/what-is-a-prj-file/">What Is a .prj File? (And How to Read, Fix, or Create One)</a></h2>
-          <p>A .prj file defines a Shapefile's coordinate reference system in WKT format. Learn how to open, read, fix, or generate a correct .prj file.</p>
-          <div class="meta">6 min read</div>
-        </article>
+      <section class="blog-category">
+        <h2 class="blog-category-title">Common Problems</h2>
+        <p class="blog-category-desc">Fix the error messages and symptoms that bring GIS workflows to a halt.</p>
+        <div class="blog-grid">
+          <article class="blog-card">
+            <span class="tag">QGIS Error</span>
+            <h2><a href="/blog/crs-could-not-be-parsed/">Fix: "The CRS of a Map Projection Could Not Be Parsed" (QGIS Error Guide)</a></h2>
+            <p>Getting a CRS parse error in QGIS? Your .prj file has corrupt or unrecognised WKT. Step-by-step fix for QGIS and ArcGIS.</p>
+            <div class="meta">7 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">GeoTIFF</span>
-          <h2><a href="/blog/geotiff-missing-projection/">GeoTIFF Missing Projection — How to Find and Assign the Correct CRS</a></h2>
-          <p>Got a GeoTIFF with no projection information? Learn why GeoTIFFs lose their CRS and how to identify and assign the correct one.</p>
-          <div class="meta">6 min read</div>
-        </article>
+          <article class="blog-card">
+            <span class="tag">Troubleshooting</span>
+            <h2><a href="/blog/gis-data-showing-at-0-0-null-island/">Why Is My GIS Data Showing at 0,0? (Null Island Problem)</a></h2>
+            <p>Fix GIS data appearing at 0,0 coordinates off the coast of Africa. Diagnose whether it's null values or a projection mismatch.</p>
+            <div class="meta">5 min read</div>
+          </article>
 
-        <article class="blog-card">
-          <span class="tag">Reprojection</span>
-          <h2><a href="/blog/reproject-shapefiles-online/">Reproject Shapefiles Online — Change CRS Without Desktop GIS</a></h2>
-          <p>Need to reproject a Shapefile but don't have QGIS or ArcGIS? Free online tools and command-line options to change CRS.</p>
-          <div class="meta">6 min read</div>
-        </article>
-      </div>
+          <article class="blog-card">
+            <span class="tag">Conversion</span>
+            <h2><a href="/blog/convert-wkt-to-epsg-code/">How to Convert WKT to EPSG Code (Well-Known Text Lookup)</a></h2>
+            <p>Convert Well-Known Text projection strings to EPSG codes. Extract EPSG from .prj files and WKT definitions.</p>
+            <div class="meta">5 min read</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="blog-category">
+        <h2 class="blog-category-title">Datums &amp; Projections</h2>
+        <p class="blog-category-desc">Understand the concepts behind CRS — datums, projections, and how to convert between them.</p>
+        <div class="blog-grid">
+          <article class="blog-card">
+            <span class="tag">Datums</span>
+            <h2><a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84: The 1–2 Meter Difference Explained</a></h2>
+            <p>Understand the difference between NAD83 and WGS84 datums. Learn when the 1-2 metre offset matters (surveying) and when it doesn't (web maps).</p>
+            <div class="meta">5 min read</div>
+          </article>
+
+          <article class="blog-card">
+            <span class="tag">Reference</span>
+            <h2><a href="/">Projection Finder — Free CRS Detection Tool</a></h2>
+            <p>Upload a Shapefile, GeoTIFF, GeoJSON, CSV, or Excel file and instantly detect, verify, or fix the coordinate reference system. Browser-based, no install.</p>
+            <div class="meta">Free tool</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="blog-index-faq">
+        <h2>Frequently Asked Questions</h2>
+
+        <div class="faq-item">
+          <div class="faq-question">How do I find the projection of a GIS file?</div>
+          <div class="faq-answer">
+            <p>Check for a <code>.prj</code> file (Shapefile) or embedded CRS metadata (GeoTIFF). If metadata is missing or wrong, analyze the coordinate values: degrees (−180 to 180) indicate a geographic CRS like WGS84, while large numbers (100,000+) indicate a projected CRS like UTM. Upload the file to <a href="/">Projection Finder</a> to detect the CRS automatically and preview it on a map.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question">What is a .prj file?</div>
+          <div class="faq-answer">
+            <p>A <code>.prj</code> file is a small text file that stores a Shapefile's coordinate reference system in <a href="/blog/what-is-a-prj-file/">Well-Known Text (WKT)</a> format. It is one of the required sidecar files in a Shapefile bundle (<code>.shp</code>, <code>.shx</code>, <code>.dbf</code>, <code>.prj</code>). If the <code>.prj</code> is missing or contains the wrong projection, the data will render in the wrong location.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question">Why is my GIS data showing at 0,0?</div>
+          <div class="faq-answer">
+            <p>Data appearing at 0,0 (Null Island, off the coast of Africa) usually means the CRS is missing or mismatched, so the GIS software treats coordinates as WGS84 decimal degrees. If your coordinates are actually in a projected CRS (metres), they are interpreted as tiny degree values near zero. See the <a href="/blog/gis-data-showing-at-0-0-null-island/">Null Island guide</a> to diagnose and assign the correct CRS.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question">What is the difference between NAD83 and WGS84?</div>
+          <div class="faq-answer">
+            <p>NAD83 and WGS84 are both geodetic datums that are nearly identical (within 1–2 metres). The difference matters for surveying and high-precision engineering but is negligible for web maps and most GIS workflows. See the <a href="/blog/nad83-vs-wgs84-datum-offset/">NAD83 vs WGS84 guide</a> for when to transform and when to ignore the offset.</p>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -146,9 +271,17 @@
       <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
         <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
       </a>
-      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=blog&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a> — One-click GIS migration to cloud</p>
       <p class="copyright">&copy; 2025 Projection Finder</p>
     </div>
   </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach(function(q) {
+      q.addEventListener('click', function() {
+        this.parentElement.classList.toggle('open');
+      });
+    });
+  </script>
 </body>
 </html>

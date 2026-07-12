@@ -1216,3 +1216,149 @@ h3:target {
     font-size: 2.25rem;
   }
 }
+
+
+/* ============================================
+   21. BLOG INDEX — CATEGORISED LAYOUT & FAQ
+   ============================================ */
+
+.blog-index .container {
+  max-width: var(--max-width);
+}
+
+.blog-index-intro {
+  max-width: 720px;
+  margin: 0 auto 64px;
+  font-size: var(--text-lg);
+  line-height: 1.7;
+  color: var(--slate-600);
+  text-align: center;
+}
+
+.blog-index-intro a {
+  color: var(--blue-600);
+  font-weight: 500;
+}
+
+.blog-category {
+  margin-bottom: 72px;
+}
+
+.blog-category-title {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 2.25rem;
+  font-weight: 400;
+  color: var(--slate-900);
+  margin: 0 0 var(--space-2);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.blog-category-desc {
+  color: var(--slate-500);
+  font-size: 1.0625rem;
+  margin-bottom: 28px;
+  max-width: 640px;
+}
+
+.blog-category .blog-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.blog-index-faq {
+  margin-top: 80px;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.blog-index-faq > h2 {
+  text-align: center;
+  margin-bottom: var(--space-8);
+}
+
+.blog-index-faq > h2::before {
+  display: none;
+}
+
+.blog-index-faq .faq-item {
+  margin-bottom: var(--space-3);
+}
+
+@media (max-width: 768px) {
+  .blog-category .blog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .blog-index-intro {
+    text-align: left;
+  }
+
+  .blog-category-title {
+    font-size: 1.75rem;
+  }
+}
+
+
+/* ============================================
+   22. RELATED GUIDES — CARD GRID (article footer)
+   ============================================ */
+
+.related-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+  margin: var(--space-5) 0 var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+.related-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  background: var(--warm-white);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5);
+  text-decoration: none;
+  color: var(--slate-700);
+  font-family: 'DM Sans', sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  transition: all var(--transition-fast);
+}
+
+.related-card:hover {
+  border-color: var(--blue-500);
+  background: var(--blue-50);
+  color: var(--blue-700);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+}
+
+.related-card-title {
+  flex: 1;
+}
+
+.related-card-arrow {
+  color: var(--blue-500);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.related-card:hover .related-card-arrow {
+  transform: translateX(3px);
+  color: var(--blue-600);
+}
+
+@media (max-width: 480px) {
+  .related-cards {
+    grid-template-columns: 1fr;
+  }
+}

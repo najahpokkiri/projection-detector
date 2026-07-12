@@ -1,8 +1,36 @@
 # SEO Improvement Plan — Projection Finder
 
 **Generated:** 2026-03-26
+**Last updated:** 2026-07-12
 **Data Sources:** Google Search Console (90 days), Bing Webmaster Tools (90 days)
 **Goal:** Double organic traffic within 60 days
+
+## Execution Status (as of 2026-07-12)
+
+| Phase | Status | Notes |
+|-------|--------|-------|
+| 1.1 Shapefile blog title/meta | ✅ Done | Title rewritten to "Find Shapefile Projection — Free .prj Checker & Fixer Tool" |
+| 1.2 NAD83 blog title/meta | ✅ Done | Rewritten to "NAD83 vs WGS84: The 1–2 Meter Difference Explained" |
+| 1.3 GeoTIFF blog title/meta | ✅ Done | "Find GeoTIFF Projection — Read CRS from Any Raster File (Free Tool)" |
+| 1.4 GeoJSON blog title/meta | ✅ Done | "Fix GeoJSON Projection — Why Coordinates Show in the Ocean (Free Fixer)" |
+| 1.5 Homepage H1 | ✅ Done | H1 present in App.tsx |
+| 2.1 Submit sitemap to Bing | ⚠️ Via IndexNow | IndexNow pinged 2026-07-12 (HTTP 200). Explicit Bing Webmaster API submission needs BING_API_KEY. |
+| 2.2 Submit URLs via IndexNow | ✅ Done | `scripts/ping-search-engines.sh` ran 2026-07-12, 14 URLs, HTTP 200 |
+| 2.3 Bing "Other Codes" | ✅ Verified | Redirect chain: http→https (308), non-www→www (307). IndexNow key file live (200). |
+| 3.1 .prj File blog post | ✅ Done | `/blog/what-is-a-prj-file/` |
+| 3.2 CRS Could Not Be Parsed | ✅ Done | `/blog/crs-could-not-be-parsed/` |
+| 3.3 GeoTIFF Missing Projection | ✅ Done | `/blog/geotiff-missing-projection/` |
+| 3.4 Reproject Shapefiles Online | ✅ Done | `/blog/reproject-shapefiles-online/` |
+| 4.1 Cross-links between posts | ✅ Done | All posts link to 2+ related posts |
+| 4.2 3-card "Related Guides" section | ✅ Done | All 12 posts converted from `<ul>` to `<div class="related-cards">` card grid (53 cards total). Shapefile post heading normalised "Related Articles"→"Related Guides". CSS added to blog-styles.css section 22. |
+| 4.3 Blog index restructuring | ✅ Done | Categorised (File Formats / Common Problems / Datums & Projections), keyword intro, FAQPage schema + visible FAQ. Sitemap lastmod updated. |
+| 5.1 Homepage URL consolidation | ✅ Verified | Canonical set to `https://www.projectionfinder.com/`. http→https 308, non-www→www 307 (Vercel default; 308 would need Vercel domain config change). |
+| 5.2 FAQ schema on top posts | ✅ Done | All 12 blog posts have FAQPage schema |
+| 5.3 dateModified in Article schema | ✅ Done | All 12 blog posts have dateModified |
+| 5.4 llms.txt | ✅ Done | `public/llms.txt` present |
+| 6.1 Weekly report cron | ⬜ Pending | Not set up |
+| 6.2 KPI tracking | ⬜ Ongoing | Manual check via GSC/Bing dashboard |
+| 6.3 Monthly content refresh | ⬜ Ongoing | First refresh done 2026-07-12 (blog index) |
 
 ---
 
