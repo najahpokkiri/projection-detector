@@ -6,7 +6,7 @@
     {
       "source": "/",
       "has": [{ "type": "header", "key": "Accept", "value": "text/markdown" }],
-      "destination": "/api/markdown"
+      "destination": "/index.md"
     },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
@@ -76,6 +76,13 @@
     },
     {
       "source": "/auth.md",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/index.md",
       "headers": [
         { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }

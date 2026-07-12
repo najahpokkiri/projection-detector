@@ -26,5 +26,9 @@
   Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600
 
+/index.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600
+
 /*
   Link: </.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json", </.well-known/agent-skills/index.json>; rel="service-doc"; type="application/json", </docs/api>; rel="service-doc", </auth.md>; rel="service-doc"; type="text/markdown", </.well-known/mcp/server-card.json>; rel="service-desc"; type="application/json"
