@@ -1,0 +1,14 @@
+{
+  "issuer": "https://api.projectionfinder.com",
+  "authorization_endpoint": "https://api.projectionfinder.com/oauth/authorize",
+  "token_endpoint": "https://api.projectionfinder.com/oauth/token",
+  "jwks_uri": "https://api.projectionfinder.com/.well-known/jwks.json",
+  "grant_types_supported": ["client_credentials"],
+  "response_types_supported": ["token"],
+  "token_endpoint_auth_methods_supported": ["client_secret_basic"],
+  "agent_auth": {
+    "register_uri": "https://projectionfinder.com/auth",
+    "supported_identity_types": ["api_key"],
+    "credential_types": ["bearer_token"]
+  }
+}

@@ -76,8 +76,9 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
               Stuck with complex spatial data?
             </h4>
             <p className="mt-1 text-sm text-amber-800">
-              Some files are too complex for automated detection. Our geospatial consultants solve
-              the hardest data interoperability problems.
+              Some files are too complex for automated detection. Axis Spatial&apos;s AI agents
+              handle the hardest geospatial data challenges — from CRS discovery to full pipeline
+              automation.
             </p>
             <a
               href={`https://axisspatial.com/contact${UTM_PARAMS}&utm_content=unknown_crs`}
@@ -126,8 +127,8 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
               You&apos;re doing this a lot.
             </h4>
             <p className="mt-1 text-sm text-blue-800">
-              Calculate how much time and money you&apos;d save by automating your geospatial data
-              processing pipeline.
+              See how Axis Spatial&apos;s agentic platform can automate your geospatial data
+              workflows end-to-end — from CRS detection to pipeline deployment.
             </p>
             <a
               href={`https://axisspatial.com/resources/savings-estimator${UTM_PARAMS}&utm_content=repeat_visitor`}
@@ -176,8 +177,9 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
             Tired of fixing broken spatial data manually?
           </h4>
           <p className="mt-1 text-sm text-slate-600">
-            Projection issues are just one symptom of an inefficient GIS workflow. Find out where
-            else you&apos;re losing time.
+            Projection issues are just one symptom of an inefficient GIS workflow. Axis
+            Spatial&apos;s agentic platform handles data preparation, analysis, and deployment — so
+            your team can focus on outcomes, not file formats.
           </p>
           <a
             href={`https://axisspatial.com/assessment${UTM_PARAMS}&utm_content=workflow_assessment`}

@@ -13,14 +13,11 @@
  */
 
 import shp from 'shpjs'
-import type { ParseResult, CRSResult, CRSCandidate } from '@/types'
-import {
-  getCRSDefinition,
-  CRSRegistry,
-  scoreCRSByCentroid,
-  inferRegionFromCoordinates,
-} from '@/crs/registry'
+import type { ParseResult, CRSResult } from '@/types'
+import { getCRSDefinition } from '@/crs/registry'
 import { analyzeCoordinates, extractCoordinates } from '@/services/detection/coordinateAnalyzer'
+import { generateCandidates } from '@/services/detection/candidateGenerator'
+import { scorePlausibility } from '@/services/detection/transformPlausibility'
 
 /**
  * Options for shapefile parsing
@@ -79,27 +76,18 @@ export async function parseShapefile(
         status: 'UNKNOWN',
         evidence: ['No features to analyze', ...prjExtraction.evidence],
       }
-    } else if (analysis.looksLikeDegrees) {
-      // Could be WGS84 but we can't be sure without .prj
-      const candidates = generateGeographicCandidates(analysis)
-      crs = {
-        status: 'GUESSED',
-        candidates,
-        evidence: [
-          ...prjExtraction.evidence,
-          'Coordinates appear to be geographic (degrees)',
-          `Bounding box: [${analysis.bbox.join(', ')}]`,
-        ],
-      }
     } else {
-      // Projected coordinates
-      const candidates = generateProjectedCandidates(analysis)
+      const candidates = generateCandidates(analysis)
+      const scored = scorePlausibility(candidates, coords)
+      const evidenceIntro = analysis.looksLikeDegrees
+        ? 'Coordinates appear to be geographic (degrees)'
+        : 'Coordinates appear to be projected'
       crs = {
         status: 'GUESSED',
-        candidates,
+        candidates: scored,
         evidence: [
           ...prjExtraction.evidence,
-          'Coordinates appear to be projected',
+          evidenceIntro,
           `Bounding box: [${analysis.bbox.join(', ')}]`,
         ],
       }
@@ -226,7 +214,7 @@ async function parseLightweight(
     }
 
     if (analysis.looksLikeDegrees) {
-      const candidates = generateGeographicCandidates(analysis)
+      const candidates = generateCandidates(analysis)
       crs = {
         status: 'GUESSED',
         candidates,
@@ -238,7 +226,7 @@ async function parseLightweight(
         ],
       }
     } else {
-      const candidates = generateProjectedCandidates(analysis)
+      const candidates = generateCandidates(analysis)
       crs = {
         status: 'GUESSED',
         candidates,
@@ -913,232 +901,4 @@ export function matchWktToEpsg(wkt: string): number | null {
   }
 
   return null
-}
-
-/**
- * Generate CRS candidates for geographic-looking coordinates
- */
-function generateGeographicCandidates(
-  analysis: ReturnType<typeof analyzeCoordinates>
-): CRSCandidate[] {
-  const candidates: CRSCandidate[] = []
-  const registry = new CRSRegistry()
-  const geographicCRS = registry.getByType('geographic')
-
-  for (const crs of geographicCRS) {
-    const score = scoreGeographicCRS(crs, analysis)
-    if (score > 0) {
-      candidates.push({
-        epsg: crs.epsg,
-        name: crs.name,
-        score,
-        evidence: generateGeographicEvidence(crs, analysis),
-      })
-    }
-  }
-
-  candidates.sort((a, b) => b.score - a.score)
-  return candidates.slice(0, 5)
-}
-
-/**
- * Score a geographic CRS based on coordinate analysis
- */
-function scoreGeographicCRS(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): number {
-  if (!crs) return 0
-
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  let score = 0
-
-  // Check if coordinates fall within CRS bounds
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    score += 30
-  }
-
-  // Infer region from centroid (for geographic coordinates, centroid is lon/lat)
-  const inferredRegion = inferRegionFromCoordinates(analysis.centroid[0], analysis.centroid[1])
-
-  // Region matching bonus
-  if (crs.region && crs.region === inferredRegion) {
-    score += 25
-  } else if (crs.region === 'Global') {
-    // Global CRS get a smaller bonus - they're always valid but less specific
-    score += 10
-  }
-
-  // WGS84 is most common for geographic data
-  if (crs.epsg === 4326) {
-    score += 20
-  }
-
-  // NAD83 bonus for North America
-  if (crs.epsg === 4269 && (inferredRegion === 'USA' || inferredRegion === 'North America')) {
-    score += 15
-  }
-
-  // ETRS89 bonus for Europe
-  if (crs.epsg === 4258 && inferredRegion === 'Europe') {
-    score += 15
-  }
-
-  // GDA94/GDA2020 bonus for Australia
-  if ((crs.epsg === 4283 || crs.epsg === 7844) && inferredRegion === 'Australia') {
-    score += 15
-  }
-
-  return Math.min(score, 100)
-}
-
-/**
- * Generate evidence for geographic CRS candidate
- */
-function generateGeographicEvidence(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): string[] {
-  if (!crs) return []
-
-  const evidence: string[] = []
-
-  if (crs.epsg === 4326) {
-    evidence.push('Most common geographic CRS (WGS84)')
-  }
-
-  if (crs.region) {
-    evidence.push(`Region: ${crs.region}`)
-  }
-
-  // Check bounds
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    evidence.push(`Coordinates within ${crs.name} bounds`)
-  }
-
-  return evidence
-}
-
-/**
- * Generate CRS candidates for projected coordinates
- */
-function generateProjectedCandidates(
-  analysis: ReturnType<typeof analyzeCoordinates>
-): CRSCandidate[] {
-  const candidates: CRSCandidate[] = []
-  const registry = new CRSRegistry()
-  const projectedCRS = registry.getByType('projected')
-
-  for (const crs of projectedCRS) {
-    const score = scoreProjectedCRS(crs, analysis)
-    if (score > 0) {
-      candidates.push({
-        epsg: crs.epsg,
-        name: crs.name,
-        score,
-        evidence: generateProjectedEvidence(crs, analysis),
-      })
-    }
-  }
-
-  candidates.sort((a, b) => b.score - a.score)
-  return candidates.slice(0, 5)
-}
-
-/**
- * Score a projected CRS based on coordinate analysis
- */
-function scoreProjectedCRS(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): number {
-  if (!crs) return 0
-
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  let score = 0
-
-  // Check if coordinates fall within CRS bounds
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    score += 40
-
-    // Centroid-based scoring: how close is the data centroid to the CRS center?
-    // This helps distinguish between CRS with overlapping bounds
-    const centroidScore = scoreCRSByCentroid(crs.epsg, analysis.centroid)
-    score += Math.round(centroidScore * 0.25) // Up to 25 points for centroid proximity
-
-    // Bonus for being well within bounds
-    const xRange = crsMaxX - crsMinX
-    const yRange = crsMaxY - crsMinY
-    const dataXRange = maxX - minX
-    const dataYRange = maxY - minY
-
-    if (dataXRange < xRange * 0.5 && dataYRange < yRange * 0.5) {
-      score += 10
-    }
-  }
-
-  // Unit compatibility
-  if (analysis.looksLikeMeters && crs.unit === 'metre') {
-    score += 10
-  }
-  if (analysis.looksLikeFeet && crs.unit === 'foot') {
-    score += 10
-  }
-
-  // Common CRS bonus
-  const commonCRS = [27700, 32632, 32633, 25832, 25833, 2154, 3857]
-  if (commonCRS.includes(crs.epsg)) {
-    score += 5
-  }
-
-  return Math.min(score, 100)
-}
-
-/**
- * Generate evidence for projected CRS candidate
- */
-function generateProjectedEvidence(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): string[] {
-  if (!crs) return []
-
-  const evidence: string[] = []
-
-  // Check bounds
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    evidence.push(`Coordinates within ${crs.name} bounds`)
-  }
-
-  // Unit info
-  if (crs.unit === 'metre') {
-    evidence.push('Unit: metres')
-  } else if (crs.unit === 'foot') {
-    evidence.push('Unit: US survey feet')
-  }
-
-  // Region info
-  if (crs.region) {
-    evidence.push(`Region: ${crs.region}`)
-  }
-
-  return evidence
 }

@@ -1,0 +1,6 @@
+{
+  "resource": "https://api.projectionfinder.com",
+  "authorization_servers": ["https://api.projectionfinder.com"],
+  "scopes_supported": ["feedback:write", "events:write", "project:write", "ai:write"],
+  "bearer_methods_supported": ["header"]
+}

@@ -1,0 +1,513 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Projection Finder API",
+    "version": "1.0.0",
+    "description": "Companion API for Projection Finder, a browser-based tool that detects, verifies, and fixes coordinate reference system (CRS) problems in GIS files. Provides feedback storage, privacy-safe analytics events, project sharing, and AI narration of CRS detection results.",
+    "contact": {
+      "name": "Axis Spatial",
+      "url": "https://axisspatial.com",
+      "email": "najah@axisspatial.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.projectionfinder.com",
+      "description": "Production"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "FeedbackRequest": {
+        "type": "object",
+        "required": ["rating"],
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "User rating from 1 to 5"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Feedback category",
+            "default": "general"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "Free-text feedback message"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "format": "email",
+            "description": "Optional contact email"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "CRS detection status context (found, guessed, unknown)"
+          },
+          "userAgent": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Client user agent"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Feedback source surface",
+            "default": "panel"
+          }
+        }
+      },
+      "FeedbackStatsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "total": { "type": "integer", "example": 0 },
+          "by_category": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": { "type": "string" },
+                "count": { "type": "integer" }
+              }
+            }
+          },
+          "avg_rating": { "type": "number", "example": 0 },
+          "last_7_days": { "type": "integer", "example": 0 }
+        }
+      },
+      "EventRequest": {
+        "type": "object",
+        "required": ["event"],
+        "properties": {
+          "event": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Event name. Allowed values: tool_view, sample_started, file_selected, parse_success, parse_error, crs_found, crs_guessed, crs_unknown, candidate_viewed, candidate_selected, map_verified, export_prj, export_corrected_file, feedback_correct, feedback_wrong, ai_explain, geolibre_share",
+            "enum": [
+              "tool_view",
+              "sample_started",
+              "file_selected",
+              "parse_success",
+              "parse_error",
+              "crs_found",
+              "crs_guessed",
+              "crs_unknown",
+              "candidate_viewed",
+              "candidate_selected",
+              "map_verified",
+              "export_prj",
+              "export_corrected_file",
+              "feedback_correct",
+              "feedback_wrong",
+              "ai_explain",
+              "geolibre_share"
+            ]
+          },
+          "file_type": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "File type (shapefile, geojson, geotiff, csv, xlsx)"
+          },
+          "file_size_bucket": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Size bucket label"
+          },
+          "crs_status": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "CRS detection status (found, guessed, unknown)"
+          },
+          "crs_epsg": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Detected EPSG code"
+          },
+          "candidate_count": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of candidate projections"
+          },
+          "error_code": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "Error code if applicable"
+          },
+          "session_id": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Anonymous session identifier"
+          }
+        }
+      },
+      "EventStatsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "total": { "type": "integer", "example": 0 },
+          "by_event": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event": { "type": "string" },
+                "count": { "type": "integer" }
+              }
+            }
+          },
+          "by_file_type": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file_type": { "type": "string" },
+                "count": { "type": "integer" }
+              }
+            }
+          },
+          "by_crs_status": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crs_status": { "type": "string" },
+                "count": { "type": "integer" }
+              }
+            }
+          },
+          "last_7_days": { "type": "integer", "example": 0 }
+        }
+      },
+      "AiExplainRequest": {
+        "type": "object",
+        "required": ["context"],
+        "properties": {
+          "context": {
+            "type": "object",
+            "description": "Redacted detector context (no raw geometry). Narration only; the deterministic detector owns CRS truth."
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Question for the AI narrator",
+            "default": "Explain what this CRS result means in plain language."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Requested AI model. Allowed: @cf/zai-org/glm-4.7-flash, @cf/moonshotai/kimi-k2.6, @cf/meta/llama-3.1-8b-instruct"
+          }
+        }
+      },
+      "AiExplainResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "explanation": {
+            "type": "string",
+            "description": "Plain-language explanation of the CRS detection result, 2-4 sentences, British English"
+          },
+          "model": { "type": "string", "example": "@cf/zai-org/glm-4.7-flash" }
+        }
+      },
+      "ProjectCreateResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "id": { "type": "string", "format": "uuid", "description": "Project identifier" },
+          "url": { "type": "string", "format": "uri", "description": "Share URL on this Worker (/p/:id)" },
+          "geolibre_url": { "type": "string", "format": "uri", "description": "GeoLibre web deep link" }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "ts": { "type": "integer", "description": "Server timestamp in milliseconds", "example": 1718000000000 },
+          "model": { "type": "string", "example": "@cf/zai-org/glm-4.7-flash" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": false },
+          "error": { "type": "string", "description": "Machine-readable error code" },
+          "detail": { "type": "string", "description": "Optional human-readable detail" },
+          "retry_after": { "type": "integer", "description": "Seconds until rate limit resets (rate_limited only)" },
+          "max_bytes": { "type": "integer", "description": "Maximum project size in bytes (invalid_size only)" },
+          "path": { "type": "string", "description": "Requested path (not_found only)" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "description": "Liveness probe. Returns server timestamp and configured default AI model.",
+        "operationId": "getHealth",
+        "tags": ["system"],
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback": {
+      "post": {
+        "summary": "Store user feedback",
+        "description": "Stores a user feedback entry in D1. Rate-limited to 10 requests per hour per IP.",
+        "operationId": "createFeedback",
+        "tags": ["feedback"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FeedbackRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Feedback stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "type": "boolean", "example": true },
+                    "id": { "type": "string", "format": "uuid" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body, rating, or email",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (10 per hour per IP)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/stats": {
+      "get": {
+        "summary": "Aggregate feedback statistics",
+        "description": "Returns aggregate feedback counts, average rating, and breakdown by category.",
+        "operationId": "getFeedbackStats",
+        "tags": ["feedback"],
+        "responses": {
+          "200": {
+            "description": "Aggregate feedback statistics",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/FeedbackStatsResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "post": {
+        "summary": "Log a privacy-safe funnel event",
+        "description": "Records a privacy-safe analytics event to D1. No filenames, no coordinates, no PII. Rate-limited to 120 requests per hour per IP.",
+        "operationId": "createEvent",
+        "tags": ["events"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/EventRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event logged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "type": "boolean", "example": true },
+                    "id": { "type": "string", "format": "uuid" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or unsupported event name",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (120 per hour per IP)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/events/stats": {
+      "get": {
+        "summary": "Aggregate event statistics",
+        "description": "Returns aggregate event counts broken down by event name, file type, and CRS status.",
+        "operationId": "getEventStats",
+        "tags": ["events"],
+        "responses": {
+          "200": {
+            "description": "Aggregate event statistics",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/EventStatsResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/project": {
+      "post": {
+        "summary": "Store a shareable project",
+        "description": "Stores a .geolibre.json project in R2 and returns a share URL plus a GeoLibre web deep link. Accepts raw JSON body (Content-Type: application/json). Maximum size 5 MB. Rate-limited to 30 requests per hour per IP.",
+        "operationId": "createProject",
+        "tags": ["project"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "A .geolibre.json project object (must be a JSON object, not an array or primitive)"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Project stored",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProjectCreateResponse" } }
+            }
+          },
+          "400": {
+            "description": "Invalid body, size, JSON, or project shape",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (30 per hour per IP)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/p/{id}": {
+      "get": {
+        "summary": "Retrieve a stored project",
+        "description": "Serves a stored .geolibre.json project with permissive CORS (access-control-allow-origin: *) for use with web.geolibre.app. Cached for 1 hour.",
+        "operationId": "getProject",
+        "tags": ["project"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9-]{30,}$",
+              "description": "Project UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored project JSON",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project id",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/ai/explain": {
+      "post": {
+        "summary": "AI narration of a CRS detection result",
+        "description": "Narrates a CRS detection result using Workers AI. The deterministic detector in the SPA owns CRS truth; the AI only explains. Raw geometry is never sent; the SPA sends a redacted summary. Rate-limited to 60 requests per hour per IP.",
+        "operationId": "aiExplain",
+        "tags": ["ai"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AiExplainRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "AI explanation generated",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AiExplainResponse" } }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or context",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (60 per hour per IP)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "502": {
+            "description": "AI returned an empty response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,9 @@
 import { useState, useCallback } from 'react'
 import type { ParseResult, CRSCandidate } from '@/types'
 import { processFile, validateFileSize } from '@/services/fileProcessor'
+import { processCoordinateInput } from '@/services/coordinateInput'
+import { track } from '@/services/tracking'
+import { applyRegionHint, type RegionHint } from '@/services/detection/regionHint'
 
 interface UseFileParserState {
   result: ParseResult | null
@@ -19,8 +22,11 @@ interface UseFileParserState {
 
 interface UseFileParserReturn extends UseFileParserState {
   parseFile: (file: File) => Promise<void>
+  parseCoordinates: (input: string) => Promise<void>
   selectCandidate: (candidate: CRSCandidate) => void
   reset: () => void
+  setRegionHint: (hint: RegionHint) => void
+  regionHint: RegionHint
 }
 
 const initialState: UseFileParserState = {
@@ -33,55 +39,111 @@ const initialState: UseFileParserState = {
 
 export function useFileParser(): UseFileParserReturn {
   const [state, setState] = useState<UseFileParserState>(initialState)
+  const [regionHint, setRegionHintState] = useState<RegionHint>('')
 
-  const parseFile = useCallback(async (file: File) => {
-    // Validate file size first
-    const sizeValidation = validateFileSize(file)
-    if (!sizeValidation.valid) {
-      setState({
-        ...initialState,
-        error: sizeValidation.error ?? 'File validation failed',
-        fileName: file.name,
-      })
-      return
-    }
+  const applyHint = useCallback(
+    (
+      result: ParseResult,
+      hint: RegionHint
+    ): { result: ParseResult; selected: CRSCandidate | null } => {
+      if (!hint || !result.crs.candidates) {
+        let selected: CRSCandidate | null = null
+        if (
+          result.crs.status === 'GUESSED' &&
+          result.crs.candidates &&
+          result.crs.candidates.length > 0
+        ) {
+          selected = result.crs.candidates[0]
+        }
+        return { result, selected }
+      }
+      const reranked = applyRegionHint(result.crs.candidates, hint)
+      const newCrs = { ...result.crs, candidates: reranked }
+      return {
+        result: { ...result, crs: newCrs },
+        selected: reranked.length > 0 ? reranked[0] : null,
+      }
+    },
+    []
+  )
 
-    // Start loading
-    setState({
-      ...initialState,
-      isLoading: true,
-      fileName: file.name,
-    })
-
-    try {
-      const result = await processFile(file)
-
-      // Auto-select first candidate if status is GUESSED
-      let selectedCandidate: CRSCandidate | null = null
-      if (
-        result.crs.status === 'GUESSED' &&
-        result.crs.candidates &&
-        result.crs.candidates.length > 0
-      ) {
-        selectedCandidate = result.crs.candidates[0]
+  const parseFile = useCallback(
+    async (file: File) => {
+      const sizeValidation = validateFileSize(file)
+      if (!sizeValidation.valid) {
+        setState({
+          ...initialState,
+          error: sizeValidation.error ?? 'File validation failed',
+          fileName: file.name,
+        })
+        return
       }
 
       setState({
-        result,
-        isLoading: false,
-        error: null,
+        ...initialState,
+        isLoading: true,
         fileName: file.name,
-        selectedCandidate,
       })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to parse file'
+
+      try {
+        const raw = await processFile(file)
+        track.parseSuccess()
+        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length)
+
+        const { result, selected } = applyHint(raw, regionHint)
+        setState({
+          result,
+          isLoading: false,
+          error: null,
+          fileName: file.name,
+          selectedCandidate: selected,
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to parse file'
+        track.parseError(errorMessage.slice(0, 40))
+        setState({
+          ...initialState,
+          error: errorMessage,
+          fileName: file.name,
+        })
+      }
+    },
+    [regionHint, applyHint]
+  )
+
+  const parseCoordinates = useCallback(
+    async (input: string) => {
       setState({
         ...initialState,
-        error: errorMessage,
-        fileName: file.name,
+        isLoading: true,
+        fileName: 'Pasted coordinates',
       })
-    }
-  }, [])
+
+      try {
+        const raw = processCoordinateInput(input)
+        track.parseSuccess()
+        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length)
+
+        const { result, selected } = applyHint(raw, regionHint)
+        setState({
+          result,
+          isLoading: false,
+          error: null,
+          fileName: 'Pasted coordinates',
+          selectedCandidate: selected,
+        })
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to analyze coordinates'
+        track.parseError(errorMessage.slice(0, 40))
+        setState({
+          ...initialState,
+          error: errorMessage,
+          fileName: 'Pasted coordinates',
+        })
+      }
+    },
+    [regionHint, applyHint]
+  )
 
   const selectCandidate = useCallback((candidate: CRSCandidate) => {
     setState((prev) => ({
@@ -90,6 +152,18 @@ export function useFileParser(): UseFileParserReturn {
     }))
   }, [])
 
+  const setRegionHint = useCallback(
+    (hint: RegionHint) => {
+      setRegionHintState(hint)
+      setState((prev) => {
+        if (!prev.result?.crs.candidates) return prev
+        const { result, selected } = applyHint(prev.result, hint)
+        return { ...prev, result, selectedCandidate: selected }
+      })
+    },
+    [applyHint]
+  )
+
   const reset = useCallback(() => {
     setState(initialState)
   }, [])
@@ -97,7 +171,10 @@ export function useFileParser(): UseFileParserReturn {
   return {
     ...state,
     parseFile,
+    parseCoordinates,
     selectCandidate,
     reset,
+    setRegionHint,
+    regionHint,
   }
 }

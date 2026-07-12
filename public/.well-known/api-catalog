@@ -1,0 +1,23 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://api.projectionfinder.com/",
+      "service-doc": [
+        {
+          "href": "https://projectionfinder.com/docs/api"
+        }
+      ],
+      "service-desc": [
+        {
+          "href": "https://api.projectionfinder.com/openapi.json",
+          "type": "application/vnd.oai.openapi+json;version=3.0"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://api.projectionfinder.com/health"
+        }
+      ]
+    }
+  ]
+}

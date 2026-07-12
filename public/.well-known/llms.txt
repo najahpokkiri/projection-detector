@@ -22,6 +22,16 @@ Projection Finder identifies unknown or incorrect projections in geospatial file
 - GeoJSON (.geojson, .json)
 - CSV with coordinate columns (.csv)
 - Excel with coordinate columns (.xlsx)
+- GeoPackage (.gpkg)
+
+## Additional Tools
+
+- Paste WKT/PROJ4/PROJJSON strings to match EPSG codes
+- Paste coordinate samples to identify the CRS
+- Region hint to narrow UTM zone detection
+- AI-powered CRS explanation
+- Per-candidate evidence and feedback
+- Downloadable transformation report
 
 ## Website
 
@@ -29,4 +39,14 @@ https://www.projectionfinder.com
 
 ## Creator
 
-Built by Axis Spatial (https://axisspatial.com) - One-click GIS migration to cloud for GIS teams.
+Built by Axis Spatial (https://axisspatial.com) - The agentic layer for geospatial teams.
+
+## Agent Discovery
+
+- API catalog: https://www.projectionfinder.com/.well-known/api-catalog
+- API docs: https://www.projectionfinder.com/docs/api
+- OpenAPI spec: https://www.projectionfinder.com/openapi.json
+- Auth guide: https://www.projectionfinder.com/auth.md
+- MCP server card: https://www.projectionfinder.com/.well-known/mcp/server-card.json
+- Agent skills: https://www.projectionfinder.com/.well-known/agent-skills/index.json
+- OAuth metadata: https://www.projectionfinder.com/.well-known/oauth-authorization-server

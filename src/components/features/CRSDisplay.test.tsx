@@ -3,6 +3,10 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { CRSDisplay } from './CRSDisplay'
 import type { CRSResult, CRSCandidate } from '@/types'
 
+vi.mock('@/services/transformationReport', () => ({
+  downloadTransformationReport: vi.fn(),
+}))
+
 describe('CRSDisplay', () => {
   describe('FOUND status', () => {
     const foundResult: CRSResult = {
@@ -109,8 +113,10 @@ describe('CRSDisplay', () => {
         />
       )
 
-      const selectedItem = screen.getByText(/British National Grid/).closest('button')
-      expect(selectedItem).toHaveClass('ring-2')
+      const selectedCard = screen
+        .getByText(/British National Grid/)
+        .closest('button')?.parentElement
+      expect(selectedCard).toHaveClass('ring-2')
     })
   })
 
@@ -155,6 +161,48 @@ describe('CRSDisplay', () => {
       fireEvent.click(copyButton)
 
       expect(mockClipboard.writeText).toHaveBeenCalledWith('GEOGCS["WGS 84",...]')
+    })
+
+    it('shows a Download Report button for FOUND status', () => {
+      const result: CRSResult = {
+        status: 'FOUND',
+        epsg: 4326,
+        wkt: 'GEOGCS["WGS 84",...]',
+        evidence: [],
+      }
+
+      render(<CRSDisplay result={result} />)
+
+      expect(screen.getByRole('button', { name: /download report/i })).toBeInTheDocument()
+    })
+
+    it('does not show a Download Report button for UNKNOWN status', () => {
+      const result: CRSResult = {
+        status: 'UNKNOWN',
+        evidence: ['Could not determine CRS'],
+      }
+
+      render(<CRSDisplay result={result} />)
+
+      expect(screen.queryByRole('button', { name: /download report/i })).not.toBeInTheDocument()
+    })
+
+    it('calls downloadTransformationReport when the Download Report button is clicked', async () => {
+      const { downloadTransformationReport } = await import('@/services/transformationReport')
+
+      const result: CRSResult = {
+        status: 'FOUND',
+        epsg: 27700,
+        wkt: 'PROJCS["Test"]',
+        evidence: [],
+      }
+
+      render(<CRSDisplay result={result} />)
+      fireEvent.click(screen.getByRole('button', { name: /download report/i }))
+
+      expect(downloadTransformationReport).toHaveBeenCalledWith(result, {
+        selectedCandidate: undefined,
+      })
     })
   })
 })

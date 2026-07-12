@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agentskills.io/schemas/v0.2.0/agent-skills.json",
+  "skills": [
+    {
+      "name": "detect-crs",
+      "type": "object",
+      "description": "Detect the coordinate reference system from a geospatial file",
+      "url": "https://projectionfinder.com",
+      "sha256": "37d4d5203f07aebb7c15e4e2a8018320ba4d00fb9693b8e582480c6c54ff7f40"
+    },
+    {
+      "name": "match-wkt",
+      "type": "object",
+      "description": "Match a WKT string to an EPSG code",
+      "url": "https://projectionfinder.com",
+      "sha256": "b5eb486ef39fb6294bd9bb17a61531e5170f881156c6849c8bc59ab8fbd79096"
+    },
+    {
+      "name": "identify-coordinates",
+      "type": "object",
+      "description": "Identify the CRS from coordinate sample values",
+      "url": "https://projectionfinder.com",
+      "sha256": "c7e124feed0e6b74c2255f98625a0e3f7a8bef1b4d02b55ec448a7b7cffb820d"
+    },
+    {
+      "name": "explain-crs",
+      "type": "object",
+      "description": "Get an AI explanation of a detected CRS",
+      "url": "https://projectionfinder.com",
+      "sha256": "1894bae10d285248e5ad838b059fca86d3309a8192a848f25a56a3ad4d0acda5"
+    }
+  ]
+}

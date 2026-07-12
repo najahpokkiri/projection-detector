@@ -8,9 +8,11 @@
  * - If legacy crs property exists, use it
  */
 
-import type { ParseResult, CRSResult, CRSCandidate, AxisOrder } from '@/types'
-import { getCRSDefinition, CRSRegistry, scoreCRSByCentroid } from '@/crs/registry'
+import type { ParseResult, CRSResult, AxisOrder } from '@/types'
+import { getCRSDefinition } from '@/crs/registry'
 import { analyzeCoordinates, extractCoordinates } from '@/services/detection/coordinateAnalyzer'
+import { generateCandidates } from '@/services/detection/candidateGenerator'
+import { scorePlausibility } from '@/services/detection/transformPlausibility'
 
 interface GeoJSONWithCRS extends GeoJSON.FeatureCollection {
   crs?: {
@@ -88,7 +90,7 @@ export async function parseGeoJSON(content: string): Promise<ParseResult> {
   const bbox = analysis.bbox
 
   // Determine CRS based on coordinate analysis
-  const crs = determineCRS(analysis)
+  const crs = determineCRS(analysis, coords)
 
   return {
     format: 'geojson',
@@ -271,7 +273,10 @@ function detectAxisSwap(analysis: ReturnType<typeof analyzeCoordinates>): boolea
 /**
  * Determine CRS based on coordinate analysis
  */
-function determineCRS(analysis: ReturnType<typeof analyzeCoordinates>): CRSResult {
+function determineCRS(
+  analysis: ReturnType<typeof analyzeCoordinates>,
+  coords: [number, number][]
+): CRSResult {
   // If coordinates look like degrees, assume WGS84 per RFC 7946
   if (analysis.looksLikeDegrees) {
     const wgs84 = getCRSDefinition(4326)
@@ -295,9 +300,10 @@ function determineCRS(analysis: ReturnType<typeof analyzeCoordinates>): CRSResul
   // If coordinates look projected, generate candidates
   if (analysis.looksLikeMeters || analysis.looksLikeFeet) {
     const candidates = generateCandidates(analysis)
+    const scored = scorePlausibility(candidates, coords)
     return {
       status: 'GUESSED',
-      candidates,
+      candidates: scored,
       evidence: [
         'Coordinates appear to be projected (not in degree range)',
         `Bounding box: [${analysis.bbox.join(', ')}]`,
@@ -310,120 +316,4 @@ function determineCRS(analysis: ReturnType<typeof analyzeCoordinates>): CRSResul
     status: 'UNKNOWN',
     evidence: ['Could not determine coordinate type'],
   }
-}
-
-/**
- * Generate CRS candidates based on coordinate analysis
- */
-function generateCandidates(analysis: ReturnType<typeof analyzeCoordinates>): CRSCandidate[] {
-  const registry = new CRSRegistry()
-  const candidates: CRSCandidate[] = []
-
-  // Get all projected CRS and score them
-  const projectedCRS = registry.getByType('projected')
-
-  for (const crs of projectedCRS) {
-    const score = scoreCRS(crs, analysis)
-    if (score > 0) {
-      candidates.push({
-        epsg: crs.epsg,
-        name: crs.name,
-        score,
-        evidence: generateEvidence(crs, analysis),
-      })
-    }
-  }
-
-  // Sort by score descending and take top 5
-  candidates.sort((a, b) => b.score - a.score)
-  return candidates.slice(0, 5)
-}
-
-/**
- * Score a CRS based on how well it matches the coordinate analysis
- */
-function scoreCRS(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): number {
-  if (!crs) return 0
-
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  let score = 0
-
-  // Check if coordinates fall within CRS bounds
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    score += 40
-
-    // Centroid-based scoring: how close is the data centroid to the CRS center?
-    // This helps distinguish between CRS with overlapping bounds
-    const centroidScore = scoreCRSByCentroid(crs.epsg, analysis.centroid)
-    score += Math.round(centroidScore * 0.25) // Up to 25 points for centroid proximity
-
-    // Bonus for being well within bounds (not at edges)
-    const xRange = crsMaxX - crsMinX
-    const yRange = crsMaxY - crsMinY
-    const dataXRange = maxX - minX
-    const dataYRange = maxY - minY
-
-    if (dataXRange < xRange * 0.5 && dataYRange < yRange * 0.5) {
-      score += 10
-    }
-  }
-
-  // Check unit compatibility
-  if (analysis.looksLikeMeters && crs.unit === 'metre') {
-    score += 10
-  }
-  if (analysis.looksLikeFeet && crs.unit === 'foot') {
-    score += 10
-  }
-
-  // Common CRS bonus
-  const commonCRS = [27700, 32632, 32633, 25832, 25833, 2154, 3857]
-  if (commonCRS.includes(crs.epsg)) {
-    score += 5
-  }
-
-  return Math.min(score, 100)
-}
-
-/**
- * Generate human-readable evidence for a CRS candidate
- */
-function generateEvidence(
-  crs: ReturnType<typeof getCRSDefinition>,
-  analysis: ReturnType<typeof analyzeCoordinates>
-): string[] {
-  if (!crs) return []
-
-  const evidence: string[] = []
-
-  // Check bounds
-  const [minX, minY, maxX, maxY] = analysis.bbox
-  const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-  const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-  if (withinBounds) {
-    evidence.push(`Coordinates within ${crs.name} bounds`)
-  }
-
-  // Unit info
-  if (crs.unit === 'metre') {
-    evidence.push('Unit: metres')
-  } else if (crs.unit === 'foot') {
-    evidence.push('Unit: US survey feet')
-  }
-
-  // Region info
-  if (crs.region) {
-    evidence.push(`Region: ${crs.region}`)
-  }
-
-  return evidence
 }

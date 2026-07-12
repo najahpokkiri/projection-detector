@@ -6,8 +6,11 @@
  */
 
 import * as XLSX from 'xlsx'
-import type { ParseResult, CRSResult, CRSCandidate } from '@/types'
-import { getCRSDefinition, CRSRegistry, scoreCRSByCentroid } from '@/crs/registry'
+import type { ParseResult, CRSResult } from '@/types'
+import { getCRSDefinition } from '@/crs/registry'
+import { analyzeCoordinates } from '@/services/detection/coordinateAnalyzer'
+import { generateCandidates } from '@/services/detection/candidateGenerator'
+import { scorePlausibility } from '@/services/detection/transformPlausibility'
 
 /**
  * Column detection result
@@ -189,13 +192,15 @@ function determineCRS(coordinates: [number, number][]): CRSResult {
     }
   }
 
-  // Coordinates look projected - generate candidates
-  const candidates = generateCandidates(coordinates)
+  // Coordinates look projected - generate candidates using the shared generator
+  const analysis = analyzeCoordinates(coordinates)
+  const candidates = generateCandidates(analysis)
+  const scored = scorePlausibility(candidates, coordinates)
 
-  if (candidates.length > 0) {
+  if (scored.length > 0) {
     return {
       status: 'GUESSED',
-      candidates,
+      candidates: scored,
       evidence: [
         'Coordinates appear to be projected (meters/feet)',
         'Ranked candidates based on coordinate range analysis',
@@ -207,81 +212,6 @@ function determineCRS(coordinates: [number, number][]): CRSResult {
     status: 'UNKNOWN',
     evidence: ['Could not determine CRS from coordinate values'],
   }
-}
-
-/**
- * Generate CRS candidates for projected coordinates
- */
-function generateCandidates(coordinates: [number, number][]): CRSCandidate[] {
-  const registry = new CRSRegistry()
-  const candidates: CRSCandidate[] = []
-
-  // Calculate centroid and bounds
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity
-  let sumX = 0,
-    sumY = 0
-
-  for (const [x, y] of coordinates) {
-    minX = Math.min(minX, x)
-    minY = Math.min(minY, y)
-    maxX = Math.max(maxX, x)
-    maxY = Math.max(maxY, y)
-    sumX += x
-    sumY += y
-  }
-
-  const centroid: [number, number] = [sumX / coordinates.length, sumY / coordinates.length]
-
-  // Score projected CRS
-  const projectedCRS = registry.getByType('projected')
-
-  for (const crs of projectedCRS) {
-    const [crsMinX, crsMinY, crsMaxX, crsMaxY] = crs.bounds
-
-    // Check if bbox falls within CRS bounds
-    const withinBounds = minX >= crsMinX && maxX <= crsMaxX && minY >= crsMinY && maxY <= crsMaxY
-
-    if (withinBounds) {
-      let score = 40
-
-      // Centroid-based scoring
-      const centroidScore = scoreCRSByCentroid(crs.epsg, centroid)
-      score += Math.round(centroidScore * 0.25)
-
-      // Unit bonus
-      if (crs.unit === 'metre') {
-        score += 10
-      }
-
-      // Common CRS bonus
-      const commonCRS = [27700, 32632, 32633, 25832, 25833, 2154, 3857]
-      if (commonCRS.includes(crs.epsg)) {
-        score += 5
-      }
-
-      const evidence: string[] = [`Coordinates within ${crs.name} bounds`]
-      if (crs.unit === 'metre') {
-        evidence.push('Unit: metres')
-      }
-      if (crs.region) {
-        evidence.push(`Region: ${crs.region}`)
-      }
-
-      candidates.push({
-        epsg: crs.epsg,
-        name: crs.name,
-        score: Math.min(score, 100),
-        evidence,
-      })
-    }
-  }
-
-  // Sort by score and return top 5
-  candidates.sort((a, b) => b.score - a.score)
-  return candidates.slice(0, 5)
 }
 
 /**

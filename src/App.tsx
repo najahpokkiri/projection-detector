@@ -1,14 +1,21 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
+import { CoordinateInput } from '@/components/features/CoordinateInput'
+import { WktInput } from '@/components/features/WktInput'
 import { FAQ } from '@/components/features/FAQ'
 import { HowItWorks } from '@/components/features/HowItWorks'
 import { SupportedFormats } from '@/components/features/SupportedFormats'
 import { CRSDisplay } from '@/components/features/CRSDisplay'
 import { MapPreview } from '@/components/features/MapPreview'
 import { AxisSpatialCTA } from '@/components/features/AxisSpatialCTA'
+import { AiExplain } from '@/components/features/AiExplain'
+import { FeedbackPanel } from '@/components/features/FeedbackPanel'
+import { ResultFeedback } from '@/components/features/ResultFeedback'
+import { GeoLibreShare } from '@/components/features/GeoLibreShare'
+import { LocationHint } from '@/components/features/LocationHint'
 import { Toast } from '@/components/common/Toast'
 import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
 import {
@@ -22,6 +29,9 @@ import {
 } from '@/services/exportService'
 import { getCRSDefinition } from '@/crs/registry'
 import type { CRSCandidate } from '@/types'
+import { track } from '@/services/tracking'
+import { getSampleDatasets } from '@/services/sampleDatasets'
+import { initWebMCP } from '@/services/webmcp'
 
 // Icons as components
 const CopyIcon = () => (
@@ -73,12 +83,16 @@ function App() {
     fileName,
     selectedCandidate,
     parseFile,
+    parseCoordinates,
     selectCandidate,
     reset,
+    setRegionHint,
+    regionHint,
   } = useFileParser()
 
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [toastType, setToastType] = useState<'success' | 'error'>('success')
+  const [inputMode, setInputMode] = useState<'upload' | 'coordinates' | 'wkt'>('upload')
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToastMessage(null) // Reset to trigger new toast
@@ -88,8 +102,18 @@ function App() {
     }, 10)
   }
 
+  useEffect(() => {
+    track.toolView()
+  }, [])
+
+  useEffect(() => {
+    initWebMCP()
+  }, [])
+
   const handleFileSelect = useCallback(
     async (file: File) => {
+      track.fileSelected(file)
+      track.sampleStarted()
       await parseFile(file)
     },
     [parseFile]
@@ -97,9 +121,10 @@ function App() {
 
   const handleSelectCandidate = useCallback(
     (candidate: CRSCandidate) => {
+      track.candidateSelected(result?.crs.status)
       selectCandidate(candidate)
     },
-    [selectCandidate]
+    [selectCandidate, result]
   )
 
   const handleCopyWKT = useCallback(async () => {
@@ -134,6 +159,7 @@ function App() {
       const epsg = result.crs.epsg ?? selectedCandidate?.epsg
       if (wkt) {
         downloadPrjFile(wkt, epsg)
+        track.exportPrj()
         showToast('Downloaded .prj file')
       }
     }
@@ -151,6 +177,7 @@ function App() {
       const epsg = result.crs.epsg ?? selectedCandidate?.epsg
       if (epsg) {
         const success = downloadGeoJSON(result, fileName, epsg)
+        if (success) track.exportCorrectedFile()
         showToast(
           success ? `Reprojected from EPSG:${epsg} → WGS84 and downloaded` : 'Failed to export',
           success ? 'success' : 'error'
@@ -181,6 +208,10 @@ function App() {
   const displayEpsg = result?.crs.epsg ?? selectedCandidate?.epsg
   const displayCRS = displayEpsg ? getCRSDefinition(displayEpsg) : undefined
 
+  useEffect(() => {
+    if (previewFeatures) track.mapVerified()
+  }, [previewFeatures])
+
   return (
     <div className="min-h-screen">
       {/* Header - Precision Grid Design */}
@@ -200,7 +231,7 @@ function App() {
                   Projection Finder
                 </h1>
                 <p className="font-mono text-sm text-slate-500">
-                  Detect & fix wrong CRS in Shapefiles, GeoTIFFs & GeoJSON{' '}
+                  Find the likely CRS — even when metadata is missing or wrong{' '}
                   <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600">
                     in-browser
                   </span>
@@ -244,17 +275,141 @@ function App() {
       <main className="mx-auto max-w-7xl px-6 py-8">
         {!result ? (
           <div className="animate-fade-in">
-            <FileDropzone
-              onFileSelect={handleFileSelect}
-              isLoading={isLoading}
-              error={error ?? undefined}
-            />
+            {/* Hero positioning */}
+            <div className="mb-6 text-center">
+              <h1 className="font-display mb-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Find the likely coordinate system — even when metadata is{' '}
+                <span className="text-blue-600">missing, incomplete or wrong</span>
+              </h1>
+              <p className="mx-auto max-w-2xl text-sm text-slate-500 sm:text-base">
+                Other tools read an existing CRS. Projection Finder analyzes coordinate ranges, file
+                metadata and geographic plausibility to rank the most likely CRS candidates.
+              </p>
+            </div>
+
+            {/* Input mode tabs */}
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setInputMode('upload')}
+                aria-pressed={inputMode === 'upload'}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${inputMode === 'upload' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                  />
+                </svg>
+                Upload File
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('coordinates')}
+                aria-pressed={inputMode === 'coordinates'}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${inputMode === 'coordinates' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4.5 7.5h15m-15 4.5h15m-15 4.5h9"
+                  />
+                </svg>
+                Paste coordinates
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('wkt')}
+                aria-pressed={inputMode === 'wkt'}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${inputMode === 'wkt' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M17.25 6.75L22.5 12l-5.25 5.25m0-10.5h-13.5v10.5h13.5V6.75z"
+                  />
+                </svg>
+                Paste WKT
+              </button>
+            </div>
+
+            {inputMode === 'upload' ? (
+              <>
+                <div className="mb-4 flex justify-center">
+                  <LocationHint value={regionHint} onChange={setRegionHint} disabled={isLoading} />
+                </div>
+                <FileDropzone
+                  onFileSelect={handleFileSelect}
+                  isLoading={isLoading}
+                  error={error ?? undefined}
+                />
+                {!isLoading && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-center text-sm text-slate-500">Or try an example:</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {getSampleDatasets().map((sample) => (
+                        <button
+                          key={sample.label}
+                          onClick={() => handleFileSelect(sample.file)}
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+                        >
+                          {sample.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : inputMode === 'coordinates' ? (
+              <>
+                <div className="mb-4 flex justify-center">
+                  <LocationHint value={regionHint} onChange={setRegionHint} disabled={isLoading} />
+                </div>
+                <CoordinateInput
+                  onAnalyze={parseCoordinates}
+                  isLoading={isLoading}
+                  error={error}
+                  onToast={showToast}
+                />
+              </>
+            ) : (
+              <div className="card rounded-xl p-6">
+                <h3 className="font-display mb-2 text-lg tracking-tight text-slate-800">
+                  Identify CRS from WKT
+                </h3>
+                <p className="mb-4 text-sm text-slate-500">
+                  Paste a WKT, PROJ, or PROJJSON string to identify its EPSG code.
+                </p>
+                <WktInput onToast={showToast} />
+              </div>
+            )}
             <HowItWorks />
             <SupportedFormats />
             <FAQ />
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {/* File Info Bar */}
             <div className="animate-fade-in card rounded-xl px-6 py-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -340,11 +495,29 @@ function App() {
                     CRS Detection
                   </h3>
                 </div>
+                {/* Primary result — first thing the user sees */}
                 <CRSDisplay
                   result={result.crs}
                   selectedCandidate={selectedCandidate ?? undefined}
                   onSelectCandidate={handleSelectCandidate}
                 />
+                {/* Subtle inline feedback — present but not visually heavy */}
+                <ResultFeedback status={result.crs.status} onToast={showToast} />
+                {/* Divider separating primary result from secondary actions */}
+                <div className="mt-5 border-t border-slate-100" />
+                {/* Secondary actions — side by side, not competing with the main result */}
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <AiExplain
+                    result={result}
+                    selectedCandidate={selectedCandidate ?? undefined}
+                    onToast={showToast}
+                  />
+                  <GeoLibreShare
+                    result={result}
+                    selectedCandidate={selectedCandidate ?? undefined}
+                    onToast={showToast}
+                  />
+                </div>
               </div>
 
               {/* Map Preview */}
@@ -415,64 +588,71 @@ function App() {
                 <h3 className="font-display text-lg tracking-tight text-slate-800">Export</h3>
               </div>
 
-              <div className="flex flex-wrap gap-3">
-                <button
-                  onClick={handleCopyWKT}
-                  disabled={!getWKT(result, selectedCandidate ?? undefined)}
-                  className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <CopyIcon />
-                  Copy WKT
-                </button>
-
-                <button
-                  onClick={handleCopyProj4}
-                  disabled={!getProj4(result, selectedCandidate ?? undefined)}
-                  className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <CopyIcon />
-                  Copy PROJ4
-                </button>
-
-                <button
-                  onClick={handleDownloadPrj}
-                  disabled={!getWKT(result, selectedCandidate ?? undefined)}
-                  className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <DownloadIcon />
-                  Download .prj
-                </button>
-
-                <button
-                  onClick={handleDownloadReport}
-                  className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
-                >
-                  <DocumentIcon />
-                  Download Report
-                </button>
-
-                {result.features && (result.crs.epsg || selectedCandidate?.epsg) && (
+              <div className="space-y-4">
+                {/* Primary: copy & download CRS definitions */}
+                <div className="flex flex-wrap gap-3">
                   <button
-                    onClick={handleDownloadGeoJSON}
-                    className="btn-primary inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-500/20 transition-all hover:shadow-lg hover:shadow-blue-500/30"
-                    title="Transform coordinates and download as WGS84 GeoJSON"
+                    onClick={handleCopyWKT}
+                    disabled={!getWKT(result, selectedCandidate ?? undefined)}
+                    className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <svg
-                      className="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
-                      />
-                    </svg>
-                    Reproject to WGS84
+                    <CopyIcon />
+                    Copy WKT
                   </button>
-                )}
+
+                  <button
+                    onClick={handleCopyProj4}
+                    disabled={!getProj4(result, selectedCandidate ?? undefined)}
+                    className="btn-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <CopyIcon />
+                    Copy PROJ4
+                  </button>
+
+                  <button
+                    onClick={handleDownloadPrj}
+                    disabled={!getWKT(result, selectedCandidate ?? undefined)}
+                    className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <DownloadIcon />
+                    Download .prj
+                  </button>
+                </div>
+
+                {/* Secondary: reproject (transforms coordinates) + report */}
+                <div className="flex flex-wrap items-center gap-3">
+                  {result.features && (result.crs.epsg || selectedCandidate?.epsg) && (
+                    <button
+                      onClick={handleDownloadGeoJSON}
+                      className="btn-primary inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-500/20 transition-all hover:shadow-lg hover:shadow-blue-500/30"
+                      title="Transform coordinates and download as WGS84 GeoJSON"
+                    >
+                      <svg
+                        className="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={1.5}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
+                        />
+                      </svg>
+                      Reproject to WGS84
+                    </button>
+                  )}
+
+                  <button
+                    onClick={handleDownloadReport}
+                    className="btn-secondary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
+                  >
+                    <DocumentIcon />
+                    Download Report
+                  </button>
+                </div>
+
                 {result.format === 'geotiff' && (
                   <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 ring-1 ring-amber-200">
                     <svg
@@ -494,20 +674,29 @@ function App() {
                     </span>
                   </div>
                 )}
-              </div>
 
-              {/* WKT Preview */}
-              {(result.crs.wkt ||
-                (selectedCandidate && getCRSDefinition(selectedCandidate.epsg)?.wkt)) && (
-                <div className="mt-6">
-                  <p className="mb-3 font-mono text-xs uppercase tracking-wider text-slate-500">
-                    WKT Definition
-                  </p>
-                  <pre className="max-h-32 overflow-auto rounded-lg bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-600 ring-1 ring-slate-200">
-                    {getWKT(result, selectedCandidate ?? undefined)}
-                  </pre>
-                </div>
-              )}
+                {/* Collapsible WKT Definition — hidden by default to reduce clutter */}
+                {(result.crs.wkt ||
+                  (selectedCandidate && getCRSDefinition(selectedCandidate.epsg)?.wkt)) && (
+                  <details className="group rounded-lg bg-slate-50 ring-1 ring-slate-200">
+                    <summary className="flex cursor-pointer items-center justify-between px-4 py-3 font-mono text-xs uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700">
+                      WKT Definition
+                      <svg
+                        className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-90"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={1.5}
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </summary>
+                    <pre className="max-h-32 overflow-auto border-t border-slate-200 px-4 py-3 font-mono text-xs leading-relaxed text-slate-600">
+                      {getWKT(result, selectedCandidate ?? undefined)}
+                    </pre>
+                  </details>
+                )}
+              </div>
             </div>
 
             {/* Axis Spatial CTA */}
@@ -539,7 +728,7 @@ function App() {
               >
                 Axis Spatial
               </a>{' '}
-              — Geospatial consultancy for automation & data pipelines
+              — The agentic layer for geospatial teams
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
               <a
@@ -570,6 +759,7 @@ function App() {
           </div>
         </div>
       </footer>
+      <FeedbackPanel status={result?.crs.status} onToast={showToast} />
       <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage(null)} />
       <Analytics />
       {import.meta.env.PROD && <SpeedInsights />}

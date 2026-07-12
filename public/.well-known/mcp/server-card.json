@@ -1,0 +1,17 @@
+{
+  "serverInfo": {
+    "name": "projectionfinder-api",
+    "version": "1.0.0",
+    "title": "Projection Finder API"
+  },
+  "transport": {
+    "type": "https",
+    "endpoint": "https://api.projectionfinder.com/mcp"
+  },
+  "capabilities": {
+    "tools": true,
+    "resources": false,
+    "prompts": false
+  },
+  "description": "Detect coordinate reference systems from geospatial files, WKT strings, and coordinate samples"
+}

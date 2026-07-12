@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary Meta Tags -->
+  <title>API Documentation — Projection Finder</title>
+  <meta name="title" content="API Documentation — Projection Finder">
+  <meta name="description" content="Reference documentation for the Projection Finder API: feedback, analytics events, project sharing, and AI CRS narration. Includes rate limits, curl examples, and request/response shapes.">
+  <meta name="keywords" content="Projection Finder API, CRS API, GIS API documentation, feedback API, analytics events, project sharing, AI CRS narration">
+  <meta name="author" content="Axis Spatial">
+  <meta name="robots" content="index, follow">
+
+  <!-- Canonical URL -->
+  <link rel="canonical" href="https://www.projectionfinder.com/docs/api/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.projectionfinder.com/docs/api/">
+  <meta property="og:title" content="API Documentation — Projection Finder">
+  <meta property="og:description" content="Reference documentation for the Projection Finder API: feedback, analytics events, project sharing, and AI CRS narration.">
+  <meta property="og:image" content="https://www.projectionfinder.com/og-image.png">
+  <meta property="og:site_name" content="Projection Finder">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#2563eb">
+
+  <!-- Single source of truth: shared blog styles -->
+  <link rel="stylesheet" href="/blog/blog-styles.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="/" class="logo">
+        <div class="logo-icon">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="8" />
+            <line x1="12" y1="2" x2="12" y2="6" />
+            <line x1="12" y1="18" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="6" y2="12" />
+            <line x1="18" y1="12" x2="22" y2="12" />
+          </svg>
+        </div>
+        <span class="logo-text">Projection Finder</span>
+      </a>
+      <a href="/" class="cta-btn">Use the Tool</a>
+    </div>
+  </header>
+
+  <article>
+    <div class="container">
+      <nav class="breadcrumb">
+        <a href="/">Home</a> / <a href="/docs/api/">API Docs</a>
+      </nav>
+
+      <h1>Projection Finder API Documentation</h1>
+
+      <p class="quick-answer">The Projection Finder API is a companion service at <code>https://api.projectionfinder.com</code>. It supports user feedback storage, privacy-safe analytics events, shareable project links, and AI narration of CRS detection results. The API is currently open (no authentication required) and rate-limited per IP. An OpenAPI 3.0 specification and a machine-readable linkset catalog are available for agent discovery.</p>
+
+      <div class="meta">
+        <span>Base URL: <code>https://api.projectionfinder.com</code></span>
+        <span>Spec: <a href="https://api.projectionfinder.com/openapi.json">openapi.json</a></span>
+        <span>Auth: <a href="/auth.md">auth.md</a></span>
+      </div>
+
+      <div class="toc">
+        <h4>Endpoints</h4>
+        <ol>
+          <li><a href="#health">GET /health — Health Check</a></li>
+          <li><a href="#feedback">POST /feedback — Store Feedback</a></li>
+          <li><a href="#feedback-stats">GET /feedback/stats — Feedback Statistics</a></li>
+          <li><a href="#events">POST /events — Log Event</a></li>
+          <li><a href="#events-stats">GET /events/stats — Event Statistics</a></li>
+          <li><a href="#project">POST /project — Share Project</a></li>
+          <li><a href="#get-project">GET /p/:id — Retrieve Project</a></li>
+          <li><a href="#ai-explain">POST /ai/explain — AI CRS Narration</a></li>
+          <li><a href="#rate-limits">Rate Limits</a></li>
+          <li><a href="#discovery">Agent Discovery</a></li>
+        </ol>
+      </div>
+
+      <h2 id="health">1. GET /health — Health Check</h2>
+
+      <p>Liveness probe. Returns the server timestamp and the configured default AI model. Not rate-limited.</p>
+
+      <h3>Example Request</h3>
+      <pre><code>curl https://api.projectionfinder.com/health</code></pre>
+
+      <h3>Response (200)</h3>
+      <pre><code>{
+  "ok": true,
+  "ts": 1718000000000,
+  "model": "@cf/zai-org/glm-4.7-flash"
+}</code></pre>
+
+      <h2 id="feedback">2. POST /feedback — Store Feedback</h2>
+
+      <p>Stores a user feedback entry in D1. The <code>rating</code> field is required and must be an integer between 1 and 5. Rate-limited to 10 requests per hour per IP.</p>
+
+      <h3>Request Body</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Type</th>
+            <th>Required</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>rating</code></td>
+            <td>integer</td>
+            <td>Yes</td>
+            <td>1–5</td>
+          </tr>
+          <tr>
+            <td><code>category</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 40 chars. Default: <code>general</code></td>
+          </tr>
+          <tr>
+            <td><code>message</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 4000 chars</td>
+          </tr>
+          <tr>
+            <td><code>email</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 320 chars, validated as email</td>
+          </tr>
+          <tr>
+            <td><code>status</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 20 chars (found, guessed, unknown)</td>
+          </tr>
+          <tr>
+            <td><code>userAgent</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 200 chars</td>
+          </tr>
+          <tr>
+            <td><code>source</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 20 chars. Default: <code>panel</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Request</h3>
+      <pre><code>curl -X POST https://api.projectionfinder.com/feedback \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rating": 5,
+    "category": "general",
+    "message": "Detected my UTM zone instantly.",
+    "status": "found"
+  }'</code></pre>
+
+      <h3>Response (201)</h3>
+      <pre><code>{
+  "ok": true,
+  "id": "9b3e1a2c-7f4d-4b1e-8a9c-0f1e2d3b4a5c"
+}</code></pre>
+
+      <h3>Error Responses</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Error code</th>
+            <th>Cause</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_json</code></td>
+            <td>Body is not valid JSON</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_rating</code></td>
+            <td>Rating missing or not 1–5</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_email</code></td>
+            <td>Email fails format check</td>
+          </tr>
+          <tr>
+            <td>429</td>
+            <td><code>rate_limited</code></td>
+            <td>More than 10 per hour from this IP</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="feedback-stats">3. GET /feedback/stats — Feedback Statistics</h2>
+
+      <p>Returns aggregate feedback counts, average rating, and a breakdown by category. Not rate-limited.</p>
+
+      <h3>Example Request</h3>
+      <pre><code>curl https://api.projectionfinder.com/feedback/stats</code></pre>
+
+      <h3>Response (200)</h3>
+      <pre><code>{
+  "ok": true,
+  "total": 128,
+  "by_category": [
+    { "category": "general", "count": 90 },
+    { "category": "bug", "count": 38 }
+  ],
+  "avg_rating": 4.3,
+  "last_7_days": 22
+}</code></pre>
+
+      <h2 id="events">4. POST /events — Log Event</h2>
+
+      <p>Records a privacy-safe analytics event to D1. <strong>No filenames, no coordinates, no PII</strong> are stored. The <code>event</code> field is required and must be one of the allowed event names. Rate-limited to 120 requests per hour per IP.</p>
+
+      <h3>Allowed Event Names</h3>
+      <p><code>tool_view</code>, <code>sample_started</code>, <code>file_selected</code>, <code>parse_success</code>, <code>parse_error</code>, <code>crs_found</code>, <code>crs_guessed</code>, <code>crs_unknown</code>, <code>candidate_viewed</code>, <code>candidate_selected</code>, <code>map_verified</code>, <code>export_prj</code>, <code>export_corrected_file</code>, <code>feedback_correct</code>, <code>feedback_wrong</code>, <code>ai_explain</code>, <code>geolibre_share</code></p>
+
+      <h3>Request Body</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Type</th>
+            <th>Required</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>event</code></td>
+            <td>string</td>
+            <td>Yes</td>
+            <td>Must be in the allowed list above</td>
+          </tr>
+          <tr>
+            <td><code>file_type</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 20 chars (shapefile, geojson, geotiff, csv, xlsx)</td>
+          </tr>
+          <tr>
+            <td><code>file_size_bucket</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 20 chars</td>
+          </tr>
+          <tr>
+            <td><code>crs_status</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 20 chars (found, guessed, unknown)</td>
+          </tr>
+          <tr>
+            <td><code>crs_epsg</code></td>
+            <td>integer</td>
+            <td>No</td>
+            <td>Detected EPSG code, nullable</td>
+          </tr>
+          <tr>
+            <td><code>candidate_count</code></td>
+            <td>integer</td>
+            <td>No</td>
+            <td>Nullable</td>
+          </tr>
+          <tr>
+            <td><code>error_code</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 40 chars</td>
+          </tr>
+          <tr>
+            <td><code>session_id</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 80 chars, anonymous session id</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Request</h3>
+      <pre><code>curl -X POST https://api.projectionfinder.com/events \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event": "crs_found",
+    "file_type": "shapefile",
+    "crs_status": "found",
+    "crs_epsg": 32610,
+    "candidate_count": 3,
+    "session_id": "sess_abc123"
+  }'</code></pre>
+
+      <h3>Response (201)</h3>
+      <pre><code>{
+  "ok": true,
+  "id": "c4d5e6f7-8a9b-0c1d-2e3f-4a5b6c7d8e9f"
+}</code></pre>
+
+      <div class="info-box">
+        <p><strong>Privacy:</strong> Events store only safe metadata. Country is derived from Cloudflare request data; device is classified as mobile or desktop from the user agent. Filenames and coordinates are never sent.</p>
+      </div>
+
+      <h3>Error Responses</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Error code</th>
+            <th>Cause</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_json</code></td>
+            <td>Body is not valid JSON</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_event</code></td>
+            <td>Event name not in the allowed list</td>
+          </tr>
+          <tr>
+            <td>429</td>
+            <td><code>rate_limited</code></td>
+            <td>More than 120 per hour from this IP</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="events-stats">5. GET /events/stats — Event Statistics</h2>
+
+      <p>Returns aggregate event counts broken down by event name, file type, and CRS status. Not rate-limited.</p>
+
+      <h3>Example Request</h3>
+      <pre><code>curl https://api.projectionfinder.com/events/stats</code></pre>
+
+      <h3>Response (200)</h3>
+      <pre><code>{
+  "ok": true,
+  "total": 5420,
+  "by_event": [
+    { "event": "tool_view", "count": 2100 },
+    { "event": "crs_found", "count": 980 }
+  ],
+  "by_file_type": [
+    { "file_type": "shapefile", "count": 1200 },
+    { "file_type": "geojson", "count": 640 }
+  ],
+  "by_crs_status": [
+    { "crs_status": "found", "count": 1800 },
+    { "crs_status": "guessed", "count": 410 }
+  ],
+  "last_7_days": 730
+}</code></pre>
+
+      <h2 id="project">6. POST /project — Share Project</h2>
+
+      <p>Stores a <code>.geolibre.json</code> project in R2 and returns a share URL on this Worker plus a GeoLibre web deep link. The body must be a raw JSON object (not an array or primitive). Maximum size 5 MB. Rate-limited to 30 requests per hour per IP.</p>
+
+      <h3>Example Request</h3>
+      <pre><code>curl -X POST https://api.projectionfinder.com/project \
+  -H "Content-Type: application/json" \
+  --data-binary @my-project.geolibre.json</code></pre>
+
+      <h3>Response (201)</h3>
+      <pre><code>{
+  "ok": true,
+  "id": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+  "url": "https://api.projectionfinder.com/p/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+  "geolibre_url": "https://web.geolibre.app/?url=https%3A%2F%2Fapi.projectionfinder.com%2Fp%2F1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d&layout=compact"
+}</code></pre>
+
+      <div class="info-box">
+        <p><strong>Lifecycle:</strong> R2 has no per-object TTL. Projects are purged by a bucket lifecycle rule configured to delete objects older than 30 days (2,592,000 seconds).</p>
+      </div>
+
+      <h3>Error Responses</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Error code</th>
+            <th>Cause</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_body</code></td>
+            <td>Could not read request body</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_size</code></td>
+            <td>Empty body or larger than 5 MB</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_json</code></td>
+            <td>Body is not valid JSON</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_project_shape</code></td>
+            <td>JSON is not an object</td>
+          </tr>
+          <tr>
+            <td>429</td>
+            <td><code>rate_limited</code></td>
+            <td>More than 30 per hour from this IP</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="get-project">7. GET /p/:id — Retrieve Project</h2>
+
+      <p>Serves a stored <code>.geolibre.json</code> project with permissive CORS (<code>access-control-allow-origin: *</code>) so it can be loaded by <code>web.geolibre.app</code>. Cached for 1 hour.</p>
+
+      <h3>Path Parameter</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Pattern</th>
+            <th>Required</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>id</code></td>
+            <td>string</td>
+            <td><code>^[a-f0-9-]{30,}$</code></td>
+            <td>Yes</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Request</h3>
+      <pre><code>curl https://api.projectionfinder.com/p/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d</code></pre>
+
+      <h3>Response (200)</h3>
+      <p>Returns the stored project JSON exactly as uploaded, with <code>Content-Type: application/json</code> and <code>Cache-Control: public, max-age=3600</code>.</p>
+
+      <h3>Error Responses</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Error code</th>
+            <th>Cause</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_id</code></td>
+            <td>Id missing or fails the pattern check</td>
+          </tr>
+          <tr>
+            <td>404</td>
+            <td><code>not_found</code></td>
+            <td>No project stored under that id</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="ai-explain">8. POST /ai/explain — AI CRS Narration</h2>
+
+      <p>Narrates a CRS detection result using Workers AI. The <strong>deterministic detector in the SPA owns CRS truth</strong>; the AI only explains. Raw geometry is never sent — the SPA sends a redacted summary. Rate-limited to 60 requests per hour per IP.</p>
+
+      <h3>Request Body</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Type</th>
+            <th>Required</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>context</code></td>
+            <td>object</td>
+            <td>Yes</td>
+            <td>Redacted detector context (no raw geometry). Serialised and capped at 6000 chars.</td>
+          </tr>
+          <tr>
+            <td><code>question</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 500 chars. Default: "Explain what this CRS result means in plain language."</td>
+          </tr>
+          <tr>
+            <td><code>model</code></td>
+            <td>string</td>
+            <td>No</td>
+            <td>Max 80 chars. Allowed: <code>@cf/zai-org/glm-4.7-flash</code>, <code>@cf/moonshotai/kimi-k2.6</code>, <code>@cf/meta/llama-3.1-8b-instruct</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Request</h3>
+      <pre><code>curl -X POST https://api.projectionfinder.com/ai/explain \
+  -H "Content-Type: application/json" \
+  -d '{
+    "context": {
+      "status": "found",
+      "epsg": 32610,
+      "name": "WGS 84 / UTM zone 10N",
+      "file_type": "shapefile",
+      "confidence": 0.97
+    },
+    "question": "Explain what this CRS result means in plain language."
+  }'</code></pre>
+
+      <h3>Response (200)</h3>
+      <pre><code>{
+  "ok": true,
+  "explanation": "Your shapefile uses UTM zone 10N on the WGS 84 datum (EPSG:32610), which covers the western coast of North America around 120-126 degrees west. The detector found this with high confidence, so the projection is reliable.",
+  "model": "@cf/zai-org/glm-4.7-flash"
+}</code></pre>
+
+      <div class="info-box warning">
+        <p><strong>Guardrail:</strong> The AI must never invent, guess, or override an EPSG code, candidate, or score. It must never claim certainty when the detector status is <code>GUESSED</code> or <code>UNKNOWN</code>. Explanations are 2-4 short sentences in British English.</p>
+      </div>
+
+      <h3>Error Responses</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Error code</th>
+            <th>Cause</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_json</code></td>
+            <td>Body is not valid JSON</td>
+          </tr>
+          <tr>
+            <td>400</td>
+            <td><code>invalid_context</code></td>
+            <td>Context is missing or not an object</td>
+          </tr>
+          <tr>
+            <td>429</td>
+            <td><code>rate_limited</code></td>
+            <td>More than 60 per hour from this IP</td>
+          </tr>
+          <tr>
+            <td>502</td>
+            <td><code>ai_empty</code></td>
+            <td>AI returned an empty response</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="rate-limits">Rate Limits</h2>
+
+      <p>All mutating (<code>POST</code>) endpoints are rate-limited per IP address, per hour. Read endpoints (<code>GET</code>) are not rate-limited.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Endpoint</th>
+            <th>Method</th>
+            <th>Limit (per hour per IP)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>/feedback</code></td>
+            <td>POST</td>
+            <td>10</td>
+          </tr>
+          <tr>
+            <td><code>/events</code></td>
+            <td>POST</td>
+            <td>120</td>
+          </tr>
+          <tr>
+            <td><code>/project</code></td>
+            <td>POST</td>
+            <td>30</td>
+          </tr>
+          <tr>
+            <td><code>/ai/explain</code></td>
+            <td>POST</td>
+            <td>60</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>When a rate limit is exceeded the API responds with HTTP <code>429</code>:</p>
+      <pre><code>{
+  "ok": false,
+  "error": "rate_limited",
+  "retry_after": 3600
+}</code></pre>
+
+      <h2 id="discovery">Agent Discovery</h2>
+
+      <p>The API publishes machine-readable discovery documents so agents and automated clients can locate and understand the service without human configuration.</p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Document</th>
+            <th>URL</th>
+            <th>Format</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>API Catalog (RFC 9727)</td>
+            <td><code>https://api.projectionfinder.com/.well-known/api-catalog</code></td>
+            <td><code>application/linkset+json</code></td>
+          </tr>
+          <tr>
+            <td>OpenAPI Specification</td>
+            <td><code>https://api.projectionfinder.com/openapi.json</code></td>
+            <td>OpenAPI 3.0</td>
+          </tr>
+          <tr>
+            <td>OAuth Authorization Server Metadata</td>
+            <td><code>https://api.projectionfinder.com/.well-known/oauth-authorization-server</code></td>
+            <td>JSON</td>
+          </tr>
+          <tr>
+            <td>OAuth Protected Resource Metadata</td>
+            <td><code>https://api.projectionfinder.com/.well-known/oauth-protected-resource</code></td>
+            <td>JSON</td>
+          </tr>
+          <tr>
+            <td>MCP Server Card (SEP-1649)</td>
+            <td><code>https://api.projectionfinder.com/.well-known/mcp/server-card.json</code></td>
+            <td>JSON</td>
+          </tr>
+          <tr>
+            <td>Agent Skills Index</td>
+            <td><code>https://api.projectionfinder.com/.well-known/agent-skills/index.json</code></td>
+            <td>JSON</td>
+          </tr>
+          <tr>
+            <td>LLMs.txt</td>
+            <td><code>https://www.projectionfinder.com/.well-known/llms.txt</code></td>
+            <td>Text</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="info-box">
+        <p><strong>Authentication:</strong> The API is currently open. For credentials, higher rate limits, or the planned OAuth2 <code>client_credentials</code> flow, see the <a href="/auth.md">authentication guide</a> or email <a href="mailto:najah@axisspatial.com">najah@axisspatial.com</a>.</p>
+      </div>
+
+      <div class="cta-box">
+        <h3>Try Projection Finder</h3>
+        <p>Detect, verify, and fix CRS problems in your GIS files — 100% in your browser, files never leave your device.</p>
+        <a href="/" class="btn">Open Projection Finder</a>
+      </div>
+
+    </div>
+  </article>
+
+  <footer>
+    <div class="footer-inner">
+      <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=docs&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">
+        <img src="/axis-spatial-logo-banner.png" alt="Axis Spatial" class="footer-logo">
+      </a>
+      <p>A free tool by <a href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=docs&utm_campaign=free_tool_funnel" target="_blank" rel="noopener">Axis Spatial</a></p>
+      <p class="copyright">&copy; 2025 Projection Finder</p>
+    </div>
+  </footer>
+</body>
+</html>
