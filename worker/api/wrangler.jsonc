@@ -4,8 +4,28 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-01-01",
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true,
+      "destinations": ["cloudflare"]
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "destinations": ["cloudflare"]
+    }
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "projectionfinder_api_analytics"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

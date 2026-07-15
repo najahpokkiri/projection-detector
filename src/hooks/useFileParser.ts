@@ -87,8 +87,8 @@ export function useFileParser(): UseFileParserReturn {
 
       try {
         const raw = await processFile(file)
-        track.parseSuccess()
-        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length)
+        track.parseSuccess('file')
+        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length, 'file')
 
         const { result, selected } = applyHint(raw, regionHint)
         setState({
@@ -121,8 +121,8 @@ export function useFileParser(): UseFileParserReturn {
 
       try {
         const raw = processCoordinateInput(input)
-        track.parseSuccess()
-        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length)
+        track.parseSuccess('coordinates')
+        track.crsResult(raw.crs.status, raw.crs.epsg, raw.crs.candidates?.length, 'coordinates')
 
         const { result, selected } = applyHint(raw, regionHint)
         setState({

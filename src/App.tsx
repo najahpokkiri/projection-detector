@@ -121,7 +121,15 @@ function App() {
 
   const handleSelectCandidate = useCallback(
     (candidate: CRSCandidate) => {
-      track.candidateSelected(result?.crs.status)
+      const candidates = result?.crs.candidates ?? []
+      const rank = candidates.findIndex((item) => item.epsg === candidate.epsg) + 1
+      const topScore = candidates[0]?.score ?? candidate.score
+      track.candidateSelected(
+        result?.crs.status,
+        candidate.epsg,
+        rank || undefined,
+        topScore - candidate.score
+      )
       selectCandidate(candidate)
     },
     [selectCandidate, result]

@@ -5,6 +5,8 @@
 **Live:** Vercel `www.projectionfinder.com` · Cloudflare Worker API `api.projectionfinder.com`
 **GBrain:** `docs/product-foundry/products/projectionfinder-pro` (source `axis-product`)
 
+**Analytics/growth execution plan:** [`ANALYTICS_GROWTH_ROADMAP_2026-07-15.md`](ANALYTICS_GROWTH_ROADMAP_2026-07-15.md) · [`../TODO.md`](../TODO.md)
+
 This document is the durable plan, decision log, and handoff for extending Projection Finder into the Product Foundry's first product. It exists in git and in GBrain so any agent can resume work without re-deriving context.
 
 ---
@@ -24,7 +26,7 @@ This document is the durable plan, decision log, and handoff for extending Proje
 - Transform + map preview: proj4js → WGS84, Leaflet render (max 500 features).
 - Exports: copy WKT/PROJ4, download `.prj`, "Reproject to WGS84" (vectors), case-report JSON.
 - SEO/GEO: llms.txt, FAQ + SoftwareApplication + FAQPage schema, sitemap, IndexNow, AI-crawler robots.
-- 418 tests pass (`npm run validate`).
+- 419 tests pass (`npm run validate`).
 
 **Known gaps (from SEO_IMPLEMENTATION.md / PRD):**
 - Candidate generation lives inside `shapefileParser.ts` only — not shared with other parsers.
@@ -105,6 +107,11 @@ export CLOUDFLARE_ACCOUNT_ID="273beb17528520d93846cfb8a765b5fa"
 ### Phase 5 — Foundry alignment / ops
 - Staging + production Cloudflare environments for the Worker.
 - Per-product budget alerts via AI Gateway analytics.
+
+### Phase 6 — Analytics, growth, and SEO feedback loop
+- Execute the dated Cloudflare/D1/Analytics Engine instrumentation plan.
+- Turn observed product intent into measured SEO hypotheses, not unvalidated content volume.
+- See `docs/ANALYTICS_GROWTH_ROADMAP_2026-07-15.md` and root `TODO.md` for dated work and acceptance gates.
 
 ---
 

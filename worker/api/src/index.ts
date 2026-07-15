@@ -4,7 +4,7 @@
  * Endpoints:
  *   POST /feedback      -> store user feedback in D1 (rate-limited)
  *   GET  /feedback/stats -> aggregate feedback stats from D1
- *   POST /events        -> log a privacy-safe funnel event to D1 (rate-limited)
+ *   POST /events        -> log a structured product funnel event to D1 (rate-limited)
  *   GET  /events/stats  -> aggregate event funnel stats from D1
  *   POST /project       -> store a .geolibre.json project in R2, return share URL
  *   GET  /p/:id         -> serve stored project with permissive CORS (for web.geolibre.app)
@@ -14,132 +14,219 @@
  * Guardrails:
  *   - AI is narration only. The deterministic candidate generator in the SPA owns CRS truth.
  *   - Raw geometry is never sent to the model; the SPA sends a redacted summary.
- *   - Events track safe metadata only — no filenames, no coordinates, no PII.
+ *   - Product events include rich structured context; raw uploads remain browser-only.
  *   - All writes are rate-limited per IP.
  */
 
 export interface Env {
-  FEEDBACK: KVNamespace;
-  DB: D1Database;
-  PROJECTS: R2Bucket;
-  AI: Ai;
-  ALLOWED_ORIGINS: string;
-  DEFAULT_AI_MODEL: string;
-  PROJECT_TTL_SECONDS: string;
+  FEEDBACK: KVNamespace
+  DB: D1Database
+  PROJECTS: R2Bucket
+  AI: Ai
+  ANALYTICS: AnalyticsEngineDataset
+  ALLOWED_ORIGINS: string
+  DEFAULT_AI_MODEL: string
+  PROJECT_TTL_SECONDS: string
 }
 
-const JSON_HEADERS: Record<string, string> = { 'content-type': 'application/json; charset=utf-8' };
+const JSON_HEADERS: Record<string, string> = { 'content-type': 'application/json; charset=utf-8' }
 
-const FEEDBACK_RATE_LIMIT = 10; // per hour per IP
-const PROJECT_RATE_LIMIT = 30; // per hour per IP
-const AI_RATE_LIMIT = 60; // per hour per IP
-const EVENTS_RATE_LIMIT = 120; // per hour per IP
-const MAX_MESSAGE = 4000;
-const MAX_EMAIL = 320;
-const MAX_PROJECT_BYTES = 5 * 1024 * 1024; // 5 MB
+const FEEDBACK_RATE_LIMIT = 10 // per hour per IP
+const PROJECT_RATE_LIMIT = 30 // per hour per IP
+const AI_RATE_LIMIT = 60 // per hour per IP
+const EVENTS_RATE_LIMIT = 120 // per hour per IP
+const MAX_MESSAGE = 4000
+const MAX_EMAIL = 320
+const MAX_PROJECT_BYTES = 5 * 1024 * 1024 // 5 MB
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
-    const method = request.method.toUpperCase();
-
-    if (method === 'OPTIONS') return handlePreflight(request, env);
-
-    if (url.pathname === '/health' && method === 'GET') {
-      return json({ ok: true, ts: Date.now(), model: env.DEFAULT_AI_MODEL }, 200, env, request);
-    }
-
-    // Rate limit gate for mutating endpoints
-    if (method === 'POST') {
-      const limit = rateLimitFor(url.pathname);
-      if (limit) {
-        const allowed = await checkRate(env, request, limit.window, limit.max);
-        if (!allowed) {
-          return json(
-            { ok: false, error: 'rate_limited', retry_after: limit.window },
-            429,
-            env,
-            request
-          );
-        }
-      }
-    }
+    const startedAt = performance.now()
+    const url = new URL(request.url)
+    const method = request.method.toUpperCase()
+    let response: Response
 
     try {
-      if (url.pathname === '/feedback' && method === 'POST') return await handleFeedback(request, env, ctx);
-      if (url.pathname === '/feedback/stats' && method === 'GET') return await handleFeedbackStats(request, env);
-      if (url.pathname === '/events' && method === 'POST') return await handleEvent(request, env);
-      if (url.pathname === '/events/stats' && method === 'GET') return await handleEventStats(request, env);
-      if (url.pathname === '/project' && method === 'POST') return await handleProject(request, env, ctx);
-      if (url.pathname.startsWith('/p/') && method === 'GET') return await handleGetProject(request, env, url);
-      if (url.pathname === '/ai/explain' && method === 'POST') return await handleAiExplain(request, env);
+      response = await dispatch(request, env, ctx, url, method)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'internal_error';
-      return json({ ok: false, error: msg }, 500, env, request);
+      const msg = err instanceof Error ? err.message : 'internal_error'
+      console.error('api_error', { route: routeName(url.pathname), method, message: msg })
+      response = json({ ok: false, error: msg }, 500, env, request)
     }
 
-    return json({ ok: false, error: 'not_found', path: url.pathname }, 404, env, request);
+    recordApiRequest(
+      env,
+      request,
+      url.pathname,
+      method,
+      response.status,
+      performance.now() - startedAt
+    )
+    return response
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env>
+
+async function dispatch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+  method: string
+): Promise<Response> {
+  if (method === 'OPTIONS') return handlePreflight(request, env)
+  if (url.pathname === '/health' && method === 'GET') {
+    return json({ ok: true, ts: Date.now(), model: env.DEFAULT_AI_MODEL }, 200, env, request)
+  }
+
+  if (method === 'POST') {
+    const limit = rateLimitFor(url.pathname)
+    if (limit && !(await checkRate(env, request, limit.window, limit.max))) {
+      return json(
+        { ok: false, error: 'rate_limited', retry_after: limit.window },
+        429,
+        env,
+        request
+      )
+    }
+  }
+
+  if (url.pathname === '/feedback' && method === 'POST') return handleFeedback(request, env, ctx)
+  if (url.pathname === '/feedback/stats' && method === 'GET')
+    return handleFeedbackStats(request, env)
+  if (url.pathname === '/events' && method === 'POST') return handleEvent(request, env)
+  if (url.pathname === '/events/stats' && method === 'GET') return handleEventStats(request, env)
+  if (url.pathname === '/project' && method === 'POST') return handleProject(request, env, ctx)
+  if (url.pathname.startsWith('/p/') && method === 'GET') return handleGetProject(request, env, url)
+  if (url.pathname === '/ai/explain' && method === 'POST') return handleAiExplain(request, env)
+  return json({ ok: false, error: 'not_found', path: url.pathname }, 404, env, request)
+}
+
+function routeName(pathname: string): string {
+  if (pathname.startsWith('/p/')) return 'project_get'
+  const known: Record<string, string> = {
+    '/health': 'health',
+    '/feedback': 'feedback',
+    '/feedback/stats': 'feedback_stats',
+    '/events': 'events',
+    '/events/stats': 'events_stats',
+    '/project': 'project_create',
+    '/ai/explain': 'ai_explain',
+  }
+  if (known[pathname]) return known[pathname]
+  if (/\.(env|git|php)|wp-|wordpress/i.test(pathname)) return 'scanner_probe'
+  return 'not_found'
+}
+
+function recordApiRequest(
+  env: Env,
+  request: Request,
+  pathname: string,
+  method: string,
+  status: number,
+  durationMs: number
+): void {
+  const cf = (request as Request & { cf?: Record<string, unknown> }).cf ?? {}
+  const route = routeName(pathname)
+  const country = typeof cf.country === 'string' ? cf.country : ''
+  const colo = typeof cf.colo === 'string' ? cf.colo : ''
+  const statusClass = `${Math.floor(status / 100)}xx`
+  env.ANALYTICS.writeDataPoint({
+    indexes: [route],
+    blobs: [method, route, statusClass, country, colo],
+    doubles: [status, Math.round(durationMs * 100) / 100, 1],
+  })
+  console.log('api_request', {
+    route,
+    method,
+    status,
+    duration_ms: Math.round(durationMs * 100) / 100,
+    country,
+    colo,
+    ray_id: request.headers.get('cf-ray') ?? '',
+  })
+}
 
 // ---------------------------------------------------------------------------
 // Feedback
 // ---------------------------------------------------------------------------
 
 interface FeedbackInput {
-  rating?: unknown;
-  category?: unknown;
-  message?: unknown;
-  email?: unknown;
-  status?: unknown;
-  userAgent?: unknown;
-  source?: unknown;
+  rating?: unknown
+  category?: unknown
+  message?: unknown
+  email?: unknown
+  status?: unknown
+  userAgent?: unknown
+  source?: unknown
 }
 
-async function handleFeedback(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
-  let body: FeedbackInput;
+async function handleFeedback(
+  request: Request,
+  env: Env,
+  _ctx: ExecutionContext
+): Promise<Response> {
+  let body: FeedbackInput
   try {
-    body = (await request.json()) as FeedbackInput;
+    body = (await request.json()) as FeedbackInput
   } catch {
-    return json({ ok: false, error: 'invalid_json' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_json' }, 400, env, request)
   }
 
-  const rating = Number(body.rating);
+  const rating = Number(body.rating)
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
-    return json({ ok: false, error: 'invalid_rating', detail: 'rating must be 1-5' }, 400, env, request);
+    return json(
+      { ok: false, error: 'invalid_rating', detail: 'rating must be 1-5' },
+      400,
+      env,
+      request
+    )
   }
 
-  const category = String(body.category ?? 'general').slice(0, 40);
-  const message = String(body.message ?? '').slice(0, MAX_MESSAGE);
-  const email = body.email ? String(body.email).slice(0, MAX_EMAIL) : '';
+  const category = String(body.category ?? 'general').slice(0, 40)
+  const message = String(body.message ?? '').slice(0, MAX_MESSAGE)
+  const email = body.email ? String(body.email).slice(0, MAX_EMAIL) : ''
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return json({ ok: false, error: 'invalid_email' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_email' }, 400, env, request)
   }
-  const status = body.status ? String(body.status).slice(0, 20) : '';
-  const source = String(body.source ?? 'panel').slice(0, 20);
+  const status = body.status ? String(body.status).slice(0, 20) : ''
+  const source = String(body.source ?? 'panel').slice(0, 20)
 
-  const id = crypto.randomUUID();
-  const ip = clientIp(request);
-  const ipHash = await sha1(ip || 'unknown');
+  const id = crypto.randomUUID()
+  const ip = clientIp(request)
+  const ipHash = await sha1(ip || 'unknown')
 
   await env.DB.prepare(
     'INSERT INTO feedback (id, rating, category, message, email, status, user_agent, ip_hash, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
-    .bind(id, rating, category, message, email, status, String(body.userAgent ?? '').slice(0, 200), ipHash, source)
-    .run();
+    .bind(
+      id,
+      rating,
+      category,
+      message,
+      email,
+      status,
+      String(body.userAgent ?? '').slice(0, 200),
+      ipHash,
+      source
+    )
+    .run()
 
-  return json({ ok: true, id }, 201, env, request);
+  return json({ ok: true, id }, 201, env, request)
 }
 
 async function handleFeedbackStats(request: Request, env: Env): Promise<Response> {
-  const total = await env.DB.prepare('SELECT COUNT(*) as count FROM feedback').first<{ count: number }>();
+  const total = await env.DB.prepare('SELECT COUNT(*) as count FROM feedback').first<{
+    count: number
+  }>()
   const byCategory = await env.DB.prepare(
     'SELECT category, COUNT(*) as count FROM feedback GROUP BY category ORDER BY count DESC'
-  ).all<{ category: string; count: number }>();
-  const avgRating = await env.DB.prepare('SELECT AVG(rating) as avg FROM feedback').first<{ avg: number | null }>();
+  ).all<{ category: string; count: number }>()
+  const avgRating = await env.DB.prepare('SELECT AVG(rating) as avg FROM feedback').first<{
+    avg: number | null
+  }>()
   const last7 = await env.DB.prepare(
     "SELECT COUNT(*) as count FROM feedback WHERE created_at > datetime('now', '-7 days')"
-  ).first<{ count: number }>();
+  ).first<{ count: number }>()
 
   return json(
     {
@@ -152,53 +239,76 @@ async function handleFeedbackStats(request: Request, env: Env): Promise<Response
     200,
     env,
     request
-  );
+  )
 }
 
 // ---------------------------------------------------------------------------
-// Funnel events (privacy-safe analytics — no filenames, no coordinates)
+// Funnel events (structured product analytics; raw file content remains browser-only)
 // ---------------------------------------------------------------------------
 
 const ALLOWED_EVENTS = new Set([
-  'tool_view', 'sample_started', 'file_selected', 'parse_success', 'parse_error',
-  'crs_found', 'crs_guessed', 'crs_unknown', 'candidate_viewed', 'candidate_selected',
-  'map_verified', 'export_prj', 'export_corrected_file', 'feedback_correct', 'feedback_wrong',
-  'ai_explain', 'geolibre_share',
-]);
+  'tool_view',
+  'sample_started',
+  'file_selected',
+  'parse_success',
+  'parse_error',
+  'crs_found',
+  'crs_guessed',
+  'crs_unknown',
+  'candidate_viewed',
+  'candidate_selected',
+  'map_verified',
+  'export_prj',
+  'export_corrected_file',
+  'feedback_correct',
+  'feedback_wrong',
+  'ai_explain',
+  'geolibre_share',
+])
 
 interface EventInput {
-  event?: unknown;
-  file_type?: unknown;
-  file_size_bucket?: unknown;
-  crs_status?: unknown;
-  crs_epsg?: unknown;
-  candidate_count?: unknown;
-  error_code?: unknown;
-  session_id?: unknown;
+  event?: unknown
+  file_type?: unknown
+  file_size_bucket?: unknown
+  crs_status?: unknown
+  crs_epsg?: unknown
+  candidate_count?: unknown
+  error_code?: unknown
+  session_id?: unknown
+  schema_version?: unknown
+  environment?: unknown
+  page_path?: unknown
+  input_method?: unknown
+  locale?: unknown
+  timezone?: unknown
+  viewport_bucket?: unknown
+  connection_type?: unknown
+  candidate_rank?: unknown
+  score_gap?: unknown
 }
 
 async function handleEvent(request: Request, env: Env): Promise<Response> {
-  let body: EventInput;
+  let body: EventInput
   try {
-    body = (await request.json()) as EventInput;
+    body = (await request.json()) as EventInput
   } catch {
-    return json({ ok: false, error: 'invalid_json' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_json' }, 400, env, request)
   }
 
-  const event = String(body.event ?? '').slice(0, 40);
+  const event = String(body.event ?? '').slice(0, 40)
   if (!ALLOWED_EVENTS.has(event)) {
-    return json({ ok: false, error: 'invalid_event' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_event' }, 400, env, request)
   }
 
-  const id = crypto.randomUUID();
-  const cf = (request as Request & { cf?: Record<string, unknown> }).cf;
-  const country = cf && typeof cf.country === 'string' ? cf.country : '';
-  const ua = request.headers.get('user-agent') || '';
-  const device = /mobile|android|iphone/i.test(ua) ? 'mobile' : 'desktop';
+  const id = crypto.randomUUID()
+  const cf = (request as Request & { cf?: Record<string, unknown> }).cf
+  const country = cf && typeof cf.country === 'string' ? cf.country : ''
+  const ua = request.headers.get('user-agent') || ''
+  const device = /mobile|android|iphone/i.test(ua) ? 'mobile' : 'desktop'
 
   await env.DB.prepare(
-    `INSERT INTO events (id, event, file_type, file_size_bucket, crs_status, crs_epsg, candidate_count, error_code, session_id, referrer, country, device)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, event, file_type, file_size_bucket, crs_status, crs_epsg, candidate_count, error_code, session_id, referrer, country, device, schema_version, environment, page_path, input_method, locale, timezone, viewport_bucket, connection_type, candidate_rank, score_gap)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -212,31 +322,43 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
       String(body.session_id ?? '').slice(0, 80),
       request.headers.get('referer')?.slice(0, 200) || '',
       country,
-      device
+      device,
+      String(body.schema_version ?? '1').slice(0, 10),
+      String(body.environment ?? '').slice(0, 20),
+      String(body.page_path ?? '').slice(0, 200),
+      String(body.input_method ?? '').slice(0, 20),
+      String(body.locale ?? '').slice(0, 35),
+      String(body.timezone ?? '').slice(0, 60),
+      String(body.viewport_bucket ?? '').slice(0, 20),
+      String(body.connection_type ?? '').slice(0, 20),
+      body.candidate_rank != null ? Number(body.candidate_rank) || null : null,
+      body.score_gap != null ? Number(body.score_gap) || null : null
     )
-    .run();
+    .run()
 
-  return json({ ok: true, id }, 201, env, request);
+  return json({ ok: true, id }, 201, env, request)
 }
 
 async function handleEventStats(request: Request, env: Env): Promise<Response> {
   const byEvent = await env.DB.prepare(
     'SELECT event, COUNT(*) as count FROM events GROUP BY event ORDER BY count DESC'
-  ).all<{ event: string; count: number }>();
+  ).all<{ event: string; count: number }>()
 
-  const total = await env.DB.prepare('SELECT COUNT(*) as count FROM events').first<{ count: number }>();
+  const total = await env.DB.prepare('SELECT COUNT(*) as count FROM events').first<{
+    count: number
+  }>()
 
   const byFileType = await env.DB.prepare(
     `SELECT file_type, COUNT(*) as count FROM events WHERE file_type != '' GROUP BY file_type ORDER BY count DESC`
-  ).all<{ file_type: string; count: number }>();
+  ).all<{ file_type: string; count: number }>()
 
   const byCrsStatus = await env.DB.prepare(
     `SELECT crs_status, COUNT(*) as count FROM events WHERE crs_status != '' GROUP BY crs_status ORDER BY count DESC`
-  ).all<{ crs_status: string; count: number }>();
+  ).all<{ crs_status: string; count: number }>()
 
   const last7 = await env.DB.prepare(
     "SELECT COUNT(*) as count FROM events WHERE created_at > datetime('now', '-7 days')"
-  ).first<{ count: number }>();
+  ).first<{ count: number }>()
 
   return json(
     {
@@ -250,7 +372,7 @@ async function handleEventStats(request: Request, env: Env): Promise<Response> {
     200,
     env,
     request
-  );
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -258,72 +380,77 @@ async function handleEventStats(request: Request, env: Env): Promise<Response> {
 // ---------------------------------------------------------------------------
 
 async function handleProject(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const contentType = request.headers.get('content-type') || '';
-  let raw: ArrayBuffer;
+  const contentType = request.headers.get('content-type') || ''
+  let raw: ArrayBuffer
   try {
-    raw = await request.arrayBuffer();
+    raw = await request.arrayBuffer()
   } catch {
-    return json({ ok: false, error: 'invalid_body' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_body' }, 400, env, request)
   }
 
   if (raw.byteLength === 0 || raw.byteLength > MAX_PROJECT_BYTES) {
-    return json({ ok: false, error: 'invalid_size', max_bytes: MAX_PROJECT_BYTES }, 400, env, request);
+    return json(
+      { ok: false, error: 'invalid_size', max_bytes: MAX_PROJECT_BYTES },
+      400,
+      env,
+      request
+    )
   }
 
   // Validate it is parseable JSON (a .geolibre.json project)
-  let parsed: unknown;
+  let parsed: unknown
   try {
-    parsed = JSON.parse(new TextDecoder().decode(raw));
+    parsed = JSON.parse(new TextDecoder().decode(raw))
   } catch {
-    return json({ ok: false, error: 'invalid_json' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_json' }, 400, env, request)
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return json({ ok: false, error: 'invalid_project_shape' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_project_shape' }, 400, env, request)
   }
 
-  const id = crypto.randomUUID();
-  const key = `projects/${id}.geolibre.json`;
+  const id = crypto.randomUUID()
+  const key = `projects/${id}.geolibre.json`
 
   // R2 has no per-object TTL; expiry is handled by a bucket lifecycle rule
   // (configure on `projectionfinder-projects` to delete objects older than PROJECT_TTL_SECONDS).
   await env.PROJECTS.put(key, raw, {
     httpMetadata: { contentType: 'application/json' },
     customMetadata: { created: new Date().toISOString(), origin: requestOrigin(request) || '' },
-  });
+  })
 
-  ctx.waitUntil(incrementProjectCount(env));
+  ctx.waitUntil(incrementProjectCount(env))
 
   // The share URL is this Worker's own /p/:id route so we control CORS.
-  const base = new URL(request.url);
-  base.pathname = `/p/${id}`;
-  const shareUrl = base.toString();
+  const base = new URL(request.url)
+  base.pathname = `/p/${id}`
+  const shareUrl = base.toString()
 
   // GeoLibre web deep link
-  const geolibreUrl = `https://web.geolibre.app/?url=${encodeURIComponent(shareUrl)}&layout=compact`;
+  const geolibreUrl = `https://web.geolibre.app/?url=${encodeURIComponent(shareUrl)}&layout=compact`
 
-  return json({ ok: true, id, url: shareUrl, geolibre_url: geolibreUrl }, 201, env, request);
+  return json({ ok: true, id, url: shareUrl, geolibre_url: geolibreUrl }, 201, env, request)
 }
 
 async function handleGetProject(request: Request, env: Env, url: URL): Promise<Response> {
-  const id = url.pathname.slice('/p/'.length);
+  const id = url.pathname.slice('/p/'.length)
   if (!id || !/^[a-f0-9-]{30,}$/i.test(id)) {
-    return json({ ok: false, error: 'invalid_id' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_id' }, 400, env, request)
   }
-  const obj = await env.PROJECTS.get(`projects/${id}.geolibre.json`);
-  if (!obj) return json({ ok: false, error: 'not_found' }, 404, env, request);
+  const obj = await env.PROJECTS.get(`projects/${id}.geolibre.json`)
+  if (!obj) return json({ ok: false, error: 'not_found' }, 404, env, request)
 
   const headers: Record<string, string> = {
     'content-type': obj.httpMetadata?.contentType || 'application/json; charset=utf-8',
     'cache-control': 'public, max-age=3600',
     'access-control-allow-origin': '*',
-  };
-  return new Response(obj.body, { status: 200, headers });
+  }
+  return new Response(obj.body, { status: 200, headers })
 }
 
 async function incrementProjectCount(env: Env): Promise<void> {
-  const key = 'meta:project_count';
-  const cur = Number(await env.FEEDBACK.get(key)) || 0;
-  await env.FEEDBACK.put(key, String(cur + 1));
+  const key = 'meta:project_count'
+  const cur = Number(await env.FEEDBACK.get(key)) || 0
+  await env.FEEDBACK.put(key, String(cur + 1))
 }
 
 // ---------------------------------------------------------------------------
@@ -331,40 +458,41 @@ async function incrementProjectCount(env: Env): Promise<void> {
 // ---------------------------------------------------------------------------
 
 interface ExplainInput {
-  context?: unknown;
-  model?: unknown;
-  question?: unknown;
+  context?: unknown
+  model?: unknown
+  question?: unknown
 }
 
 async function handleAiExplain(request: Request, env: Env): Promise<Response> {
-  let body: ExplainInput;
+  let body: ExplainInput
   try {
-    body = (await request.json()) as ExplainInput;
+    body = (await request.json()) as ExplainInput
   } catch {
-    return json({ ok: false, error: 'invalid_json' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_json' }, 400, env, request)
   }
 
-  const context = body.context;
+  const context = body.context
   if (typeof context !== 'object' || context === null || Array.isArray(context)) {
-    return json({ ok: false, error: 'invalid_context' }, 400, env, request);
+    return json({ ok: false, error: 'invalid_context' }, 400, env, request)
   }
 
   // Bound the context payload so the model prompt stays cheap.
-  const contextJson = JSON.stringify(context).slice(0, 6000);
+  const contextJson = JSON.stringify(context).slice(0, 6000)
 
-  const question = String(body.question ?? 'Explain what this CRS result means in plain language.').slice(0, 500);
-  const requestedModel = String(body.model ?? '').slice(0, 80);
-  const model = isAllowedModel(requestedModel) ? requestedModel : env.DEFAULT_AI_MODEL;
+  const question = String(
+    body.question ?? 'Explain what this CRS result means in plain language.'
+  ).slice(0, 500)
+  const requestedModel = String(body.model ?? '').slice(0, 80)
+  const model = isAllowedModel(requestedModel) ? requestedModel : env.DEFAULT_AI_MODEL
 
   const system =
     'You are a concise GIS assistant embedded in Projection Finder, a browser tool that detects the Coordinate Reference System (CRS) of geospatial files. ' +
     'You ONLY narrate and explain results that the deterministic detector already produced. ' +
     'You must NEVER invent, guess, or override an EPSG code, candidate, or score — those are authoritative and provided to you. ' +
     'You must NEVER claim certainty when the detector status is GUESSED or UNKNOWN. ' +
-    'Explain the evidence in plain language, in 2-4 short sentences, British English. Do not show reasoning steps.';
+    'Explain the evidence in plain language, in 2-4 short sentences, British English. Do not show reasoning steps.'
 
-  const userPrompt =
-    `${question}\n\nDetector context (redacted; no raw geometry):\n${contextJson}`;
+  const userPrompt = `${question}\n\nDetector context (redacted; no raw geometry):\n${contextJson}`
 
   const aiResult = await env.AI.run(model, {
     messages: [
@@ -372,26 +500,26 @@ async function handleAiExplain(request: Request, env: Env): Promise<Response> {
       { role: 'user', content: userPrompt },
     ],
     max_tokens: 1024,
-  });
+  })
 
-  const choices = (aiResult as { choices?: Array<{ message?: { content?: string } }> }).choices;
-  const explanation = choices?.[0]?.message?.content ?? '';
+  const choices = (aiResult as { choices?: Array<{ message?: { content?: string } }> }).choices
+  const explanation = choices?.[0]?.message?.content ?? ''
 
   if (!explanation) {
-    return json({ ok: false, error: 'ai_empty' }, 502, env, request);
+    return json({ ok: false, error: 'ai_empty' }, 502, env, request)
   }
 
-  return json({ ok: true, explanation, model }, 200, env, request);
+  return json({ ok: true, explanation, model }, 200, env, request)
 }
 
 const ALLOWED_AI_MODELS = new Set([
   '@cf/zai-org/glm-4.7-flash',
   '@cf/moonshotai/kimi-k2.6',
   '@cf/meta/llama-3.1-8b-instruct',
-]);
+])
 
 function isAllowedModel(m: string): boolean {
-  return ALLOWED_AI_MODELS.has(m);
+  return ALLOWED_AI_MODELS.has(m)
 }
 
 // ---------------------------------------------------------------------------
@@ -399,57 +527,65 @@ function isAllowedModel(m: string): boolean {
 // ---------------------------------------------------------------------------
 
 function handlePreflight(request: Request, env: Env): Response {
-  const origin = request.headers.get('origin') || '';
+  const origin = request.headers.get('origin') || ''
   const headers: Record<string, string> = {
     'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
-    'vary': 'origin',
-  };
-  const allowed = allowedOrigin(origin, env);
-  if (allowed) headers['access-control-allow-origin'] = origin;
-  return new Response(null, { status: 204, headers });
+    vary: 'origin',
+  }
+  const allowed = allowedOrigin(origin, env)
+  if (allowed) headers['access-control-allow-origin'] = origin
+  return new Response(null, { status: 204, headers })
 }
 
 function json(body: unknown, status: number, env: Env, request: Request): Response {
-  const origin = request.headers.get('origin') || '';
-  const headers: Record<string, string> = { ...JSON_HEADERS };
+  const origin = request.headers.get('origin') || ''
+  const headers: Record<string, string> = { ...JSON_HEADERS }
   if (allowedOrigin(origin, env)) {
-    headers['access-control-allow-origin'] = origin;
-    headers['vary'] = 'origin';
+    headers['access-control-allow-origin'] = origin
+    headers['vary'] = 'origin'
   }
-  return new Response(JSON.stringify(body), { status, headers });
+  return new Response(JSON.stringify(body), { status, headers })
 }
 
 function allowedOrigin(origin: string, env: Env): boolean {
-  if (!origin) return false;
-  const list = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  return list.includes(origin);
+  if (!origin) return false
+  const list = (env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return list.includes(origin)
 }
 
 function rateLimitFor(pathname: string): { window: number; max: number } | null {
-  if (pathname === '/feedback') return { window: 3600, max: FEEDBACK_RATE_LIMIT };
-  if (pathname === '/project') return { window: 3600, max: PROJECT_RATE_LIMIT };
-  if (pathname === '/ai/explain') return { window: 3600, max: AI_RATE_LIMIT };
-  if (pathname === '/events') return { window: 3600, max: EVENTS_RATE_LIMIT };
-  return null;
+  if (pathname === '/feedback') return { window: 3600, max: FEEDBACK_RATE_LIMIT }
+  if (pathname === '/project') return { window: 3600, max: PROJECT_RATE_LIMIT }
+  if (pathname === '/ai/explain') return { window: 3600, max: AI_RATE_LIMIT }
+  if (pathname === '/events') return { window: 3600, max: EVENTS_RATE_LIMIT }
+  return null
 }
 
-async function checkRate(env: Env, request: Request, window: number, max: number): Promise<boolean> {
-  const ip = clientIp(request) || 'unknown';
-  const bucket = `${ip}:${Math.floor(Date.now() / (window * 1000))}`;
-  const key = `rl:${rateLimitForPath(request.url)}:${await sha1(bucket)}`;
-  const cur = Number(await env.FEEDBACK.get(key)) || 0;
-  if (cur >= max) return false;
-  await env.FEEDBACK.put(key, String(cur + 1), { expirationTtl: window + 10 });
-  return true;
+async function checkRate(
+  env: Env,
+  request: Request,
+  window: number,
+  max: number
+): Promise<boolean> {
+  const ip = clientIp(request) || 'unknown'
+  const bucket = `${ip}:${Math.floor(Date.now() / (window * 1000))}`
+  const key = `rl:${rateLimitForPath(request.url)}:${await sha1(bucket)}`
+  const cur = Number(await env.FEEDBACK.get(key)) || 0
+  if (cur >= max) return false
+  await env.FEEDBACK.put(key, String(cur + 1), { expirationTtl: window + 10 })
+  return true
 }
 
 function rateLimitForPath(rawUrl: string): string {
   try {
-    return new URL(rawUrl).pathname.replace('/', '_');
+    return new URL(rawUrl).pathname.replace('/', '_')
   } catch {
-    return '_';
+    return '_'
   }
 }
 
@@ -458,17 +594,17 @@ function rateLimitForPath(rawUrl: string): string {
 // ---------------------------------------------------------------------------
 
 function clientIp(request: Request): string | null {
-  const cf = (request as Request & { cf?: Record<string, unknown> }).cf;
-  if (cf && typeof cf === 'object' && typeof cf.ip === 'string') return cf.ip;
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
+  const cf = (request as Request & { cf?: Record<string, unknown> }).cf
+  if (cf && typeof cf === 'object' && typeof cf.ip === 'string') return cf.ip
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
 }
 
 function requestOrigin(request: Request): string | null {
-  return request.headers.get('origin');
+  return request.headers.get('origin')
 }
 
 async function sha1(input: string): Promise<string> {
-  const data = new TextEncoder().encode(input);
-  const hash = await crypto.subtle.digest('SHA-1', data);
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const data = new TextEncoder().encode(input)
+  const hash = await crypto.subtle.digest('SHA-1', data)
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }

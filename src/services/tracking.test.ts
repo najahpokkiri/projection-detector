@@ -26,6 +26,7 @@ vi.mock('import.meta.env', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  Object.defineProperty(navigator, 'sendBeacon', { value: vi.fn(() => false), configurable: true })
   Object.keys(store).forEach((k) => delete store[k])
 })
 
@@ -68,6 +69,19 @@ describe('tracking', () => {
   it('fire-and-forget catches errors silently', () => {
     mockFetch.mockRejectedValueOnce(new Error('network_error'))
     expect(() => trackEvent('tool_view')).not.toThrow()
+  })
+
+  it('uses sendBeacon when the browser accepts the event', () => {
+    const sendBeacon = vi.fn(() => true)
+    Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true })
+
+    trackEvent('tool_view')
+
+    expect(sendBeacon).toHaveBeenCalledWith(
+      'https://api.projectionfinder.com/events',
+      expect.any(Blob)
+    )
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 
   it('fileSizeBucket returns correct buckets', () => {

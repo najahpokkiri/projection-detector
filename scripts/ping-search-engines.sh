@@ -1,14 +1,12 @@
 #!/bin/bash
-# Run this after every deploy to notify search engines of updates
+# Run after a material public content deploy to notify IndexNow participants.
+# Google recrawls must be requested through Search Console URL Inspection or
+# sitemap submission; the old unauthenticated Google ping endpoint is retired.
 
 DOMAIN="https://www.projectionfinder.com"
 INDEXNOW_KEY="e50ea76ae6136d530116bacd01a406d5"
 
-echo "Pinging search engines..."
-
-# Google Sitemap Ping
-curl -s "https://www.google.com/ping?sitemap=${DOMAIN}/sitemap.xml" > /dev/null
-echo "  Google sitemap pinged"
+echo "Submitting changed URLs to IndexNow..."
 
 # Bing IndexNow (also covers Yandex, Seznam, Naver)
 RESPONSE=$(curl -s -w "\n%{http_code}" "https://api.indexnow.org/indexnow" \
@@ -37,4 +35,4 @@ RESPONSE=$(curl -s -w "\n%{http_code}" "https://api.indexnow.org/indexnow" \
 HTTP_CODE=$(echo "$RESPONSE" | tail -1)
 echo "  IndexNow response: $HTTP_CODE (200/202 = success)"
 
-echo "Done! Search engines notified."
+echo "Done! IndexNow participants notified. Submit the sitemap/priority URLs in Google Search Console separately."

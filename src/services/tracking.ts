@@ -1,8 +1,8 @@
 /**
- * Privacy-safe funnel event tracking.
+ * Product funnel event tracking.
  *
- * Sends only safe metadata to the Worker — never filenames, coordinates,
- * file contents, or PII.  Events are fire-and-forget via `fetch(..., keepalive)`.
+ * Sends structured workflow and client context to the Worker. Raw file contents
+ * remain browser-only. Delivery prefers sendBeacon and falls back to keepalive fetch.
  *
  * Event taxonomy (matches the SEO audit Priority 0 list):
  *   tool_view, sample_started, file_selected, parse_success, parse_error,
@@ -12,6 +12,7 @@
  */
 
 const SESSION_KEY = 'pf_session_id'
+const SCHEMA_VERSION = '2'
 
 let sessionCache: string | null = null
 
@@ -50,24 +51,57 @@ export function trackEvent(
     crs_epsg?: number
     candidate_count?: number
     error_code?: string
+    input_method?: string
+    candidate_rank?: number
+    score_gap?: number
   }
 ): void {
   const payload = {
     event,
     session_id: getSessionId(),
+    schema_version: SCHEMA_VERSION,
+    environment: import.meta.env.PROD ? 'production' : 'development',
+    page_path: typeof location !== 'undefined' ? location.pathname : '',
+    locale: typeof navigator !== 'undefined' ? navigator.language : '',
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
+    viewport_bucket: viewportBucket(),
+    connection_type: connectionType(),
     ...props,
   }
 
   try {
+    const body = JSON.stringify(payload)
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const accepted = navigator.sendBeacon(
+        `${getApiUrl()}/events`,
+        new Blob([body], { type: 'application/json' })
+      )
+      if (accepted) return
+    }
     fetch(`${getApiUrl()}/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body,
       keepalive: true,
     }).catch(() => {})
   } catch {
     // fire-and-forget — never block the UI
   }
+}
+
+function viewportBucket(): string {
+  if (typeof window === 'undefined') return ''
+  if (window.innerWidth < 640) return 'small'
+  if (window.innerWidth < 1024) return 'medium'
+  if (window.innerWidth < 1440) return 'large'
+  return 'xlarge'
+}
+
+function connectionType(): string {
+  if (typeof navigator === 'undefined') return ''
+  const connection = (navigator as Navigator & { connection?: { effectiveType?: string } })
+    .connection
+  return connection?.effectiveType ?? ''
 }
 
 export function fileSizeBucket(bytes: number): string {
@@ -101,19 +135,24 @@ export const track = {
       file_size_bucket: fileSizeBucket(file.size),
     }),
 
-  parseSuccess: () => trackEvent('parse_success'),
+  parseSuccess: (input_method?: string) => trackEvent('parse_success', { input_method }),
 
   parseError: (error_code: string) => trackEvent('parse_error', { error_code }),
 
-  crsResult: (status: string, epsg?: number, candidate_count?: number) => {
+  crsResult: (status: string, epsg?: number, candidate_count?: number, input_method?: string) => {
     const event =
       status === 'FOUND' ? 'crs_found' : status === 'GUESSED' ? 'crs_guessed' : 'crs_unknown'
-    trackEvent(event, { crs_status: status, crs_epsg: epsg, candidate_count })
+    trackEvent(event, { crs_status: status, crs_epsg: epsg, candidate_count, input_method })
   },
 
   candidateViewed: () => trackEvent('candidate_viewed'),
 
-  candidateSelected: (crs_status?: string) => trackEvent('candidate_selected', { crs_status }),
+  candidateSelected: (
+    crs_status?: string,
+    crs_epsg?: number,
+    candidate_rank?: number,
+    score_gap?: number
+  ) => trackEvent('candidate_selected', { crs_status, crs_epsg, candidate_rank, score_gap }),
 
   mapVerified: () => trackEvent('map_verified'),
 
