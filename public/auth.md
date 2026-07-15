@@ -14,7 +14,6 @@ CORS is permitted for the following browser origins:
 
 - `https://projectionfinder.com`
 - `https://www.projectionfinder.com`
-- `https://projectionfinder.pages.dev`
 - `http://localhost:5173` (local development)
 - `http://localhost:4173` (local preview)
 

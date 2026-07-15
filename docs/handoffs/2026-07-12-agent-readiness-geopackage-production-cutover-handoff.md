@@ -2,7 +2,7 @@
 
 Date: 2026-07-12
 
-Status: implementation and deployment handoff. All work in this session is committed, pushed, and deployed to both Cloudflare Pages and Vercel production. No uncommitted changes remain. This document records the P0 feature completion, agent-readiness build-out, DNS/infrastructure cutover, and remaining propagation tasks.
+Status: historical implementation and deployment handoff. The frontend was deployed to both Cloudflare Pages and Vercel during this session; the Cloudflare Pages mirror was later deleted on 2026-07-15, leaving Vercel as the sole frontend. This document records the P0 feature completion, agent-readiness build-out, DNS/infrastructure cutover, and remaining propagation tasks.
 
 ## Purpose of the next thread
 
@@ -21,7 +21,7 @@ Use the next thread to:
 - HEAD: `c05b178` (`main` aligned with `origin/main`)
 - Worktree: clean
 - Production: `https://www.projectionfinder.com` (Vercel, auto-deploy from `main`)
-- Cloudflare Pages: `https://projectionfinder.pages.dev` — STOPPED deploying. Do not run `wrangler pages deploy` anymore. This URL will go stale. Only Vercel serves the frontend.
+- Cloudflare Pages: project `projectionfinder` deleted on 2026-07-15. Do not recreate it or run `wrangler pages deploy`; only Vercel serves the frontend.
 - API: `https://api.projectionfinder.com` (Cloudflare Worker `projectionfinder-api`)
 - Markdown Worker: `https://projectionfinder-md.najah.workers.dev` (route: `www.projectionfinder.com/*`)
 - Cloudflare zone: `projectionfinder.com` (ID `56d7924bbc049673c25b1421c012b782`), status `active`, NS at Cloudflare

@@ -1,8 +1,8 @@
 # Projection Finder — Foundry Roadmap & Handoff
 
-**Last updated:** 2026-07-12
+**Last updated:** 2026-07-15
 **Repo:** `najahpokkiri/projection-detector` (private)
-**Live:** Vercel `projectionfinder.com` · Cloudflare Pages `projectionfinder.pages.dev`
+**Live:** Vercel `www.projectionfinder.com` · Cloudflare Worker API `api.projectionfinder.com`
 **GBrain:** `docs/product-foundry/products/projectionfinder-pro` (source `axis-product`)
 
 This document is the durable plan, decision log, and handoff for extending Projection Finder into the Product Foundry's first product. It exists in git and in GBrain so any agent can resume work without re-deriving context.
@@ -13,7 +13,9 @@ This document is the durable plan, decision log, and handoff for extending Proje
 
 **Product:** browser-only CRS detector. No server upload; all parsing/scoring/transform runs client-side (ADR-006).
 
-**Stack:** React 18 + TypeScript + Vite 5 + Tailwind + Vitest + Playwright. Map = Leaflet + react-leaflet. GIS = shpjs (Shapefile), geotiff.js, proj4js, xlsx. Deploy = Vercel (+ now Cloudflare Pages).
+**Stack:** React 18 + TypeScript + Vite 5 + Tailwind + Vitest + Playwright. Map = Leaflet + react-leaflet. GIS = shpjs (Shapefile), geotiff.js, proj4js, xlsx. Frontend deploy = Vercel. API deploy = Cloudflare Workers.
+
+**Domain boundary:** `projectionfinder.com` is the product domain and `api.projectionfinder.com` is its API. `predictionfinder.com` is not referenced by this repository and is not managed in the product's Cloudflare account; do not merge or route it into Projection Finder without a separate ownership decision.
 
 **Capabilities implemented:**
 - File parsers: Shapefile (.zip), GeoJSON, GeoTIFF, CSV, XLSX. GeoPackage marked "soon".
@@ -22,7 +24,7 @@ This document is the durable plan, decision log, and handoff for extending Proje
 - Transform + map preview: proj4js → WGS84, Leaflet render (max 500 features).
 - Exports: copy WKT/PROJ4, download `.prj`, "Reproject to WGS84" (vectors), case-report JSON.
 - SEO/GEO: llms.txt, FAQ + SoftwareApplication + FAQPage schema, sitemap, IndexNow, AI-crawler robots.
-- 282 tests pass (`npm run validate`).
+- 418 tests pass (`npm run validate`).
 
 **Known gaps (from SEO_IMPLEMENTATION.md / PRD):**
 - Candidate generation lives inside `shapefileParser.ts` only — not shared with other parsers.
@@ -40,7 +42,7 @@ This document is the durable plan, decision log, and handoff for extending Proje
 ## 2. Decisions (locked)
 
 1. **Build here, not a separate foundry repo.** The foundry's ProjectionFinder Pro is an extension of this repo. Tests already live here. (Operating contract's "no products before setup DoD" rule is founder-overridden for this slice.)
-2. **Run on both Vercel and Cloudflare.** Vercel stays primary (`projectionfinder.com`); Cloudflare Pages mirrors (`projectionfinder.pages.dev`) and hosts the new backend Worker.
+2. **Use one public frontend.** Vercel serves `projectionfinder.com`; Cloudflare hosts the backend Worker at `api.projectionfinder.com`. The temporary Cloudflare Pages mirror was retired and deleted on 2026-07-15.
 3. **AI is narration only.** The deterministic candidate generator owns CRS truth. Workers AI explains evidence in plain language; it must never invent/override an EPSG code, candidate, or score.
 4. **Default AI model: `@cf/zai-org/glm-4.7-flash`** (fast, multilingual). Alternatives: `@cf/moonshotai/kimi-k2.6`, `@cf/meta/llama-3.1-8b-instruct`. NOT `glm-5.2` (flagship/agentic — overkill for narration). GLM models are reasoning models: budget `max_tokens >= 400` and discard `reasoning_content`.
 5. **No raw geometry to the model.** The SPA sends a redacted summary (status, EPSG, candidate scores, evidence strings, coordinate stats) — never coordinates.
@@ -52,11 +54,10 @@ This document is the durable plan, decision log, and handoff for extending Proje
 
 | Resource | Name / ID | Purpose |
 |---|---|---|
-| Pages project | `projectionfinder` | Static SPA mirror — `projectionfinder.pages.dev` (live) |
 | KV namespace | `FEEDBACK` (`2ddf3a331700429799d3a43657edd1a2`) | Feedback storage + rate-limit counters + meta counts |
 | R2 bucket | `projectionfinder-projects` | Shareable GeoLibre project files (TTL 30 days) |
 | AI Gateway | `pi` | Observability + retries for Workers AI calls |
-| Worker | `projectionfinder-api` | Backend — custom domain `pf-api.axisspatial.com` |
+| Worker | `projectionfinder-api` | Backend — custom domain `api.projectionfinder.com` |
 
 **Account auth note:** the agent runtime re-injects the personal `abdulnajahp@gmail.com` token per shell call. For wrangler, prefix every command:
 ```bash
@@ -69,14 +70,14 @@ export CLOUDFLARE_ACCOUNT_ID="273beb17528520d93846cfb8a765b5fa"
 
 ## 4. Roadmap
 
-### Phase 0 — Cloudflare mirror ✅ DONE
-- Deployed Vite build to Cloudflare Pages at `projectionfinder.pages.dev` (alongside Vercel).
+### Phase 0 — Cloudflare mirror ✅ RETIRED
+- The temporary Cloudflare Pages mirror was deployed during bootstrap, then deleted on 2026-07-15 after Vercel was confirmed as the sole frontend.
 
 ### Phase 1 — Backend Worker + feedback + AI narration ✅ DONE
 - **1a** ✅ KV + R2 + Worker scaffold written (`worker/api/`): feedback→KV, project→R2, ai/explain→Workers AI, CORS allowlist, per-IP rate limits.
-- **1b** ✅ Worker bugs fixed (`ctx.waitUntil`, `toISOString()`, R2 `expirationTtl` removed). Typecheck passes. Deployed to `https://pf-api.axisspatial.com` (Workers Custom Domain).
+- **1b** ✅ Worker bugs fixed (`ctx.waitUntil`, `toISOString()`, R2 `expirationTtl` removed). Typecheck passes. Deployed to `https://api.projectionfinder.com` (Workers Custom Domain).
 - **1c** ✅ `FeedbackPanel` (floating widget: rating 1-5, category, message, optional email) + `AiExplain` (explain button → GLM narration) wired into `App.tsx`. Vitest tests (22 new).
-- **1d** ✅ End-to-end verified live: feedback → KV, explain → GLM 4.7 Flash, health → 200. 282 tests pass.
+- **1d** ✅ End-to-end verified live: feedback → KV, explain → GLM 4.7 Flash, health → 200. The current suite has 418 passing tests.
 
 ### Phase G — GeoLibre integration
 - **G1** ✅ `generateGeoLibreProject(parseResult, selectedCandidate)` → `.geolibre.json` with features reprojected to WGS84. 8 tests.
@@ -102,8 +103,7 @@ export CLOUDFLARE_ACCOUNT_ID="273beb17528520d93846cfb8a765b5fa"
 - Formalize evidence packet (input hash, candidate scores, checks, output hash, warnings) in the case report.
 
 ### Phase 5 — Foundry alignment / ops
-- Staging + production Cloudflare envs for Worker and Pages.
-- Decide Vercel-vs-Cloudflare as primary.
+- Staging + production Cloudflare environments for the Worker.
 - Per-product budget alerts via AI Gateway analytics.
 
 ---
@@ -119,7 +119,7 @@ GET  /health     -> { ok, ts, model }
 ```
 
 Guardrails enforced server-side:
-- Origin allowlist (`ALLOWED_ORIGINS`): pages.dev, projectionfinder.com, localhost dev servers.
+- Origin allowlist (`ALLOWED_ORIGINS`): projectionfinder.com and localhost dev servers.
 - AI allowlist: only `glm-4.7-flash`, `kimi-k2.6`, `llama-3.1-8b-instruct`.
 - AI system prompt forbids inventing EPSG/candidates; status GUESSED/UNKNOWN must not be presented as certain.
 - All POSTs rate-limited per IP via KV counters.
@@ -140,24 +140,23 @@ npm run dev               # localhost:5173
 # Worker (from worker/api)
 cd worker/api && npm install && npm run typecheck && npm run deploy
 
-# Cloudflare (Axis token)
+# Cloudflare API Worker (Axis token)
 export CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN_AXIS"
 export CLOUDFLARE_ACCOUNT_ID="273beb17528520d93846cfb8a765b5fa"
-wrangler pages deploy dist --project-name projectionfinder --branch main
 wrangler tail projectionfinder-api   # live logs
 
 # Deployed URLs
-curl -s https://projectionfinder.pages.dev/ | head -1
-curl -s https://pf-api.axisspatial.com/health
+curl -s https://www.projectionfinder.com/ | head -1
+curl -s https://api.projectionfinder.com/health
 ```
 
 ---
 
 ## 7. Handoff (for the next agent)
 
-**Where things are right now:** Phase 0, Phase 1, and Phase G1–G2 are done. The SPA on `projectionfinder.pages.dev` can detect CRS, narrate results via GLM 4.7 Flash, collect feedback to KV, and share projects to GeoLibre via R2. 282 tests pass.
+**Where things are right now:** Phase 1 and Phase G1–G2 are done. The SPA on `www.projectionfinder.com` can detect CRS, narrate results via GLM 4.7 Flash, collect feedback to KV, and share projects to GeoLibre via R2. The temporary Cloudflare Pages mirror is retired.
 
-**Don't redo:** the Cloudflare account is switched to `najah@axisspatial.com` and pinned in `.profile`/`.bashrc`. KV + R2 + AI gateway are provisioned. The Pages project is deployed. The Worker is deployed at `https://pf-api.axisspatial.com` (Workers Custom Domain on `axisspatial.com` zone — no personal name in URL). Workers AI is verified working (`glm-4.7-flash`).
+**Don't redo:** the Cloudflare account is switched to `najah@axisspatial.com` and pinned in `.profile`/`.bashrc`. KV + R2 + AI gateway are provisioned. The Worker is deployed at `https://api.projectionfinder.com`. Workers AI is verified working (`glm-4.7-flash`). Do not recreate the deleted Pages mirror.
 
 **Don't forget:** the runtime re-injects the personal Cloudflare token per shell call — always prefix wrangler with the two `export` lines above. AI narration only; never send raw geometry; never let the model override deterministic candidates.
 
