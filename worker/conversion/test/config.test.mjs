@@ -20,6 +20,11 @@ test('PF-201 Worker has no public ingress and disabled server flags', () => {
   assert.equal(config.vars.INSPECTION_GEOJSON_ENABLED, '0')
   assert.equal(config.vars.INSPECTION_SHAPEFILE_ZIP_ENABLED, '0')
   assert.equal(config.vars.INSPECTION_GEOTIFF_ENABLED, '0')
+  assert.equal(config.vars.PF204_ASSIGN_CRS_ENABLED, '0')
+  assert.equal(config.vars.PF204_REPAIR_ENABLED, '0')
+  assert.equal(config.vars.PF204_REPROJECT_ENABLED, '0')
+  assert.equal(config.vars.PF204_CONVERT_ENABLED, '0')
+  assert.equal(config.vars.PF204_PACKAGE_ENABLED, '0')
 })
 
 test('PF-201 config binds only the named product resources', () => {
@@ -36,7 +41,11 @@ test('PF-201 pins the approved GDAL base and accepts no raw conversion command',
   assert.match(dockerfile, /COPY --chmod=0555/)
   assert.match(dockerfile, /USER 65532:65532/)
   assert.match(source, /action: 'gdal-version'/)
-  assert.doesNotMatch(source, /request\.text\(|request\.arrayBuffer\(|CONVERSION_PRIVATE\.put/)
+  assert.doesNotMatch(source, /request\.text\(|request\.arrayBuffer\(/)
+  assert.match(source, /loadCurrentExecutionInput/)
+  assert.match(controlServer, /def pf204_plan/)
+  assert.match(controlServer, /\["ogr2ogr", "-f", "GPKG"/)
+  assert.doesNotMatch(controlServer, /shell\s*=\s*True/)
 })
 
 test('PF-201 operations converge privacy and wait for readiness', () => {

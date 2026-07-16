@@ -1,12 +1,31 @@
 import { Container } from '@cloudflare/containers'
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
+import { capabilitiesFromEnv, PF204_PROTOCOL_VERSION, validateExecutionPlan, type ExecutionPlan } from './execution/protocol'
+import { executePrivateVectorPlan } from './execution/service'
+import { ConversionJobRepository, RepositoryConflict } from './repository/job-repository'
 
 export { inspectPrivateArtifact, inspectionCapabilities } from './inspection/service'
 export type { InspectionInput, InspectionOutcome, InspectionRequest, InspectionResult } from './inspection/protocol'
+export { PF204_LIMITS, PF204_PROTOCOL_VERSION, validateExecutionPlan } from './execution/protocol'
+export { executePrivateVectorPlan } from './execution/service'
 
 type Pf201Smoke = {
   kind: 'pf201-smoke'
   correlation_id: string
+}
+
+type Pf204Transition = { id: string; transitionKeyHash: string; requestHash: string }
+type Pf204Execution = {
+  kind: 'pf204-vector-execution'
+  jobId: string
+  capabilityHash: string
+  expectedRevision: number
+  expectedLeaseRevision: number
+  leaseOwnerHash: string
+  leaseTokenHash: string
+  plan: ExecutionPlan
+  artifact: { id: string; cleanupId: string; expiresAt: string; cleanupDueAt: string }
+  transitions: { running: Pf204Transition; validating: Pf204Transition; succeeded: Pf204Transition; failed: Pf204Transition }
 }
 
 type InternalHealth = {
@@ -28,9 +47,16 @@ interface Env {
   INSPECTION_GEOJSON_ENABLED: '0' | '1'
   INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'
   INSPECTION_GEOTIFF_ENABLED: '0' | '1'
+  PF204_ASSIGN_CRS_ENABLED: '0' | '1'
+  PF204_REPAIR_ENABLED: '0' | '1'
+  PF204_REPROJECT_ENABLED: '0' | '1'
+  PF204_CONVERT_ENABLED: '0' | '1'
+  PF204_PACKAGE_ENABLED: '0' | '1'
 }
 
 const smokeCorrelation = /^pf201-[a-z0-9-]{8,80}$/
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
+const hash = /^[a-f0-9]{64}$/
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), {
   status,
   headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -53,14 +79,40 @@ function health(env: Env): InternalHealth {
   }
 }
 
+function now(): string { return new Date().toISOString() }
+function later(minutes: number): string { return new Date(Date.now() + minutes * 60_000).toISOString() }
+function pf204OutputKey(jobId: string, attemptNo: number, inputMimeType: string, plan: ExecutionPlan): string {
+  let driver = inputMimeType === 'application/geo+json' ? 'GeoJSON' : 'GPKG'
+  let packaged = false
+  for (const operation of plan.operations) {
+    if (operation.operation === 'package') packaged = true
+    else if (operation.operation === 'convert') driver = operation.driver
+    else driver = 'GPKG'
+  }
+  return `${jobId}/output/attempt-${attemptNo}.${packaged ? 'zip' : driver === 'GeoJSON' ? 'geojson' : 'gpkg'}`
+}
+function validTransition(value: unknown): value is Pf204Transition {
+  return !!value && typeof value === 'object' && uuid.test((value as Pf204Transition).id) && hash.test((value as Pf204Transition).transitionKeyHash) && hash.test((value as Pf204Transition).requestHash)
+}
+function parseExecution(value: unknown, env: Env): Pf204Execution | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const candidate = value as Partial<Pf204Execution>
+  if (candidate.kind !== 'pf204-vector-execution' || !uuid.test(candidate.jobId ?? '') || !hash.test(candidate.capabilityHash ?? '') || !hash.test(candidate.leaseOwnerHash ?? '') || !hash.test(candidate.leaseTokenHash ?? '') || !Number.isSafeInteger(candidate.expectedRevision) || (candidate.expectedRevision ?? -1) < 0 || !Number.isSafeInteger(candidate.expectedLeaseRevision) || (candidate.expectedLeaseRevision ?? -1) < 0 || !candidate.artifact || !uuid.test(candidate.artifact.id) || !uuid.test(candidate.artifact.cleanupId) || typeof candidate.artifact.expiresAt !== 'string' || typeof candidate.artifact.cleanupDueAt !== 'string' || !candidate.transitions || !validTransition(candidate.transitions.running) || !validTransition(candidate.transitions.validating) || !validTransition(candidate.transitions.succeeded) || !validTransition(candidate.transitions.failed)) return null
+  const plan = validateExecutionPlan(candidate.plan, capabilitiesFromEnv(env as unknown as Record<string, unknown>))
+  if (!plan.ok) return null
+  return { ...candidate, plan: plan.plan } as Pf204Execution
+}
+
 export class ProjectionFinderConversionContainer extends Container {
   defaultPort = 8080
   sleepAfter = '1m'
   enableInternet = false
 }
 
-export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, Pf201Smoke> {
-  async run(event: WorkflowEvent<Pf201Smoke>, step: WorkflowStep): Promise<{ correlation_id: string; status: 'ok' }> {
+export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, Pf201Smoke | Pf204Execution> {
+  async run(event: WorkflowEvent<Pf201Smoke | Pf204Execution>, step: WorkflowStep): Promise<{ correlation_id: string; status: 'ok' } | { job_id: string; status: 'succeeded' }> {
+    const execution = parseExecution(event.payload, this.env)
+    if (execution) return this.runPf204(execution, step)
     const input = parseSmoke(event.payload)
     if (!input) throw new Error('PF201_INVALID_SMOKE_PAYLOAD')
 
@@ -95,6 +147,41 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     })
 
     return { correlation_id: input.correlation_id, status: 'ok' }
+  }
+
+  private async runPf204(input: Pf204Execution, step: WorkflowStep): Promise<{ job_id: string; status: 'succeeded' }> {
+    const repository = new ConversionJobRepository(this.env.CONVERSION_JOBS)
+    const observedAt = now()
+    const canonical = await step.do('pf204-load-canonical-input', async () => repository.loadCurrentExecutionInput(input.jobId, input.capabilityHash, observedAt))
+    if (!canonical) throw new Error('PF204_CANONICAL_INPUT_DENIED')
+    const attemptNo = (await repository.getOwnedJob(input.jobId, input.capabilityHash, observedAt))?.current_attempt
+    if (!attemptNo) throw new Error('PF204_JOB_DENIED')
+    const leaseRevision = await step.do('pf204-acquire-current-lease', async () => repository.acquireExecutionLease({ jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, expectedLeaseRevision: input.expectedLeaseRevision, ownerHash: input.leaseOwnerHash, tokenHash: input.leaseTokenHash, acquiredAt: now(), expiresAt: later(2) }))
+    const leased = { actor: 'workflow' as const, executionLeaseOwnerHash: input.leaseOwnerHash, executionLeaseTokenHash: input.leaseTokenHash, executionLeaseRevision: leaseRevision }
+    await step.do('pf204-transition-running', async () => repository.transition({ id: input.transitions.running.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision, attemptNo, from: 'QUEUED', to: 'RUNNING', transitionKeyHash: input.transitions.running.transitionKeyHash, requestHash: input.transitions.running.requestHash, occurredAt: now(), ...leased }))
+    const outputKey = pf204OutputKey(input.jobId, attemptNo, canonical.mimeType, input.plan)
+    const outcome = await step.do('pf204-execute-and-persist-verified-output', { retries: { limit: 1, delay: '1 second', backoff: 'constant' } }, async () => executePrivateVectorPlan(this.env, canonical, attemptNo, input.plan, outputKey))
+    if (!outcome.ok) {
+      try {
+        await step.do('pf204-fail-closed', async () => repository.transition({ id: input.transitions.failed.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'FAILED', transitionKeyHash: input.transitions.failed.transitionKeyHash, requestHash: input.transitions.failed.requestHash, occurredAt: now(), ...leased }))
+      } catch (error) {
+        if (error instanceof RepositoryConflict) throw new Error('PF204_CANCELLED_OR_STALE')
+        throw error
+      }
+      throw new Error(outcome.code)
+    }
+    try {
+      await step.do('pf204-transition-validating', async () => repository.transition({ id: input.transitions.validating.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'VALIDATING', transitionKeyHash: input.transitions.validating.transitionKeyHash, requestHash: input.transitions.validating.requestHash, occurredAt: now(), ...leased }))
+      await step.do('pf204-record-persisted-output', async () => {
+        await repository.recordArtifactWithCleanup({ id: input.artifact.id, jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, role: 'output', objectKey: outcome.output.objectKey, mimeType: outcome.output.mimeType, byteCount: outcome.output.byteCount, sha256: outcome.output.sha256, driver: outcome.output.driver, accessPurpose: 'download', relation: `pf204:${PF204_PROTOCOL_VERSION}`, expiresAt: input.artifact.expiresAt, createdAt: now(), cleanupId: input.artifact.cleanupId, cleanupReason: 'success_retention', cleanupDueAt: input.artifact.cleanupDueAt, ...leased })
+      })
+    } catch (error) {
+      await this.env.CONVERSION_PRIVATE.delete(outcome.output.objectKey)
+      if (error instanceof RepositoryConflict) throw new Error('PF204_CANCELLED_OR_STALE')
+      throw error
+    }
+    await step.do('pf204-transition-succeeded', async () => repository.transition({ id: input.transitions.succeeded.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 2, attemptNo, from: 'VALIDATING', to: 'SUCCEEDED', transitionKeyHash: input.transitions.succeeded.transitionKeyHash, requestHash: input.transitions.succeeded.requestHash, occurredAt: now(), ...leased }))
+    return { job_id: input.jobId, status: 'succeeded' }
   }
 }
 

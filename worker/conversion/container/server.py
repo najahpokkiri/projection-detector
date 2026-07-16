@@ -1,5 +1,5 @@
 """Private, bounded PF-203 inspection endpoint.  It has no public ingress."""
-import hashlib, json, math, os, re, resource, shutil, signal, socket, struct, subprocess, sys, tempfile, time, unicodedata, zlib
+import hashlib, json, math, os, re, resource, shutil, signal, socket, struct, subprocess, sys, tempfile, time, unicodedata, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_INPUT_BYTES = 16 * 1024 * 1024
@@ -16,10 +16,15 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 SHA256 = re.compile(r"^[a-f0-9]{64}$")
 MIME_TO_DRIVER = {"application/geo+json": ("GeoJSON", ".geojson"), "application/zip": ("ESRI Shapefile", ".zip"), "image/tiff": ("GTiff", ".tif"), "image/geotiff": ("GTiff", ".tif")}
 CODES = {"PF203_INVALID_REQUEST", "PF203_INPUT_TOO_LARGE", "PF203_CAPABILITY_DISABLED", "PF203_OBJECT_KEY_DENIED", "PF203_CONTAINER_UNAVAILABLE", "PF203_CONTAINER_PROTOCOL", "PF203_ARCHIVE_MALFORMED", "PF203_ARCHIVE_UNSAFE_PATH", "PF203_ARCHIVE_LINK", "PF203_ARCHIVE_ENCRYPTED", "PF203_ARCHIVE_NESTED", "PF203_ARCHIVE_EXPANSION_RATIO", "PF203_UNSUPPORTED_INPUT", "PF203_GDAL_REJECTED", "PF203_RESOURCE_LIMIT"}
+PF204_CODES = {"PF204_INVALID_REQUEST", "PF204_CRS_UNCONFIRMED", "PF204_CRS_INVALID", "PF204_CRS_GRID_UNAVAILABLE", "PF204_DRIVER_DENIED", "PF204_RESOURCE_LIMIT", "PF204_EXECUTION_FAILED", "PF204_OUTPUT_INVALID"}
+PF204_PROTOCOL, PF204_MAX_INPUT_BYTES, PF204_MAX_OUTPUT_BYTES, PF204_TIMEOUT_SECONDS = "pf-204-v1", 64 * 1024 * 1024, 96 * 1024 * 1024, 90
+PF204_CRS = re.compile(r"^(?:EPSG:[1-9][0-9]{0,5}|OGC:CRS84)$")
 
 class InspectionError(Exception):
     def __init__(self, code, test_stage=None): super().__init__(code); self.code = code if code in CODES else "PF203_CONTAINER_PROTOCOL"; self.test_stage = test_stage if TEST_MODE else None
 def failure(code): return {"ok": False, "code": code if code in CODES else "PF203_CONTAINER_PROTOCOL"}
+class ExecutionError(Exception):
+    def __init__(self, code): super().__init__(code); self.code = code if code in PF204_CODES else "PF204_EXECUTION_FAILED"
 def finite(value): return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 def require_uuid(value): return isinstance(value, str) and UUID.fullmatch(value) is not None
 def remaining(deadline):
@@ -475,6 +480,162 @@ def inspect(request, metadata, deadline):
         return {"ok": True, "result": {"version":"1.0", "jobId":metadata["jobId"], "input": {"artifactId":metadata["artifactId"], "mimeType":metadata["mimeType"], "bytes":metadata["bytes"], "sha256":metadata["sha256"]}, **details}}
     finally: shutil.rmtree(workdir, ignore_errors=True)
 
+# PF-204 is intentionally a separate, tighter protocol from inspection.  The
+# Worker sends a canonical PF-202 object body; this endpoint never accepts a
+# filename, path, command, SQL, shell fragment, or driver option from callers.
+def pf204_header(headers, name, reject_comma=True):
+    values = headers.get_all(name)
+    if values is None or len(values) != 1 or not values[0] or len(values[0]) > 2048 or (reject_comma and "," in values[0]): raise ExecutionError("PF204_INVALID_REQUEST")
+    return values[0]
+def pf204_plan(value):
+    if not isinstance(value, dict) or set(value) != {"version", "operations"} or value.get("version") != PF204_PROTOCOL or not isinstance(value.get("operations"), list) or not 1 <= len(value["operations"]) <= 5: raise ExecutionError("PF204_INVALID_REQUEST")
+    order, prior, steps = {"assign_crs": 0, "repair": 1, "reproject": 2, "convert": 3, "package": 4}, -1, []
+    for step in value["operations"]:
+        if not isinstance(step, dict) or not isinstance(step.get("operation"), str) or step["operation"] not in order or order[step["operation"]] <= prior: raise ExecutionError("PF204_INVALID_REQUEST")
+        operation = step["operation"]; prior = order[operation]
+        if operation == "assign_crs":
+            if set(step) != {"operation", "crs"} or not isinstance(step["crs"], str) or not PF204_CRS.fullmatch(step["crs"]): raise ExecutionError("PF204_CRS_INVALID")
+        elif operation == "repair":
+            if step != {"operation": "repair", "strategy": "make_valid"}: raise ExecutionError("PF204_INVALID_REQUEST")
+        elif operation == "reproject":
+            if set(step) != {"operation", "sourceCrs", "targetCrs"} or not isinstance(step["sourceCrs"], str) or not isinstance(step["targetCrs"], str) or not PF204_CRS.fullmatch(step["sourceCrs"]) or not PF204_CRS.fullmatch(step["targetCrs"]) or step["sourceCrs"] == step["targetCrs"]: raise ExecutionError("PF204_CRS_UNCONFIRMED")
+        elif operation == "convert":
+            if set(step) != {"operation", "driver"} or step.get("driver") not in {"GeoJSON", "GPKG"}: raise ExecutionError("PF204_DRIVER_DENIED")
+        elif step != {"operation": "package", "format": "zip"}: raise ExecutionError("PF204_INVALID_REQUEST")
+        steps.append(step)
+    return steps
+def pf204_metadata(headers):
+    if headers.get_all("Transfer-Encoding") is not None: raise ExecutionError("PF204_INVALID_REQUEST")
+    protocol, job_id, artifact_id = pf204_header(headers, "x-pf204-protocol"), pf204_header(headers, "x-pf204-job-id"), pf204_header(headers, "x-pf204-artifact-id")
+    attempt, sha256, length, content_type = pf204_header(headers, "x-pf204-attempt"), pf204_header(headers, "x-pf204-input-sha256"), pf204_header(headers, "Content-Length"), pf204_header(headers, "Content-Type")
+    if protocol != PF204_PROTOCOL or not require_uuid(job_id) or not require_uuid(artifact_id) or not attempt.isdigit() or int(attempt) < 1 or SHA256.fullmatch(sha256) is None or not length.isdigit() or content_type not in {"application/geo+json", "application/zip"}: raise ExecutionError("PF204_INVALID_REQUEST")
+    bytes = int(length)
+    if not 0 < bytes <= PF204_MAX_INPUT_BYTES: raise ExecutionError("PF204_RESOURCE_LIMIT")
+    try: plan = pf204_plan(json.loads(pf204_header(headers, "x-pf204-plan", False)))
+    except (json.JSONDecodeError, UnicodeDecodeError): raise ExecutionError("PF204_INVALID_REQUEST")
+    return {"jobId": job_id, "artifactId": artifact_id, "attempt": int(attempt), "sha256": sha256, "bytes": bytes, "mimeType": content_type, "plan": plan}
+def pf204_stage(request, metadata, workdir, deadline):
+    suffix = ".geojson" if metadata["mimeType"] == "application/geo+json" else ".zip"; path = os.path.join(workdir, "input" + suffix)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600); digest, left = hashlib.sha256(), metadata["bytes"]
+    try:
+        while left:
+            request.connection.settimeout(max(.1, deadline - time.monotonic())); chunk = request.rfile.read(min(65536, left))
+            if not chunk: raise ExecutionError("PF204_INVALID_REQUEST")
+            digest.update(chunk); view = memoryview(chunk)
+            while view:
+                wrote = os.write(fd, view)
+                if wrote <= 0: raise ExecutionError("PF204_RESOURCE_LIMIT")
+                view = view[wrote:]
+            left -= len(chunk)
+        if digest.hexdigest() != metadata["sha256"]: raise ExecutionError("PF204_INVALID_REQUEST")
+    finally: os.close(fd)
+    return path
+def pf204_limits():
+    resource.setrlimit(resource.RLIMIT_CPU, (PF204_TIMEOUT_SECONDS + 2, PF204_TIMEOUT_SECONDS + 2)); resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024)); resource.setrlimit(resource.RLIMIT_FSIZE, (PF204_MAX_OUTPUT_BYTES, PF204_MAX_OUTPUT_BYTES))
+def pf204_process(argv, deadline, capture=False):
+    process = None
+    try:
+        process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pf204_limits, start_new_session=True, env={**os.environ, "PROJ_NETWORK": "OFF"})
+        stdout, _ = process.communicate(timeout=max(.1, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        if process is not None:
+            try: os.killpg(process.pid, signal.SIGTERM); process.wait(timeout=.2)
+            except (OSError, subprocess.SubprocessError):
+                try: os.killpg(process.pid, signal.SIGKILL)
+                except OSError: pass
+        raise ExecutionError("PF204_RESOURCE_LIMIT")
+    except (OSError, subprocess.SubprocessError): raise ExecutionError("PF204_EXECUTION_FAILED")
+    if process.returncode: raise ExecutionError("PF204_EXECUTION_FAILED")
+    return stdout if capture else None
+def pf204_run(argv, deadline):
+    pf204_process(argv, deadline)
+def pf204_json(argv, deadline):
+    try: value = json.loads(pf204_process(argv, deadline, True))
+    except (TypeError, ValueError, json.JSONDecodeError): raise ExecutionError("PF204_OUTPUT_INVALID")
+    if not isinstance(value, dict): raise ExecutionError("PF204_OUTPUT_INVALID")
+    return value
+def pf204_source(path, mime_type, deadline):
+    if mime_type == "application/geo+json": return path
+    return f"/vsizip/{path}/{shapefile_member(safe_zip_entries(path, deadline))}"
+def pf204_current_source(path, driver, deadline):
+    return pf204_source(path, "application/zip", deadline) if driver == "ZIP" else path
+def pf204_ogr_driver(driver):
+    return "GeoJSON" if driver == "GeoJSON" else "ESRI Shapefile" if driver == "ZIP" else "GPKG"
+def pf204_reprojection_preflight(source_crs, target_crs, deadline):
+    try: report = pf204_process(["projinfo", "-s", source_crs, "-t", target_crs, "--grid-check", "known_available"], deadline, True).decode("utf-8", "strict").lower()
+    except (UnicodeDecodeError, ExecutionError): raise ExecutionError("PF204_CRS_GRID_UNAVAILABLE")
+    # `known_available` filters unavailable grids.  A remaining ballpark/no-op
+    # candidate is not an approved transformation for this execution protocol.
+    if "ballpark" in report or "grid missing" in report or "needed but not found" in report: raise ExecutionError("PF204_CRS_GRID_UNAVAILABLE")
+def pf204_geometry_valid(path, driver, deadline):
+    source = pf204_current_source(path, driver, deadline)
+    details = pf204_json(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
+    layers = details.get("layers")
+    if not isinstance(layers, list) or not layers: raise ExecutionError("PF204_OUTPUT_INVALID")
+    for layer in layers:
+        name = layer.get("name") if isinstance(layer, dict) else None
+        if not isinstance(name, str) or not name: raise ExecutionError("PF204_OUTPUT_INVALID")
+        fields = layer.get("geometryFields") if isinstance(layer, dict) else None
+        if not isinstance(fields, list) or not fields: raise ExecutionError("PF204_OUTPUT_INVALID")
+        for field in fields:
+            field_name = field.get("name") if isinstance(field, dict) else None
+            if not isinstance(field_name, str): raise ExecutionError("PF204_OUTPUT_INVALID")
+            geometry = "geometry" if field_name == "" else f'"{field_name.replace(chr(34), chr(34) * 2)}"'
+            query = f'SELECT ST_IsValid({geometry}) AS valid FROM "{name.replace(chr(34), chr(34) * 2)}"'
+            result = pf204_json(["ogrinfo", "-ro", "-dialect", "SQLITE", "-sql", query, "-features", "-json", source], deadline)
+            result_layers = result.get("layers")
+            if not isinstance(result_layers, list) or len(result_layers) != 1 or not isinstance(result_layers[0], dict): raise ExecutionError("PF204_OUTPUT_INVALID")
+            features = result_layers[0].get("features")
+            if not isinstance(features, list) or not features: raise ExecutionError("PF204_OUTPUT_INVALID")
+            for feature in features:
+                properties = feature.get("properties") if isinstance(feature, dict) else None
+                if not isinstance(properties, dict) or properties.get("valid") != 1: raise ExecutionError("PF204_OUTPUT_INVALID")
+def pf204_validate(path, driver, deadline):
+    source = pf204_current_source(path, driver, deadline)
+    pf204_run(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
+    if not os.path.isfile(path) or not 0 < os.path.getsize(path) <= PF204_MAX_OUTPUT_BYTES: raise ExecutionError("PF204_OUTPUT_INVALID")
+    # Convert through a fixed GeoJSON driver solely to prove every emitted
+    # coordinate is finite before the Worker can persist an output artifact.
+    probe = path + ".finite.geojson"
+    try: pf204_run(["ogr2ogr", "-f", "GeoJSON", probe, source], deadline); geojson_summary(probe, deadline); pf204_geometry_valid(path, driver, deadline)
+    except InspectionError: raise ExecutionError("PF204_OUTPUT_INVALID")
+    finally:
+        try: os.unlink(probe)
+        except OSError: pass
+def pf204_package(path, driver, workdir):
+    extension = ".geojson" if driver == "GeoJSON" else ".zip" if driver == "ZIP" else ".gpkg"; output = os.path.join(workdir, "package.zip")
+    with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=9, strict_timestamps=True) as archive:
+        for name, content in (("data" + extension, None), ("manifest.json", json.dumps({"version": "pf204-package-v1", "driver": driver}, separators=(",", ":")).encode())):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED; info.external_attr = 0o100600 << 16
+            archive.writestr(info, open(path, "rb").read() if content is None else content)
+    return output
+def execute(request, metadata, deadline):
+    os.makedirs(STAGE_ROOT, mode=0o700, exist_ok=True); workdir = tempfile.mkdtemp(prefix="pf204-", dir=STAGE_ROOT)
+    try:
+        source, current_driver, packaged, transformed = pf204_stage(request, metadata, workdir, deadline), "GeoJSON" if metadata["mimeType"] == "application/geo+json" else "ZIP", False, False
+        if metadata["mimeType"] == "application/geo+json":
+            try: geojson_summary(source, deadline)
+            except InspectionError: raise ExecutionError("PF204_INVALID_REQUEST")
+        current = source
+        for index, step in enumerate(metadata["plan"]):
+            operation = step["operation"]
+            if operation == "package": packaged = True; continue
+            if operation != "repair": pf204_geometry_valid(current, current_driver, deadline)
+            output = os.path.join(workdir, f"step-{index}" + (".geojson" if operation == "convert" and step["driver"] == "GeoJSON" else ".gpkg"))
+            input_source = pf204_current_source(current, current_driver, deadline)
+            if operation == "assign_crs": argv = ["ogr2ogr", "-f", "GPKG", "-a_srs", step["crs"], output, input_source]
+            elif operation == "repair": argv = ["ogr2ogr", "-f", "GPKG", "-makevalid", output, input_source]
+            elif operation == "reproject":
+                pf204_reprojection_preflight(step["sourceCrs"], step["targetCrs"], deadline)
+                argv = ["ogr2ogr", "-f", "GPKG", "-s_srs", step["sourceCrs"], "-t_srs", step["targetCrs"], output, input_source]
+            else: argv = ["ogr2ogr", "-f", step["driver"], output, input_source]
+            pf204_run(argv, deadline); current, current_driver, transformed = output, "GeoJSON" if output.endswith(".geojson") else "GPKG", True
+        pf204_validate(current, current_driver, deadline)
+        final = pf204_package(current, current_driver, workdir) if packaged else current
+        if not 0 < os.path.getsize(final) <= PF204_MAX_OUTPUT_BYTES: raise ExecutionError("PF204_OUTPUT_INVALID")
+        with open(final, "rb") as result: return result.read(), current_driver, "application/zip" if packaged else ("application/geo+json" if current_driver == "GeoJSON" else "application/geopackage+sqlite3")
+    finally: shutil.rmtree(workdir, ignore_errors=True)
+
 class InspectionHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def setup(self): super().setup(); self.connection.settimeout(3)
@@ -484,6 +645,11 @@ class InspectionHandler(BaseHTTPRequestHandler):
         if TEST_MODE and test_stage: self.send_header("X-PF203-Test-Stage", test_stage)
         if close: self.send_header("Connection", "close"); self.close_connection = True
         self.end_headers(); self.wfile.write(body)
+    def reply_bytes(self, body, driver, mime_type):
+        try: version = subprocess.run(["gdalinfo", "--version"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
+        except (OSError, subprocess.SubprocessError): return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
+        digest = hashlib.sha256(body).hexdigest(); self.send_response(200); self.send_header("Content-Type", mime_type); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.send_header("X-PF204-Output-Bytes", str(len(body))); self.send_header("X-PF204-Output-SHA256", digest); self.send_header("X-PF204-Driver", driver)
+        self.send_header("X-PF204-GDAL-Version", version[:128]); self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body); self.close_connection = True
     def do_GET(self): self.reply(200, {"status":"ok"}) if self.path == "/healthz" else self.reply(404, {"error":"not_found"})
     def do_POST(self):
         if self.path == "/control":
@@ -499,6 +665,15 @@ class InspectionHandler(BaseHTTPRequestHandler):
             try: version = subprocess.run(["gdalinfo", "--version"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
             except (OSError, subprocess.SubprocessError): return self.reply(503, {"error":"gdal_unavailable"})
             return self.reply(200, {"correlation_id":correlation_id, "gdal_version":version})
+        if self.path == "/execute":
+            if not self.server.execution_slots.acquire(False): return self.reply(429, {"ok": False, "code": "PF204_RESOURCE_LIMIT"}, True)
+            try:
+                body, driver, mime_type = execute(self, pf204_metadata(self.headers), time.monotonic() + PF204_TIMEOUT_SECONDS)
+                return self.reply_bytes(body, driver, mime_type)
+            except ExecutionError as error: return self.reply(400, {"ok": False, "code": error.code}, True)
+            except (BrokenPipeError, ConnectionError): return None
+            except Exception: return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
+            finally: self.server.execution_slots.release()
         if self.path != "/inspect": return self.reply(404, {"error":"not_found"}, True)
         if not self.server.inspection_slots.acquire(False): return self.reply(429, failure("PF203_RESOURCE_LIMIT"), True)
         try: return self.reply(200, inspect(self, parse_headers(self.headers), time.monotonic() + REQUEST_TIMEOUT_SECONDS), True)
@@ -508,7 +683,7 @@ class InspectionHandler(BaseHTTPRequestHandler):
         finally: self.server.inspection_slots.release()
 class InspectionServer(ThreadingHTTPServer):
     daemon_threads = True
-    def __init__(self, *args): super().__init__(*args); import threading; self.inspection_slots = threading.BoundedSemaphore(1)
+    def __init__(self, *args): super().__init__(*args); import threading; self.inspection_slots = threading.BoundedSemaphore(1); self.execution_slots = threading.BoundedSemaphore(1)
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--geojson-helper": geojson_helper(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "--pf203-test-gdal" and TEST_MODE and sys.argv[2] in ("delay", "allocate"): test_gdal_helper(sys.argv[2])

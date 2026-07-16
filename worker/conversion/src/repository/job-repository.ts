@@ -204,6 +204,29 @@ export class ConversionJobRepository {
       .then((row) => row ? { jobId, ...row } : null)
   }
 
+  /** PF-204's authority read: only the current queued attempt may execute its canonical input. */
+  async loadCurrentExecutionInput(jobId: string, capabilityHash: string, observedAt: string): Promise<CurrentInspectionInput | null> {
+    assertId(jobId); assertHash(capabilityHash); assertTimestamp(observedAt)
+    const objectKey = `${jobId}/input/upload`
+    return this.statement(
+      `SELECT a.id AS artifactId, a.object_key AS objectKey, a.mime_type AS mimeType,
+              a.byte_count AS bytes, a.sha256 AS sha256
+       FROM conversion_jobs j
+       JOIN conversion_job_attempts current_attempt
+         ON current_attempt.job_id = j.id AND current_attempt.attempt_no = j.current_attempt
+       JOIN conversion_artifacts a
+         ON a.job_id = j.id AND a.attempt_no = j.current_attempt
+       WHERE j.id = ? AND j.capability_hash = ? AND j.state = 'QUEUED'
+         AND j.expires_at > ? AND a.role = 'input' AND a.object_key = ? AND a.expires_at > ?
+         AND 1 = (SELECT COUNT(*) FROM conversion_artifacts x
+                  WHERE x.job_id = j.id AND x.attempt_no = j.current_attempt
+                    AND x.role = 'input' AND x.object_key = ? AND x.expires_at > ?)
+       LIMIT 1`,
+      jobId, capabilityHash, observedAt, objectKey, observedAt, objectKey, observedAt,
+    ).first<Omit<CurrentInspectionInput, 'jobId'>>()
+      .then((row) => row ? { jobId, ...row } : null)
+  }
+
   async acquireExecutionLease(input: ExecutionLease): Promise<number> {
     assertId(input.jobId); assertHash(input.capabilityHash); assertHash(input.ownerHash); assertHash(input.tokenHash)
     assertTimestamp(input.acquiredAt); assertTimestamp(input.expiresAt); assertAfter(input.expiresAt, input.acquiredAt)
