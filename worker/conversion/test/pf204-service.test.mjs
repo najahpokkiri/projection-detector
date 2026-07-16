@@ -23,10 +23,11 @@ const outputKey = `${input.jobId}/output/attempt-1.geojson`
 const environment = (reply = response(), size = body.byteLength, requestedPlan = plan) => {
   const writes = []
   const starts = []
+  const destroys = []
   return {
-    writes, starts,
+    writes, starts, destroys,
     CONVERSION_PRIVATE: { get: async () => ({ body: new Response(body).body, size }), put: async (key, value, options) => { writes.push({ key, value, options }) } },
-    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async (options) => { starts.push(options) }, fetch: async (request) => { assert.equal(request.url, 'http://projectionfinder-conversion/execute'); assert.equal(request.headers.get('x-pf204-plan'), JSON.stringify(requestedPlan)); assert.equal(request.headers.get('x-pf204-job-id'), input.jobId); return reply } }) },
+    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async (options) => { starts.push(options) }, destroy: async () => { destroys.push(true) }, fetch: async (request) => { assert.equal(request.url, 'http://projectionfinder-conversion/execute'); assert.equal(request.headers.get('x-pf204-plan'), JSON.stringify(requestedPlan)); assert.equal(request.headers.get('x-pf204-job-id'), input.jobId); return typeof reply === 'function' ? reply() : reply } }) },
   }
 }
 
@@ -47,6 +48,16 @@ test('PF-204 fails closed for cross-job paths, missing output fields, mismatched
   assert.deepEqual(await service.executePrivateVectorPlan(environment(response(body, { 'x-pf204-output-sha256': 'a'.repeat(64) })), input, 1, plan, outputKey), { ok: false, code: 'PF204_OUTPUT_INVALID' })
   assert.deepEqual(await service.executePrivateVectorPlan(environment(response(body, { 'x-pf204-output-bytes': '999999999' })), input, 1, plan, outputKey), { ok: false, code: 'PF204_CONTAINER_PROTOCOL' })
   assert.deepEqual(await service.executePrivateVectorPlan(environment(new Response(null, { status: 503 })), input, 1, plan, outputKey), { ok: false, code: 'PF204_CONTAINER_UNAVAILABLE' })
+})
+
+test('PF-204 replaces one unhealthy Container and re-reads the canonical input before retrying', async () => {
+  let calls = 0
+  const env = environment(() => calls++ === 0 ? new Response(null, { status: 503 }) : response())
+  const outcome = await service.executePrivateVectorPlan(env, input, 1, plan, outputKey)
+  assert.equal(outcome.ok, true)
+  assert.equal(calls, 2)
+  assert.equal(env.starts.length, 2)
+  assert.equal(env.destroys.length, 1)
 })
 
 test('PF-204 cancels an oversized streamed body before persisting an output', async () => {
