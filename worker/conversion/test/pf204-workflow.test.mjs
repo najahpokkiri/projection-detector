@@ -24,8 +24,13 @@ const workflowModuleUrl = `data:text/javascript;base64,${Buffer.from(transpile(w
   .replace("from './execution/protocol'", `from '${protocolUrl}'`)
   .replace("from './execution/service'", `from '${executionUrl}'`)
   .replace("from './repository/job-repository'", `from '${repositoryUrl}'`)
+  .replace("import { finalizeSucceededAttempt, rollbackFinalization } from './receipt/finalize'", "const finalizeSucceededAttempt = async () => { throw new Error('unexpected PF205 test call') }; const rollbackFinalization = async () => {}")
+  .replace("import { verifyObjectBytes } from './receipt/service'", 'const verifyObjectBytes = async () => false')
   .replace(/export \{ inspectPrivateArtifact, inspectionCapabilities \} from '.\/inspection\/service'\n/, '')
   .replace(/export \{ PF204_LIMITS, PF204_PROTOCOL_VERSION, validateExecutionPlan \} from '.\/execution\/protocol'\n/, '')
+  .replace(/export \{ canonicalJson, canonicalJsonWithSha256 \} from '.\/receipt\/canonical'\n/, '')
+  .replace(/export \{ validateManifest, validateReceipt \} from '.\/receipt\/validation'\n/, '')
+  .replace(/export \{ finalizeSucceededAttempt \} from '.\/receipt\/finalize'\n/, '')
   .replace(/export \{ executePrivateVectorPlan \} from '.\/execution\/service'\n/, ''))).toString('base64')}`
 const { ProjectionFinderConversionWorkflow } = await import(workflowModuleUrl)
 const hash = (character) => character.repeat(64)
@@ -35,6 +40,7 @@ class Statement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = [] }
   bind(...values) { this.values = values; return this }
   async first() { return this.db.sqlite.prepare(this.sql).get(...this.values) ?? null }
+  async all() { return { results: this.db.sqlite.prepare(this.sql).all(...this.values) } }
   async run() { const result = this.db.sqlite.prepare(this.sql).run(...this.values); return { success: true, meta: { changes: Number(result.changes) } } }
 }
 class SQLiteD1 {
@@ -50,6 +56,7 @@ async function queued() {
   await repository.createJob({ id: jobId, capabilityHash, idempotencyHash: hash('c'), requestHash: hash('d'), operationSummary: ['convert'], correlationId: id('2'), createdAt: at, expiresAt: '2026-07-19T00:00:00.000Z' })
   await repository.transition(transition(0, 'CREATED', 'UPLOADING', '3')); await repository.transition(transition(1, 'UPLOADING', 'READY', '4')); await repository.transition(transition(2, 'READY', 'INSPECTING', '5')); await repository.transition(transition(3, 'INSPECTING', 'NEEDS_CONFIRMATION', '6')); await repository.transition(transition(4, 'NEEDS_CONFIRMATION', 'QUEUED', '7'))
   db.sqlite.prepare('INSERT INTO conversion_artifacts (id, job_id, attempt_no, role, object_key, mime_type, byte_count, sha256, driver, access_purpose, expires_at, created_at) VALUES (?, ?, 1, ?, ?, ?, 1, ?, ?, ?, ?, ?)').run(id('8'), jobId, 'input', `${jobId}/input/upload`, 'application/geo+json', hash('a'), 'GeoJSON', 'upload', '2026-07-19T00:00:00.000Z', at)
+  db.sqlite.prepare("INSERT INTO conversion_cleanup_obligations (id, job_id, artifact_id, target_kind, reason, due_at, created_at) VALUES (?, ?, ?, 'artifact', 'success_retention', '2026-07-19T00:01:00.000Z', ?)").run(id('0'), jobId, id('8'), at)
   return { db, repository }
 }
 async function leaseAndRun(repository) {
@@ -90,7 +97,7 @@ function workflowPayload() {
 
 test('PF-204 orchestration uses the canonical current attempt and a replay-safe lease/output artifact', async () => {
   const { db, repository } = await queued()
-  assert.deepEqual(await repository.loadCurrentExecutionInput(jobId, capabilityHash, '2026-07-16T00:05:30.000Z'), { jobId, artifactId: id('8'), objectKey: `${jobId}/input/upload`, mimeType: 'application/geo+json', bytes: 1, sha256: hash('a') })
+  assert.deepEqual(await repository.loadCurrentExecutionInput(jobId, capabilityHash, '2026-07-16T00:05:30.000Z'), { jobId, artifactId: id('8'), objectKey: `${jobId}/input/upload`, mimeType: 'application/geo+json', bytes: 1, sha256: hash('a'), driver: 'GeoJSON', correlationId: id('2'), cleanupDueAt: '2026-07-19T00:01:00.000Z' })
   const { workflow } = await leaseAndRun(repository)
   await repository.recordArtifactWithCleanup(output(workflow)); await assert.rejects(repository.recordArtifactWithCleanup(output(workflow)), RepositoryConflict)
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE role = 'output'").get().count, 1)
@@ -131,7 +138,7 @@ test('PF-204 workflow rollback deletes only its persisted output, cleanup obliga
       put: async (key, value) => { objects.set(key, { body: new Response(value).body, size: value.byteLength }) },
       delete: async (key) => { deleted.push(key); objects.delete(key) },
     },
-    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async () => {}, fetch: async () => new Response(outputBytes, { headers: { 'content-type': 'application/geo+json', 'x-pf204-output-bytes': String(outputBytes.byteLength), 'x-pf204-output-sha256': 'ed778c73ea51338d6576fb5992b189f2b94d9f3d5e199f46c1af520d6b0b3e6c', 'x-pf204-driver': 'GeoJSON', 'x-pf204-gdal-version': 'GDAL 3.13.1' } }) }) },
+    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async () => {}, fetch: async () => new Response(outputBytes, { headers: { 'content-type': 'application/geo+json', 'x-pf204-output-bytes': String(outputBytes.byteLength), 'x-pf204-output-sha256': 'ed778c73ea51338d6576fb5992b189f2b94d9f3d5e199f46c1af520d6b0b3e6c', 'x-pf204-driver': 'GeoJSON', 'x-pf204-gdal-version': 'GDAL 3.13.1', 'x-pf204-proj-version': '9.4.0', 'x-pf204-geos-version': '3.12.0', 'x-pf204-duration-ms': '1', 'x-pf204-peak-memory-bytes': '1', 'x-pf204-peak-disk-bytes': '1', 'x-pf204-input-layer-count': '1', 'x-pf204-input-band-count': '0', 'x-pf204-crs-status': 'known', 'x-pf204-axis-order': 'xy', 'x-pf204-confirmed-source-crs': 'EPSG:4326', 'x-pf204-effective-operations': JSON.stringify([{ kind: 'convert', representation: ['ogr2ogr', '-f', 'GeoJSON'], options: { driver: 'GeoJSON' }, warnings: [], changes: ['driver conversion executed'] }]), 'x-pf204-used-proj-grids': '[]', 'x-pf204-fidelity': JSON.stringify({ tier: 'F1', passed: true, metrics: { finite: true, valid: true }, losses: [] }) } }) }) },
     CONVERSION_SERVICE: {}, CONVERSION_WORKFLOW: {}, PUBLIC_INGRESS_ENABLED: '0', SERVER_SUBMISSIONS_ENABLED: '0', SMOKE_PROTOCOL_VERSION: 'pf201-v1',
     INSPECTION_GEOJSON_ENABLED: '1', INSPECTION_SHAPEFILE_ZIP_ENABLED: '0', INSPECTION_GEOTIFF_ENABLED: '0', PF204_ASSIGN_CRS_ENABLED: '0', PF204_REPAIR_ENABLED: '0', PF204_REPROJECT_ENABLED: '0', PF204_CONVERT_ENABLED: '1', PF204_PACKAGE_ENABLED: '0',
   }
@@ -150,7 +157,7 @@ test('PF-204 workflow rollback deletes only its persisted output, cleanup obliga
   assert.deepEqual(deleted, [outputKey, outputKey])
   assert.equal(objects.has(outputKey), false)
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE role = 'output'").get().count, 0)
-  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_cleanup_obligations').get().count, 0)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_cleanup_obligations').get().count, 1)
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_cleanup_claims').get().count, 0)
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE role = 'input'").get().count, 1)
 })

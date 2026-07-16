@@ -8,6 +8,7 @@
     "test:pf202": "node --test test/pf202-repository.test.mjs test/pf202-schema.test.mjs && python3 test/pf202-sqlite-check.py",
     "test:pf203": "node --test test/pf203-protocol.test.mjs test/pf203-service.test.mjs test/pf203-container.test.mjs",
     "test:pf204": "node --test test/pf204-protocol.test.mjs test/pf204-service.test.mjs test/pf204-container.test.mjs test/pf204-workflow.test.mjs",
+    "test:pf205": "node --test test/pf205-*.test.mjs",
     "test:pf203:docker": "sh -c 'iid=$(mktemp); trap \"rm -f $iid\" EXIT; docker build --iidfile $iid -f container/Dockerfile container && PF203_DOCKER_IMAGE=$(cat $iid) node --test test/pf203-container.test.mjs'",
     "dry-run": "wrangler deploy --dry-run --config wrangler.jsonc"
   },

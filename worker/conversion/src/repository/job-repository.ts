@@ -2,7 +2,7 @@ import type { ActorKind, ArtifactRole, CleanupReason, JobState, Operation } from
 import { isOperation, isSha256 } from '../domain/pf202'
 
 type D1Result = { success: boolean; meta: { changes: number } }
-type Statement = { bind(...values: unknown[]): Statement; run<T = unknown>(): Promise<D1Result>; first<T = unknown>(): Promise<T | null> }
+type Statement = { bind(...values: unknown[]): Statement; run<T = unknown>(): Promise<D1Result>; first<T = unknown>(): Promise<T | null>; all<T = unknown>(): Promise<{ results: T[] }> }
 type Database = { prepare(query: string): Statement; batch(statements: Statement[]): Promise<unknown[]> }
 
 export type JobRecord = {
@@ -99,9 +99,12 @@ export type RemoveOutputArtifactWithCleanup = {
 }
 
 export type CleanupClaim = { id: string; claim_revision: number; job_id: string; artifact_id: string | null; due_at: string }
+export type CleanupTarget = CleanupClaim & { object_key: string | null }
 export type CurrentInspectionInput = {
-  jobId: string; artifactId: string; objectKey: string; mimeType: string; bytes: number; sha256: string
+  jobId: string; artifactId: string; objectKey: string; mimeType: string; bytes: number; sha256: string; driver: string; correlationId: string; cleanupDueAt: string
 }
+
+export type FinalizationArtifacts = { output: ArtifactWithCleanup; manifest: ArtifactWithCleanup; receipt: ArtifactWithCleanup }
 
 export class RepositoryConflict extends Error {
   constructor(readonly code: 'PF202_OWNERSHIP_DENIED' | 'PF202_TRANSITION_CONFLICT' | 'PF202_INVALID_INPUT') {
@@ -196,17 +199,21 @@ export class ConversionJobRepository {
     const objectKey = `${jobId}/input/upload`
     return this.statement(
       `SELECT a.id AS artifactId, a.object_key AS objectKey, a.mime_type AS mimeType,
-              a.byte_count AS bytes, a.sha256 AS sha256
+              a.byte_count AS bytes, a.sha256 AS sha256, a.driver AS driver,
+              current_attempt.correlation_id AS correlationId, cleanup.due_at AS cleanupDueAt
        FROM conversion_jobs j
        JOIN conversion_job_attempts current_attempt
          ON current_attempt.job_id = j.id AND current_attempt.attempt_no = j.current_attempt
        JOIN conversion_artifacts a
          ON a.job_id = j.id AND a.attempt_no = j.current_attempt
+       JOIN conversion_cleanup_obligations cleanup
+         ON cleanup.job_id = a.job_id AND cleanup.artifact_id = a.id AND cleanup.target_kind = 'artifact' AND cleanup.state != 'COMPLETED'
        WHERE j.id = ? AND j.capability_hash = ? AND j.state IN ('READY', 'INSPECTING')
          AND j.expires_at > ? AND a.role = 'input' AND a.object_key = ? AND a.expires_at > ?
          AND 1 = (SELECT COUNT(*) FROM conversion_artifacts x
                   WHERE x.job_id = j.id AND x.attempt_no = j.current_attempt
                     AND x.role = 'input' AND x.object_key = ? AND x.expires_at > ?)
+         AND 1 = (SELECT COUNT(*) FROM conversion_cleanup_obligations o WHERE o.job_id = a.job_id AND o.artifact_id = a.id AND o.target_kind = 'artifact' AND o.state != 'COMPLETED')
        LIMIT 1`,
       jobId, capabilityHash, observedAt, objectKey, observedAt, objectKey, observedAt,
     ).first<Omit<CurrentInspectionInput, 'jobId'>>()
@@ -219,17 +226,21 @@ export class ConversionJobRepository {
     const objectKey = `${jobId}/input/upload`
     return this.statement(
       `SELECT a.id AS artifactId, a.object_key AS objectKey, a.mime_type AS mimeType,
-              a.byte_count AS bytes, a.sha256 AS sha256
+              a.byte_count AS bytes, a.sha256 AS sha256, a.driver AS driver,
+              current_attempt.correlation_id AS correlationId, cleanup.due_at AS cleanupDueAt
        FROM conversion_jobs j
        JOIN conversion_job_attempts current_attempt
          ON current_attempt.job_id = j.id AND current_attempt.attempt_no = j.current_attempt
        JOIN conversion_artifacts a
          ON a.job_id = j.id AND a.attempt_no = j.current_attempt
+       JOIN conversion_cleanup_obligations cleanup
+         ON cleanup.job_id = a.job_id AND cleanup.artifact_id = a.id AND cleanup.target_kind = 'artifact' AND cleanup.state != 'COMPLETED'
        WHERE j.id = ? AND j.capability_hash = ? AND j.state = 'QUEUED'
          AND j.expires_at > ? AND a.role = 'input' AND a.object_key = ? AND a.expires_at > ?
          AND 1 = (SELECT COUNT(*) FROM conversion_artifacts x
                   WHERE x.job_id = j.id AND x.attempt_no = j.current_attempt
                     AND x.role = 'input' AND x.object_key = ? AND x.expires_at > ?)
+         AND 1 = (SELECT COUNT(*) FROM conversion_cleanup_obligations o WHERE o.job_id = a.job_id AND o.artifact_id = a.id AND o.target_kind = 'artifact' AND o.state != 'COMPLETED')
        LIMIT 1`,
       jobId, capabilityHash, observedAt, objectKey, observedAt, objectKey, observedAt,
     ).first<Omit<CurrentInspectionInput, 'jobId'>>()
@@ -451,6 +462,75 @@ export class ConversionJobRepository {
     }
   }
 
+  /** PF-205 persists the current attempt's output evidence as one D1 transaction. */
+  async recordFinalizationArtifacts(input: FinalizationArtifacts): Promise<void> {
+    const artifacts = [input.output, input.manifest, input.receipt]
+    if (artifacts[0].role !== 'output' || artifacts[1].role !== 'manifest' || artifacts[2].role !== 'receipt') throw new RepositoryConflict('PF202_INVALID_INPUT')
+    const first = artifacts[0]
+    if (!artifacts.every((artifact) => artifact.jobId === first.jobId && artifact.capabilityHash === first.capabilityHash && artifact.attemptNo === first.attemptNo && artifact.createdAt === first.createdAt && artifact.executionLeaseOwnerHash === first.executionLeaseOwnerHash && artifact.executionLeaseTokenHash === first.executionLeaseTokenHash && artifact.executionLeaseRevision === first.executionLeaseRevision)) throw new RepositoryConflict('PF202_INVALID_INPUT')
+    for (const artifact of artifacts) {
+      assertId(artifact.id); assertId(artifact.cleanupId); assertHash(artifact.sha256); assertTimestamp(artifact.expiresAt); assertTimestamp(artifact.cleanupDueAt)
+      if (artifact.expiresAt !== artifact.cleanupDueAt || artifact.expiresAt <= artifact.createdAt || artifact.byteCount < 1) throw new RepositoryConflict('PF202_INVALID_INPUT')
+    }
+    if (!first.executionLeaseOwnerHash || !first.executionLeaseTokenHash || first.executionLeaseRevision === undefined) throw new RepositoryConflict('PF202_INVALID_INPUT')
+    try {
+      const statements: Statement[] = []
+      for (const artifact of artifacts) {
+        statements.push(this.statement(
+          `INSERT INTO conversion_artifacts (id, job_id, attempt_no, role, object_key, mime_type, byte_count, sha256, driver, access_purpose, relation, expires_at, created_at)
+           SELECT ?, j.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM conversion_jobs j JOIN conversion_job_attempts a ON a.job_id = j.id AND a.attempt_no = j.current_attempt
+           WHERE j.id = ? AND j.capability_hash = ? AND j.current_attempt = ? AND j.state = 'VALIDATING' AND j.expires_at > ?
+             AND a.lease_owner_hash = ? AND a.lease_token_hash = ? AND a.lease_revision = ? AND a.lease_expires_at > ?`,
+          artifact.id, artifact.attemptNo, artifact.role, artifact.objectKey, artifact.mimeType, artifact.byteCount, artifact.sha256, artifact.driver, artifact.accessPurpose, artifact.relation ?? null, artifact.expiresAt, artifact.createdAt,
+          artifact.jobId, artifact.capabilityHash, artifact.attemptNo, artifact.createdAt, artifact.executionLeaseOwnerHash, artifact.executionLeaseTokenHash, artifact.executionLeaseRevision, artifact.createdAt,
+        ))
+        statements.push(this.statement(
+          `INSERT INTO conversion_cleanup_obligations (id, job_id, artifact_id, target_kind, reason, due_at, created_at) VALUES (?, ?, ?, 'artifact', ?, ?, ?)`,
+          artifact.cleanupId, artifact.jobId, artifact.id, artifact.cleanupReason, artifact.cleanupDueAt, artifact.createdAt,
+        ))
+      }
+      const results = await this.db.batch(statements)
+      if (results.filter((_, index) => index % 2 === 0).some((result) => (result as D1Result).meta.changes !== 1)) throw new Error('PF205_ARTIFACT_FENCE')
+    } catch {
+      throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
+    }
+  }
+
+  async removeFinalizationArtifactsWithCleanup(input: { jobId: string; capabilityHash: string; attemptNo: number; artifacts: readonly { id: string; cleanupId: string; objectKey: string; role: 'output' | 'manifest' | 'receipt' }[] }): Promise<boolean> {
+    assertId(input.jobId); assertHash(input.capabilityHash)
+    if (!Number.isSafeInteger(input.attemptNo) || input.attemptNo < 1 || input.artifacts.length !== 3) throw new RepositoryConflict('PF202_INVALID_INPUT')
+    for (const artifact of input.artifacts) { assertId(artifact.id); assertId(artifact.cleanupId); if (!artifact.objectKey.startsWith(`${input.jobId}/${artifact.role === 'output' ? 'output' : 'receipt'}/`)) throw new RepositoryConflict('PF202_INVALID_INPUT') }
+    try {
+      const statements: Statement[] = []
+      for (const artifact of input.artifacts) {
+        statements.push(this.statement(`DELETE FROM conversion_cleanup_claims WHERE obligation_id = ? AND EXISTS (
+          SELECT 1 FROM conversion_jobs WHERE id = ? AND capability_hash = ? AND current_attempt = ? AND state = 'VALIDATING'
+        )`, artifact.cleanupId, input.jobId, input.capabilityHash, input.attemptNo))
+        statements.push(this.statement(`DELETE FROM conversion_cleanup_obligations WHERE id = ? AND job_id = ? AND artifact_id = ? AND EXISTS (
+          SELECT 1 FROM conversion_jobs WHERE id = ? AND capability_hash = ? AND current_attempt = ? AND state = 'VALIDATING'
+        )`, artifact.cleanupId, input.jobId, artifact.id, input.jobId, input.capabilityHash, input.attemptNo))
+        statements.push(this.statement(`DELETE FROM conversion_artifacts WHERE id = ? AND job_id = ? AND attempt_no = ? AND role = ? AND object_key = ?
+          AND EXISTS (SELECT 1 FROM conversion_jobs WHERE id = ? AND capability_hash = ? AND current_attempt = ? AND state = 'VALIDATING')`, artifact.id, input.jobId, input.attemptNo, artifact.role, artifact.objectKey, input.jobId, input.capabilityHash, input.attemptNo))
+      }
+      const results = await this.db.batch(statements)
+      return results.some((result) => (result as D1Result).meta.changes > 0)
+    } catch { throw new RepositoryConflict('PF202_TRANSITION_CONFLICT') }
+  }
+
+  async hasExactFinalizationArtifacts(input: FinalizationArtifacts): Promise<boolean> {
+    const artifacts = [input.output, input.manifest, input.receipt]
+    const row = await this.statement(
+      `SELECT COUNT(*) AS count FROM conversion_artifacts a JOIN conversion_cleanup_obligations o ON o.artifact_id = a.id AND o.job_id = a.job_id
+       WHERE a.job_id = ? AND a.attempt_no = ? AND (a.id = ? AND a.role = 'output' AND a.object_key = ? AND a.sha256 = ? AND o.id = ?)
+          OR (a.job_id = ? AND a.attempt_no = ? AND a.id = ? AND a.role = 'manifest' AND a.object_key = ? AND a.sha256 = ? AND o.id = ?)
+          OR (a.job_id = ? AND a.attempt_no = ? AND a.id = ? AND a.role = 'receipt' AND a.object_key = ? AND a.sha256 = ? AND o.id = ?)`,
+      artifacts[0].jobId, artifacts[0].attemptNo, artifacts[0].id, artifacts[0].objectKey, artifacts[0].sha256, artifacts[0].cleanupId,
+      artifacts[1].jobId, artifacts[1].attemptNo, artifacts[1].id, artifacts[1].objectKey, artifacts[1].sha256, artifacts[1].cleanupId,
+      artifacts[2].jobId, artifacts[2].attemptNo, artifacts[2].id, artifacts[2].objectKey, artifacts[2].sha256, artifacts[2].cleanupId,
+    ).first<{ count: number }>()
+    return row?.count === 3
+  }
+
   /** Removes only the workflow's exact output artifact and its linked cleanup records. */
   async removeOutputArtifactWithCleanup(input: RemoveOutputArtifactWithCleanup): Promise<boolean> {
     assertId(input.id); assertId(input.jobId); assertId(input.cleanupId); assertHash(input.capabilityHash)
@@ -544,5 +624,23 @@ export class ConversionJobRepository {
       completedAt, id, ownerHash, claimTokenHash, claimRevision, completedAt,
     ).run()
     return result.meta.changes === 1
+  }
+
+  async loadCleanupTarget(claim: CleanupClaim): Promise<CleanupTarget | null> {
+    assertId(claim.id); assertId(claim.job_id)
+    return this.statement(
+      `SELECT o.id, o.claim_revision, o.job_id, o.artifact_id, o.due_at, a.object_key
+       FROM conversion_cleanup_obligations o LEFT JOIN conversion_artifacts a ON a.id = o.artifact_id AND a.job_id = o.job_id
+       WHERE o.id = ? AND o.job_id = ? AND o.claim_revision = ? AND o.state = 'CLAIMED'`,
+      claim.id, claim.job_id, claim.claim_revision,
+    ).first<CleanupTarget>()
+  }
+
+  async listActiveArtifactKeysForJob(jobId: string): Promise<string[]> {
+    assertId(jobId)
+    const rows = await this.statement(`SELECT a.object_key AS objectKey FROM conversion_artifacts a
+      JOIN conversion_cleanup_obligations o ON o.job_id = a.job_id AND o.artifact_id = a.id
+      WHERE a.job_id = ? AND o.state != 'COMPLETED'`, jobId).all<{ objectKey: string }>()
+    return rows.results.map((row) => row.objectKey)
   }
 }

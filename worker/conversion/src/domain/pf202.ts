@@ -1,5 +1,6 @@
 export const PF202_MIGRATION_ID = '0001_pf202_job_state_repository'
 export const PF202_SCHEMA_SHA256 = 'b3fb6a57bbe54501a4c2459278401df6e5c816e0a7b9438c28e060fda2e08c12'
+export const PF205_MIGRATION_ID = '0002_pf205_finalization'
 
 export const JOB_STATES = [
   'CREATED', 'UPLOADING', 'READY', 'INSPECTING', 'NEEDS_CONFIRMATION', 'QUEUED',

@@ -1,5 +1,5 @@
 """Private, bounded PF-203 inspection endpoint.  It has no public ingress."""
-import hashlib, json, math, os, re, resource, shutil, signal, socket, struct, subprocess, sys, tempfile, time, unicodedata, zipfile, zlib
+import contextvars, hashlib, json, math, os, re, resource, shutil, signal, socket, stat, struct, subprocess, sys, tempfile, time, unicodedata, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_INPUT_BYTES = 16 * 1024 * 1024
@@ -19,6 +19,119 @@ CODES = {"PF203_INVALID_REQUEST", "PF203_INPUT_TOO_LARGE", "PF203_CAPABILITY_DIS
 PF204_CODES = {"PF204_INVALID_REQUEST", "PF204_CRS_UNCONFIRMED", "PF204_CRS_INVALID", "PF204_CRS_GRID_UNAVAILABLE", "PF204_DRIVER_DENIED", "PF204_RESOURCE_LIMIT", "PF204_EXECUTION_FAILED", "PF204_OUTPUT_INVALID"}
 PF204_PROTOCOL, PF204_MAX_INPUT_BYTES, PF204_MAX_OUTPUT_BYTES, PF204_TIMEOUT_SECONDS = "pf-204-v1", 64 * 1024 * 1024, 96 * 1024 * 1024, 90
 PF204_CRS = re.compile(r"^(?:EPSG:[1-9][0-9]{0,5}|OGC:CRS84)$")
+PF204_TIME = "/usr/bin/time"
+PF204_HEADER_MAX = 4096
+PF204_EVIDENCE = contextvars.ContextVar("pf204-evidence", default=None)
+PF204_F2_MAX_REFERENCE_DELTA = 0.02
+PF204_F2_MAX_ASSIGN_DELTA = 1e-9
+PF204_F2_MAX_SAMPLES = 4096
+
+class RuntimeEvidence:
+    def __init__(self, workdir):
+        self.workdir = workdir
+        self.peak_memory_bytes = None
+        self.peak_disk_bytes = None
+        self.input_layer_count = None
+        self.input_band_count = None
+        self.crs_status = None
+        self.axis_order = None
+        self.confirmed_source_crs = None
+        self.effective_operations = []
+        self.used_proj_grids = []
+        self.grid_preflight_confirmed = True
+        self.fidelity_tier = "F1"
+        self.fidelity = {"tier": "F1", "passed": False, "metrics": {}, "losses": []}
+        self.fidelity_metrics = {}
+        self.fidelity_losses = []
+
+    def observe_disk(self):
+        total = 0
+        try:
+            for root, _, names in os.walk(self.workdir):
+                for name in names:
+                    path = os.path.join(root, name)
+                    file_stat = os.stat(path, follow_symlinks=False)
+                    if not stat.S_ISREG(file_stat.st_mode): raise OSError()
+                    total += file_stat.st_size
+        except (OSError, ValueError):
+            raise ExecutionError("PF204_EXECUTION_FAILED")
+        self.peak_disk_bytes = total if self.peak_disk_bytes is None else max(self.peak_disk_bytes, total)
+
+    def record_memory(self, memory_bytes):
+        if not isinstance(memory_bytes, int) or memory_bytes < 0: raise ExecutionError("PF204_EXECUTION_FAILED")
+        self.peak_memory_bytes = memory_bytes if self.peak_memory_bytes is None else max(self.peak_memory_bytes, memory_bytes)
+
+    def record_operation(self, kind, argv, options, warnings=None, changes=None):
+        if not isinstance(kind, str) or not isinstance(options, dict) or not isinstance(warnings, list) or not isinstance(changes, list) or not changes:
+            raise ExecutionError("PF204_EXECUTION_FAILED")
+        representation = [str(part).replace(self.workdir, "<workdir>") for part in argv]
+        entry = {"kind": kind, "representation": representation, "options": options, "warnings": warnings or [], "changes": changes or []}
+        encoded = json.dumps(entry, ensure_ascii=True, separators=(",", ":"))
+        if len(encoded) > PF204_HEADER_MAX: raise ExecutionError("PF204_EXECUTION_FAILED")
+        self.effective_operations.append(entry)
+
+    def set_input_facts(self, layers, bands, crs):
+        if not isinstance(layers, int) or layers < 0 or not isinstance(bands, int) or bands < 0: raise ExecutionError("PF204_OUTPUT_INVALID")
+        if not isinstance(crs, dict) or crs.get("status") not in {"known", "candidate", "ambiguous", "unknown"} or crs.get("axisOrder") not in {"xy", "yx", "unknown"}: raise ExecutionError("PF204_OUTPUT_INVALID")
+        self.input_layer_count, self.input_band_count = layers, bands
+        self.crs_status, self.axis_order = crs["status"], crs["axisOrder"]
+        self.confirmed_source_crs = crs.get("authority") if crs["status"] == "known" and isinstance(crs.get("authority"), str) else None
+
+    def record_fidelity(self, metrics, losses=None, operation=None):
+        if not isinstance(metrics, dict) or len(metrics) > 24 or not isinstance(losses, list) or len(losses) > 32:
+            raise ExecutionError("PF204_OUTPUT_INVALID")
+        for key, value in metrics.items():
+            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,63}", key): raise ExecutionError("PF204_OUTPUT_INVALID")
+            if not (isinstance(value, bool) or value is None or finite(value)) or isinstance(value, (int, float)) and abs(value) > 10**12: raise ExecutionError("PF204_OUTPUT_INVALID")
+        if any(not isinstance(loss, str) or not loss or len(loss) > 256 or any(char in loss for char in "\r\n\x00") for loss in losses): raise ExecutionError("PF204_OUTPUT_INVALID")
+        if operation:
+            prefix = operation.removesuffix("_crs").replace("_", "").capitalize()
+            allowed = {"assign_crs": {"referenceDelta", "featureCountBefore", "featureCountAfter", "coordinateCountBefore", "coordinateCountAfter", "propertySchemaPreserved", "geometryTypeChanged", "targetCrsMatch"}, "reproject": {"referenceDelta", "featureCountBefore", "featureCountAfter", "coordinateCountBefore", "coordinateCountAfter", "propertySchemaPreserved", "geometryTypeChanged", "targetCrsMatch"}, "repair": {"referenceDelta", "featureCountBefore", "featureCountAfter", "propertySchemaPreserved", "invalidCountBefore", "invalidCountAfter", "geometryChanged"}}.get(operation, set())
+            self.fidelity_metrics.update({f"{prefix}{key[0].upper()}{key[1:]}" : value for key, value in metrics.items() if key in allowed})
+            for key in ("featureCountBefore", "featureCountAfter", "coordinateCountBefore", "coordinateCountAfter"):
+                if key in metrics: self.fidelity_metrics[key] = metrics[key]
+            if "referenceDelta" in metrics:
+                previous = self.fidelity_metrics.get("referenceDelta")
+                self.fidelity_metrics["referenceDelta"] = metrics["referenceDelta"] if previous is None or metrics["referenceDelta"] is None else max(previous, metrics["referenceDelta"])
+        else:
+            self.fidelity_metrics.update(metrics)
+        for loss in losses:
+            if loss not in self.fidelity_losses: self.fidelity_losses.append(loss)
+
+    def set_fidelity(self, finite, valid, metrics=None, losses=None):
+        if not isinstance(finite, bool) or not isinstance(valid, bool): raise ExecutionError("PF204_OUTPUT_INVALID")
+        if metrics is not None or losses is not None: self.record_fidelity(metrics or {}, losses or [])
+        values = {"finite": finite, "valid": valid, **self.fidelity_metrics, "lossCount": len(self.fidelity_losses)}
+        if len(values) > 32: raise ExecutionError("PF204_OUTPUT_INVALID")
+        self.fidelity = {"tier": self.fidelity_tier, "passed": finite and valid and not self.fidelity_losses, "metrics": values, "losses": self.fidelity_losses[:32]}
+
+    def mark_spatial_change(self):
+        self.fidelity_tier = "F2"
+
+    def headers(self):
+        if self.peak_memory_bytes is None or self.peak_disk_bytes is None or self.input_layer_count is None or self.input_band_count is None or self.crs_status is None or self.axis_order is None or not self.fidelity["passed"] or not self.grid_preflight_confirmed: raise ExecutionError("PF204_EXECUTION_FAILED")
+        values = {
+            "x-pf204-input-layer-count": str(self.input_layer_count),
+            "x-pf204-input-band-count": str(self.input_band_count),
+            "x-pf204-crs-status": self.crs_status,
+            "x-pf204-axis-order": self.axis_order,
+            "x-pf204-confirmed-source-crs": self.confirmed_source_crs or "null",
+            "x-pf204-effective-operations": json.dumps(self.effective_operations, ensure_ascii=True, separators=(",", ":")),
+            "x-pf204-used-proj-grids": json.dumps(self.used_proj_grids, ensure_ascii=True, separators=(",", ":")),
+            "x-pf204-fidelity": json.dumps(self.fidelity, ensure_ascii=True, separators=(",", ":")),
+        }
+        for name, value in values.items():
+            if len(value) > PF204_HEADER_MAX or any(ord(char) > 127 for char in value) or any(char in value for char in "\r\n\x00"): raise ExecutionError("PF204_EXECUTION_FAILED")
+        return values
+
+def parse_time_rss(path):
+    try:
+        with open(path, "r", encoding="ascii") as source: value = source.read()
+    except (OSError, UnicodeDecodeError): raise ExecutionError("PF204_EXECUTION_FAILED")
+    if not re.fullmatch(r"[0-9]+\n?", value): raise ExecutionError("PF204_EXECUTION_FAILED")
+    kilobytes = int(value.strip())
+    if kilobytes > (2 ** 63 - 1) // 1024: raise ExecutionError("PF204_EXECUTION_FAILED")
+    return kilobytes * 1024
 
 class InspectionError(Exception):
     def __init__(self, code, test_stage=None): super().__init__(code); self.code = code if code in CODES else "PF203_CONTAINER_PROTOCOL"; self.test_stage = test_stage if TEST_MODE else None
@@ -533,9 +646,12 @@ def pf204_stage(request, metadata, workdir, deadline):
 def pf204_limits():
     resource.setrlimit(resource.RLIMIT_CPU, (PF204_TIMEOUT_SECONDS + 2, PF204_TIMEOUT_SECONDS + 2)); resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024)); resource.setrlimit(resource.RLIMIT_FSIZE, (PF204_MAX_OUTPUT_BYTES, PF204_MAX_OUTPUT_BYTES))
 def pf204_process(argv, deadline, capture=False):
-    process = None
+    process, metric_path = None, None
+    evidence = PF204_EVIDENCE.get()
     try:
-        process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pf204_limits, start_new_session=True, env={**os.environ, "PROJ_NETWORK": "OFF"})
+        fd, metric_path = tempfile.mkstemp(prefix=".pf204-time-", suffix=".txt", dir=evidence.workdir if evidence else None); os.close(fd)
+        timed_argv = [PF204_TIME, "-f", "%M", "-o", metric_path, *argv]
+        process = subprocess.Popen(timed_argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=pf204_limits, start_new_session=True, env={**os.environ, "PROJ_NETWORK": "OFF"})
         stdout, _ = process.communicate(timeout=max(.1, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
         if process is not None:
@@ -543,10 +659,21 @@ def pf204_process(argv, deadline, capture=False):
             except (OSError, subprocess.SubprocessError):
                 try: os.killpg(process.pid, signal.SIGKILL)
                 except OSError: pass
+        try: os.unlink(metric_path)
+        except (OSError, TypeError): pass
         raise ExecutionError("PF204_RESOURCE_LIMIT")
-    except (OSError, subprocess.SubprocessError): raise ExecutionError("PF204_EXECUTION_FAILED")
-    if process.returncode: raise ExecutionError("PF204_EXECUTION_FAILED")
-    return stdout if capture else None
+    except (OSError, subprocess.SubprocessError):
+        try: os.unlink(metric_path)
+        except (OSError, TypeError): pass
+        raise ExecutionError("PF204_EXECUTION_FAILED")
+    try:
+        memory_bytes = parse_time_rss(metric_path)
+        if evidence: evidence.record_memory(memory_bytes)
+        if process.returncode: raise ExecutionError("PF204_EXECUTION_FAILED")
+        return stdout if capture else None
+    finally:
+        try: os.unlink(metric_path)
+        except (OSError, TypeError): pass
 def pf204_run(argv, deadline):
     pf204_process(argv, deadline)
 def pf204_json(argv, deadline):
@@ -561,13 +688,162 @@ def pf204_current_source(path, driver, deadline):
     return pf204_source(path, "application/zip", deadline) if driver == "ZIP" else path
 def pf204_ogr_driver(driver):
     return "GeoJSON" if driver == "GeoJSON" else "ESRI Shapefile" if driver == "ZIP" else "GPKG"
+def pf204_geojson_facts(path, driver, workdir, deadline, label):
+    """Read bounded semantic facts from a stage through GDAL's GeoJSON writer."""
+    source = pf204_current_source(path, driver, deadline)
+    probe = os.path.join(workdir, f"{label}.geojson")
+    pf204_run(["ogr2ogr", "-f", "GeoJSON", probe, source], deadline)
+    try:
+        with open(probe, "r", encoding="utf-8") as stream: value = json.load(stream)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError): raise ExecutionError("PF204_OUTPUT_INVALID")
+    features = value.get("features") if isinstance(value, dict) else None
+    if not isinstance(features, list) or len(features) > MAX_VECTOR_FEATURES: raise ExecutionError("PF204_OUTPUT_INVALID")
+    coordinates, samples, property_schemas, geometry_types = 0, [], [], []
+    geometry_digest = hashlib.sha256()
+    def walk(node):
+        nonlocal coordinates
+        if isinstance(node, list) and node and all(finite(item) for item in node):
+            if len(node) < 2: raise ValueError()
+            coordinates += 1
+            if len(samples) < PF204_F2_MAX_SAMPLES: samples.append([float(node[0]), float(node[1])])
+            return
+        if not isinstance(node, list): raise ValueError()
+        for child in node: walk(child)
+    def geometry_kind(value):
+        if value is None: return "null"
+        if isinstance(value, bool): return "bool"
+        if isinstance(value, (int, float)) and finite(value): return "number"
+        if isinstance(value, str): return "string"
+        if isinstance(value, list): return "array"
+        if isinstance(value, dict): return "object"
+        raise ValueError()
+    def collect_geometry(geometry):
+        if not isinstance(geometry, dict) or not isinstance(geometry.get("type"), str): raise ValueError()
+        geometry_types.append(geometry["type"])
+        geometry_digest.update(json.dumps(geometry, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("ascii"))
+        if geometry["type"] == "GeometryCollection":
+            children = geometry.get("geometries")
+            if not isinstance(children, list): raise ValueError()
+            for child in children: collect_geometry(child)
+        else: walk(geometry.get("coordinates"))
+    try:
+        for feature in features:
+            if not isinstance(feature, dict) or not isinstance(feature.get("geometry"), (dict, type(None))): raise ValueError()
+            geometry = feature.get("geometry")
+            if isinstance(geometry, dict): collect_geometry(geometry)
+            properties = feature.get("properties")
+            if not isinstance(properties, dict): raise ValueError()
+            keys = set(properties.keys())
+            # GeoJSON feature IDs are materialized as an `id` field by some
+            # drivers; compare that identity in its native slot, not as a
+            # newly-added user attribute.
+            if feature.get("id") is not None or "id" in keys: keys.discard("id")
+            property_schemas.append(tuple(sorted((key, geometry_kind(properties[key])) for key in keys)))
+    except (TypeError, ValueError): raise ExecutionError("PF204_OUTPUT_INVALID")
+    return {"featureCount": len(features), "coordinateCount": coordinates, "samples": samples, "propertySchema": property_schemas, "geometryTypes": sorted(geometry_types), "geometryDigest": geometry_digest.hexdigest()}
+def pf204_max_delta(left, right, geographic=False, unit_scale=1.0):
+    if len(left) != len(right) or not left: return None
+    if not geographic: return max(math.hypot(a[0] - b[0], a[1] - b[1]) * unit_scale for a, b in zip(left, right))
+    radius = 6378137.0; radians = math.pi / 180
+    return max(math.hypot((a[0] - b[0]) * radians * radius * math.cos((a[1] + b[1]) * radians / 2), (a[1] - b[1]) * radians * radius) for a, b in zip(left, right))
+def pf204_crs_unit_scale(crs, deadline):
+    if crs in {"EPSG:4326", "OGC:CRS84"}: return None
+    try: value = json.loads(pf204_process(["projinfo", "-o", "PROJJSON", "-q", crs], deadline, True))
+    except (TypeError, ValueError, json.JSONDecodeError): raise ExecutionError("PF204_CRS_UNCONFIRMED")
+    coordinate_system = value.get("coordinate_system") if isinstance(value, dict) else None
+    axes = coordinate_system.get("axis") if isinstance(coordinate_system, dict) else None
+    if not isinstance(axes, list) or len(axes) < 2: raise ExecutionError("PF204_CRS_UNCONFIRMED")
+    scales = []
+    for axis in axes[:2]:
+        unit = axis.get("unit") if isinstance(axis, dict) else None
+        scale = 1.0 if unit == "metre" else unit.get("conversion_factor") if isinstance(unit, dict) else None
+        if not finite(scale) or scale <= 0 or scale > 10000: raise ExecutionError("PF204_CRS_UNCONFIRMED")
+        scales.append(scale)
+    if abs(scales[0] - scales[1]) > 1e-12: raise ExecutionError("PF204_CRS_UNCONFIRMED")
+    return scales[0]
+def pf204_invalid_count(path, driver, deadline):
+    source = pf204_current_source(path, driver, deadline)
+    details = pf204_json(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
+    layers = details.get("layers") if isinstance(details, dict) else None
+    if not isinstance(layers, list) or not layers: raise ExecutionError("PF204_OUTPUT_INVALID")
+    total = 0
+    for layer in layers:
+        name = layer.get("name") if isinstance(layer, dict) else None
+        fields = layer.get("geometryFields") if isinstance(layer, dict) else None
+        if not isinstance(name, str) or not isinstance(fields, list): raise ExecutionError("PF204_OUTPUT_INVALID")
+        for field in fields:
+            field_name = field.get("name") if isinstance(field, dict) else None
+            if not isinstance(field_name, str): raise ExecutionError("PF204_OUTPUT_INVALID")
+            geometry = "geometry" if field_name == "" else f'"{field_name.replace(chr(34), chr(34) * 2)}"'
+            query = f'SELECT COUNT(*) AS invalid_count FROM "{name.replace(chr(34), chr(34) * 2)}" WHERE ST_IsValid({geometry}) = 0'
+            result = pf204_json(["ogrinfo", "-ro", "-dialect", "SQLITE", "-sql", query, "-features", "-json", source], deadline)
+            try: count = result["layers"][0]["features"][0]["properties"]["invalid_count"]
+            except (KeyError, IndexError, TypeError): raise ExecutionError("PF204_OUTPUT_INVALID")
+            if not isinstance(count, int) or count < 0: raise ExecutionError("PF204_OUTPUT_INVALID")
+            total += count
+    return total
+def pf204_authority(path, driver, deadline):
+    source = pf204_current_source(path, driver, deadline)
+    details = pf204_json(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
+    layers = details.get("layers") if isinstance(details, dict) else None
+    if not isinstance(layers, list) or not layers: raise ExecutionError("PF204_OUTPUT_INVALID")
+    for layer in layers:
+        fields = layer.get("geometryFields") if isinstance(layer, dict) else None
+        if isinstance(fields, list):
+            for field in fields:
+                cs = field.get("coordinateSystem") if isinstance(field, dict) else None
+                result = crs_result(cs)
+                if result.get("authority"): return result["authority"]
+    return None
+def pf204_fidelity_check(operation, before, after, source_crs, reference=None, deadline=None):
+    losses = []
+    if before["featureCount"] != after["featureCount"]: losses.append("feature_count_changed")
+    if before["propertySchema"] != after["propertySchema"]: losses.append("property_schema_changed")
+    geographic = source_crs in {"EPSG:4326", "OGC:CRS84"}
+    unit_scale = 1.0 if geographic else pf204_crs_unit_scale(source_crs, deadline or time.monotonic() + PF204_TIMEOUT_SECONDS) if source_crs else 1.0
+    delta = pf204_max_delta(before["samples"], reference["samples"], geographic, unit_scale or 1.0) if operation == "reproject" and reference is not None else pf204_max_delta(after["samples"], reference["samples"]) if reference is not None else pf204_max_delta(before["samples"], after["samples"])
+    if delta is None: losses.append("reference_unavailable")
+    elif operation == "assign_crs" and delta > PF204_F2_MAX_ASSIGN_DELTA: losses.append("reference_delta_exceeded")
+    elif operation == "reproject" and delta > PF204_F2_MAX_REFERENCE_DELTA: losses.append("reference_delta_exceeded")
+    if operation in {"assign_crs", "reproject"} and before["coordinateCount"] != after["coordinateCount"]: losses.append("coordinate_count_changed")
+    if operation in {"assign_crs", "reproject"} and before["geometryTypes"] != after["geometryTypes"]: losses.append("geometry_type_changed")
+    metrics = {"referenceDelta": delta, "featureCountBefore": before["featureCount"], "featureCountAfter": after["featureCount"], "coordinateCountBefore": before["coordinateCount"], "coordinateCountAfter": after["coordinateCount"], "propertySchemaPreserved": before["propertySchema"] == after["propertySchema"], "geometryTypeChanged": before["geometryTypes"] != after["geometryTypes"], "lossCount": len(losses)}
+    return metrics, losses
 def pf204_reprojection_preflight(source_crs, target_crs, deadline):
-    try: report = pf204_process(["projinfo", "-s", source_crs, "-t", target_crs, "--grid-check", "known_available"], deadline, True).decode("utf-8", "strict").lower()
+    try: raw_report = pf204_process(["projinfo", "-s", source_crs, "-t", target_crs, "--grid-check", "known_available"], deadline, True).decode("utf-8", "strict")
     except (UnicodeDecodeError, ExecutionError): raise ExecutionError("PF204_CRS_GRID_UNAVAILABLE")
+    report = raw_report.lower()
     # `known_available` filters unavailable grids.  A remaining ballpark/no-op
     # candidate is not an approved transformation for this execution protocol.
     if "ballpark" in report or "grid missing" in report or "needed but not found" in report: raise ExecutionError("PF204_CRS_GRID_UNAVAILABLE")
-def pf204_geometry_valid(path, driver, deadline):
+    evidence = PF204_EVIDENCE.get()
+    if evidence:
+        first_operation = raw_report.split("Operation No. 2:", 1)[0]
+        grids = []
+        for match in re.findall(r"\+grids=([^\s,]+(?:,[^\s,]+)*)", first_operation):
+            for grid in match.split(","):
+                if grid and grid not in grids and len(grid) <= 256 and re.fullmatch(r"[A-Za-z0-9_.-]+", grid): grids.append(grid)
+        evidence.used_proj_grids = grids[:32]
+        evidence.grid_preflight_confirmed = True
+    return raw_report
+def pf204_collect_input_facts(path, driver, deadline):
+    evidence = PF204_EVIDENCE.get()
+    if not evidence: return
+    source = pf204_current_source(path, driver, deadline)
+    details = pf204_json(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
+    layers = details.get("layers")
+    if not isinstance(layers, list) or not layers or len(layers) > 16: raise ExecutionError("PF204_OUTPUT_INVALID")
+    coordinate_system = None; bands = 0
+    for layer in layers:
+        if not isinstance(layer, dict): raise ExecutionError("PF204_OUTPUT_INVALID")
+        candidate_bands = layer.get("bands")
+        if isinstance(candidate_bands, list): bands += len(candidate_bands)
+        fields = layer.get("geometryFields")
+        if coordinate_system is None and isinstance(fields, list):
+            for field in fields:
+                if isinstance(field, dict) and isinstance(field.get("coordinateSystem"), dict): coordinate_system = field["coordinateSystem"]; break
+    evidence.set_input_facts(len(layers), bands, crs_result(coordinate_system))
+def pf204_geometry_valid(path, driver, deadline, evidence=None):
     source = pf204_current_source(path, driver, deadline)
     details = pf204_json(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
     layers = details.get("layers")
@@ -590,14 +866,16 @@ def pf204_geometry_valid(path, driver, deadline):
             for feature in features:
                 properties = feature.get("properties") if isinstance(feature, dict) else None
                 if not isinstance(properties, dict) or properties.get("valid") != 1: raise ExecutionError("PF204_OUTPUT_INVALID")
-def pf204_validate(path, driver, deadline):
+def pf204_validate(path, driver, deadline, evidence=None):
     source = pf204_current_source(path, driver, deadline)
     pf204_run(["ogrinfo", "-ro", "-so", "-json", "-if", pf204_ogr_driver(driver), source], deadline)
     if not os.path.isfile(path) or not 0 < os.path.getsize(path) <= PF204_MAX_OUTPUT_BYTES: raise ExecutionError("PF204_OUTPUT_INVALID")
     # Convert through a fixed GeoJSON driver solely to prove every emitted
     # coordinate is finite before the Worker can persist an output artifact.
     probe = path + ".finite.geojson"
-    try: pf204_run(["ogr2ogr", "-f", "GeoJSON", probe, source], deadline); geojson_summary(probe, deadline); pf204_geometry_valid(path, driver, deadline)
+    try:
+        pf204_run(["ogr2ogr", "-f", "GeoJSON", probe, source], deadline); geojson_summary(probe, deadline); pf204_geometry_valid(path, driver, deadline, evidence)
+        if evidence: evidence.set_fidelity(True, True)
     except InspectionError: raise ExecutionError("PF204_OUTPUT_INVALID")
     finally:
         try: os.unlink(probe)
@@ -611,16 +889,21 @@ def pf204_package(path, driver, workdir):
     return output
 def execute(request, metadata, deadline):
     os.makedirs(STAGE_ROOT, mode=0o700, exist_ok=True); workdir = tempfile.mkdtemp(prefix="pf204-", dir=STAGE_ROOT)
+    evidence = RuntimeEvidence(workdir); token = PF204_EVIDENCE.set(evidence)
     try:
         source, current_driver, packaged, transformed = pf204_stage(request, metadata, workdir, deadline), "GeoJSON" if metadata["mimeType"] == "application/geo+json" else "ZIP", False, False
+        evidence.observe_disk()
         if metadata["mimeType"] == "application/geo+json":
             try: geojson_summary(source, deadline)
             except InspectionError: raise ExecutionError("PF204_INVALID_REQUEST")
+        pf204_collect_input_facts(source, current_driver, deadline); evidence.observe_disk()
         current = source
         for index, step in enumerate(metadata["plan"]):
             operation = step["operation"]
             if operation == "package": packaged = True; continue
+            evidence.observe_disk()
             if operation != "repair": pf204_geometry_valid(current, current_driver, deadline)
+            before_facts = pf204_geojson_facts(current, current_driver, workdir, deadline, f"before-{index}")
             output = os.path.join(workdir, f"step-{index}" + (".geojson" if operation == "convert" and step["driver"] == "GeoJSON" else ".gpkg"))
             input_source = pf204_current_source(current, current_driver, deadline)
             if operation == "assign_crs": argv = ["ogr2ogr", "-f", "GPKG", "-a_srs", step["crs"], output, input_source]
@@ -629,12 +912,54 @@ def execute(request, metadata, deadline):
                 pf204_reprojection_preflight(step["sourceCrs"], step["targetCrs"], deadline)
                 argv = ["ogr2ogr", "-f", "GPKG", "-s_srs", step["sourceCrs"], "-t_srs", step["targetCrs"], output, input_source]
             else: argv = ["ogr2ogr", "-f", step["driver"], output, input_source]
-            pf204_run(argv, deadline); current, current_driver, transformed = output, "GeoJSON" if output.endswith(".geojson") else "GPKG", True
-        pf204_validate(current, current_driver, deadline)
-        final = pf204_package(current, current_driver, workdir) if packaged else current
+            pf204_run(argv, deadline)
+            after_driver = "GeoJSON" if output.endswith(".geojson") else "GPKG"
+            after_facts = pf204_geojson_facts(output, after_driver, workdir, deadline, f"after-{index}")
+            reference_facts = None
+            if operation in {"repair", "reproject"}:
+                reference = os.path.join(workdir, f"reference-{index}.gpkg")
+                # Reprojection evidence is an independent round trip: transform
+                # the produced target back to the confirmed source and compare
+                # with the pre-operation coordinates in metres.
+                reference_argv = ["ogr2ogr", "-f", "GPKG", "-makevalid", reference, input_source] if operation == "repair" else ["ogr2ogr", "-f", "GPKG", "-s_srs", step["targetCrs"], "-t_srs", step["sourceCrs"], reference, output]
+                pf204_run(reference_argv, deadline)
+                reference_facts = pf204_geojson_facts(reference, "GPKG", workdir, deadline, f"reference-{index}")
+            if operation in {"assign_crs", "repair", "reproject"}: evidence.mark_spatial_change()
+            metrics, losses = pf204_fidelity_check(operation, before_facts, after_facts, step.get("sourceCrs") or "", reference_facts, deadline)
+            target_match = True
+            if operation == "assign_crs":
+                target_match = pf204_authority(output, after_driver, deadline) == step["crs"]
+                if not target_match: losses.append("assigned_crs_mismatch")
+            if operation == "reproject":
+                target_match = pf204_authority(output, after_driver, deadline) == step["targetCrs"]
+                if not target_match: losses.append("target_crs_mismatch")
+            if operation in {"assign_crs", "reproject"}: metrics["targetCrsMatch"] = target_match
+            if operation == "repair":
+                try: pf204_geometry_valid(output, after_driver, deadline, evidence)
+                except ExecutionError: losses.append("repair_output_invalid")
+                metrics["invalidCountBefore"] = pf204_invalid_count(current, current_driver, deadline)
+                metrics["invalidCountAfter"] = pf204_invalid_count(output, after_driver, deadline)
+                metrics["geometryChanged"] = before_facts["geometryDigest"] != after_facts["geometryDigest"]
+                metrics["geometryDelta"] = pf204_max_delta(before_facts["samples"], after_facts["samples"]) if before_facts["coordinateCount"] == after_facts["coordinateCount"] else None
+                if metrics["invalidCountAfter"] > 0: losses.append("invalid_geometry_remaining")
+                if metrics["invalidCountBefore"] > 0 and not metrics["geometryChanged"]: losses.append("repair_no_change")
+            metrics["lossCount"] = len(losses)
+            evidence.record_fidelity(metrics, losses, operation)
+            options = {key: step[key] for key in ("crs", "sourceCrs", "targetCrs", "driver") if key in step}
+            changes = {"assign_crs": ["CRS metadata assignment executed", f"reference delta {metrics['referenceDelta']}"] if operation == "assign_crs" else [], "repair": ["make-valid executed", f"feature count {before_facts['featureCount']} to {after_facts['featureCount']}", f"coordinate count {before_facts['coordinateCount']} to {after_facts['coordinateCount']}"], "reproject": ["reprojection executed", f"reference delta {metrics['referenceDelta']}"], "convert": ["driver conversion executed"]}[operation]
+            evidence.record_operation(operation, argv, options, losses[:8], changes)
+            evidence.observe_disk(); current, current_driver, transformed = output, "GeoJSON" if output.endswith(".geojson") else "GPKG", True
+        pf204_validate(current, current_driver, deadline, evidence); evidence.observe_disk()
+        if packaged:
+            final = pf204_package(current, current_driver, workdir)
+            extension = ".geojson" if current_driver == "GeoJSON" else ".zip" if current_driver == "ZIP" else ".gpkg"
+            evidence.record_operation("package", ["zip", "data" + extension, "manifest.json"], {"format": "zip"}, [], ["zip package created"]); evidence.observe_disk()
+        else: final = current
         if not 0 < os.path.getsize(final) <= PF204_MAX_OUTPUT_BYTES: raise ExecutionError("PF204_OUTPUT_INVALID")
-        with open(final, "rb") as result: return result.read(), current_driver, "application/zip" if packaged else ("application/geo+json" if current_driver == "GeoJSON" else "application/geopackage+sqlite3")
-    finally: shutil.rmtree(workdir, ignore_errors=True)
+        evidence.observe_disk()
+        with open(final, "rb") as result: return result.read(), current_driver, "application/zip" if packaged else ("application/geo+json" if current_driver == "GeoJSON" else "application/geopackage+sqlite3"), evidence
+    finally:
+        PF204_EVIDENCE.reset(token); shutil.rmtree(workdir, ignore_errors=True)
 
 class InspectionHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -645,11 +970,21 @@ class InspectionHandler(BaseHTTPRequestHandler):
         if TEST_MODE and test_stage: self.send_header("X-PF203-Test-Stage", test_stage)
         if close: self.send_header("Connection", "close"); self.close_connection = True
         self.end_headers(); self.wfile.write(body)
-    def reply_bytes(self, body, driver, mime_type):
+    def reply_bytes(self, body, driver, mime_type, duration_ms, evidence):
+        try: evidence_headers = evidence.headers()
+        except ExecutionError: return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
         try: version = subprocess.run(["gdalinfo", "--version"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
         except (OSError, subprocess.SubprocessError): return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
+        try:
+            proj_result = subprocess.run(["proj", "-V"], check=False, capture_output=True, text=True, timeout=3)
+            proj = next((line.strip() for line in (proj_result.stdout + proj_result.stderr).splitlines() if line.strip().startswith("Rel.")), "")
+            geos = subprocess.run(["geos-config", "--version"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
+            if not proj: raise OSError()
+        except (OSError, subprocess.SubprocessError): return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
         digest = hashlib.sha256(body).hexdigest(); self.send_response(200); self.send_header("Content-Type", mime_type); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.send_header("X-PF204-Output-Bytes", str(len(body))); self.send_header("X-PF204-Output-SHA256", digest); self.send_header("X-PF204-Driver", driver)
-        self.send_header("X-PF204-GDAL-Version", version[:128]); self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body); self.close_connection = True
+        self.send_header("X-PF204-GDAL-Version", version[:128]); self.send_header("X-PF204-PROJ-Version", proj[:128]); self.send_header("X-PF204-GEOS-Version", geos[:128]); self.send_header("X-PF204-Duration-MS", str(duration_ms)); self.send_header("X-PF204-Peak-Memory-Bytes", str(evidence.peak_memory_bytes)); self.send_header("X-PF204-Peak-Disk-Bytes", str(evidence.peak_disk_bytes))
+        for name, value in evidence_headers.items(): self.send_header(name, value)
+        self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(body); self.close_connection = True
     def do_GET(self): self.reply(200, {"status":"ok"}) if self.path == "/healthz" else self.reply(404, {"error":"not_found"})
     def do_POST(self):
         if self.path == "/control":
@@ -668,8 +1003,8 @@ class InspectionHandler(BaseHTTPRequestHandler):
         if self.path == "/execute":
             if not self.server.execution_slots.acquire(False): return self.reply(429, {"ok": False, "code": "PF204_RESOURCE_LIMIT"}, True)
             try:
-                body, driver, mime_type = execute(self, pf204_metadata(self.headers), time.monotonic() + PF204_TIMEOUT_SECONDS)
-                return self.reply_bytes(body, driver, mime_type)
+                started = time.monotonic(); body, driver, mime_type, evidence = execute(self, pf204_metadata(self.headers), started + PF204_TIMEOUT_SECONDS)
+                return self.reply_bytes(body, driver, mime_type, int((time.monotonic() - started) * 1000), evidence)
             except ExecutionError as error: return self.reply(400, {"ok": False, "code": error.code}, True)
             except (BrokenPipeError, ConnectionError): return None
             except Exception: return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)

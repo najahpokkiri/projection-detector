@@ -3,6 +3,8 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 import { capabilitiesFromEnv, PF204_PROTOCOL_VERSION, validateExecutionPlan, type ExecutionPlan } from './execution/protocol'
 import { executePrivateVectorPlan } from './execution/service'
 import { ConversionJobRepository, RepositoryConflict } from './repository/job-repository'
+import { finalizeSucceededAttempt, rollbackFinalization } from './receipt/finalize'
+import { verifyObjectBytes } from './receipt/service'
 
 export { inspectPrivateArtifact, inspectionCapabilities } from './inspection/service'
 export type { InspectionInput, InspectionOutcome, InspectionRequest, InspectionResult } from './inspection/protocol'
@@ -25,7 +27,13 @@ type Pf204Execution = {
   leaseTokenHash: string
   plan: ExecutionPlan
   artifact: { id: string; cleanupId: string; expiresAt: string; cleanupDueAt: string }
+  /** Caller allocates IDs only; all receipt facts come from D1, the plan, or the Container. */
+  finalization?: Pf205Finalization
   transitions: { running: Pf204Transition; validating: Pf204Transition; succeeded: Pf204Transition; failed: Pf204Transition }
+}
+type Pf205Finalization = {
+  manifest: { id: string; cleanupId: string }
+  receipt: { id: string; cleanupId: string }
 }
 
 type InternalHealth = {
@@ -52,6 +60,8 @@ interface Env {
   PF204_REPROJECT_ENABLED: '0' | '1'
   PF204_CONVERT_ENABLED: '0' | '1'
   PF204_PACKAGE_ENABLED: '0' | '1'
+  PF205_FINALIZATION_ENABLED: '0' | '1'
+  PF205_IMAGE_DIGEST: string
 }
 
 const smokeCorrelation = /^pf201-[a-z0-9-]{8,80}$/
@@ -94,13 +104,24 @@ function pf204OutputKey(jobId: string, attemptNo: number, inputMimeType: string,
 function validTransition(value: unknown): value is Pf204Transition {
   return !!value && typeof value === 'object' && uuid.test((value as Pf204Transition).id) && hash.test((value as Pf204Transition).transitionKeyHash) && hash.test((value as Pf204Transition).requestHash)
 }
+function exactObject(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every((key) => key in value)
+}
+function finalization(value: unknown): Pf205Finalization | null {
+  if (!exactObject(value, ['manifest', 'receipt'])) return null
+  const candidate = value as Partial<Pf205Finalization>
+  if (!exactObject(candidate.manifest, ['id', 'cleanupId']) || !exactObject(candidate.receipt, ['id', 'cleanupId']) || !uuid.test(candidate.manifest.id ?? '') || !uuid.test(candidate.manifest.cleanupId ?? '') || !uuid.test(candidate.receipt.id ?? '') || !uuid.test(candidate.receipt.cleanupId ?? '')) return null
+  return candidate as Pf205Finalization
+}
 function parseExecution(value: unknown, env: Env): Pf204Execution | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const candidate = value as Partial<Pf204Execution>
   if (candidate.kind !== 'pf204-vector-execution' || !uuid.test(candidate.jobId ?? '') || !hash.test(candidate.capabilityHash ?? '') || !hash.test(candidate.leaseOwnerHash ?? '') || !hash.test(candidate.leaseTokenHash ?? '') || !Number.isSafeInteger(candidate.expectedRevision) || (candidate.expectedRevision ?? -1) < 0 || !Number.isSafeInteger(candidate.expectedLeaseRevision) || (candidate.expectedLeaseRevision ?? -1) < 0 || !candidate.artifact || !uuid.test(candidate.artifact.id) || !uuid.test(candidate.artifact.cleanupId) || typeof candidate.artifact.expiresAt !== 'string' || typeof candidate.artifact.cleanupDueAt !== 'string' || !candidate.transitions || !validTransition(candidate.transitions.running) || !validTransition(candidate.transitions.validating) || !validTransition(candidate.transitions.succeeded) || !validTransition(candidate.transitions.failed)) return null
   const plan = validateExecutionPlan(candidate.plan, capabilitiesFromEnv(env as unknown as Record<string, unknown>))
   if (!plan.ok) return null
-  return { ...candidate, plan: plan.plan } as Pf204Execution
+  if (env.PF205_FINALIZATION_ENABLED === '1' && (!candidate.finalization || !finalization(candidate.finalization))) return null
+  if (candidate.finalization !== undefined && !finalization(candidate.finalization)) return null
+  return { ...candidate, plan: plan.plan, ...(candidate.finalization === undefined ? {} : { finalization: candidate.finalization }) } as Pf204Execution
 }
 
 export class ProjectionFinderConversionContainer extends Container {
@@ -186,15 +207,58 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     }
     try {
       await step.do('pf204-transition-validating', async () => repository.transition({ id: input.transitions.validating.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'VALIDATING', transitionKeyHash: input.transitions.validating.transitionKeyHash, requestHash: input.transitions.validating.requestHash, occurredAt: now(), ...leased }))
-      await step.do('pf204-record-persisted-output', async () => {
-        await repository.recordArtifactWithCleanup({ id: input.artifact.id, jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, role: 'output', objectKey: outcome.output.objectKey, mimeType: outcome.output.mimeType, byteCount: outcome.output.byteCount, sha256: outcome.output.sha256, driver: outcome.output.driver, accessPurpose: 'download', relation: `pf204:${PF204_PROTOCOL_VERSION}`, expiresAt: input.artifact.expiresAt, createdAt: now(), cleanupId: input.artifact.cleanupId, cleanupReason: 'success_retention', cleanupDueAt: input.artifact.cleanupDueAt, ...leased })
-      })
+      await step.do('pf205-finalize-verify-and-succeed', async ({ attempt: workflowAttempt }) => {
+        const createdAt = now()
+        const output = { id: input.artifact.id, jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, role: 'output' as const, objectKey: outcome.output.objectKey, mimeType: outcome.output.mimeType, byteCount: outcome.output.byteCount, sha256: outcome.output.sha256, driver: outcome.output.driver, accessPurpose: 'download' as const, relation: `pf204:${PF204_PROTOCOL_VERSION}`, expiresAt: input.artifact.expiresAt, createdAt, cleanupId: input.artifact.cleanupId, cleanupReason: 'success_retention' as const, cleanupDueAt: input.artifact.cleanupDueAt, ...leased }
+        if (this.env.PF205_FINALIZATION_ENABLED !== '1') {
+          // Legacy PF-204 messages fail closed at the PF-205 D1 success gate after output persistence.
+          await repository.recordArtifactWithCleanup(output)
+          return
+        }
+        if (!input.finalization || !/^sha256:(?!0{64}$)[a-f0-9]{64}$/.test(this.env.PF205_IMAGE_DIGEST)) throw new Error('PF205_FINALIZATION_DISABLED_OR_UNPINNED')
+        const evidence = input.finalization
+        const finalization = await finalizeSucceededAttempt(this.env.CONVERSION_PRIVATE, repository, {
+          context: {
+            jobId: input.jobId, attempt: attemptNo, correlationId: canonical.correlationId,
+            input: { id: canonical.artifactId, role: 'input', objectKey: canonical.objectKey, mimeType: canonical.mimeType, bytes: canonical.bytes, sha256: canonical.sha256, driver: canonical.driver, accessPurpose: 'upload', relation: null, expiresAt: input.artifact.expiresAt },
+            output: { id: output.id, role: 'output', objectKey: output.objectKey, mimeType: output.mimeType, bytes: output.byteCount, sha256: output.sha256, driver: output.driver, accessPurpose: 'download', relation: output.relation, expiresAt: output.expiresAt },
+            plan: input.plan, operations: outcome.output.operations, createdAt, expiresAt: output.expiresAt, inputCleanupDueAt: canonical.cleanupDueAt, inspection: { ...outcome.output.inspection, driver: canonical.driver }, confirmedSourceCrs: outcome.output.confirmedSourceCrs, toolchain: { gdal: outcome.output.gdalVersion, proj: outcome.output.projVersion, geos: outcome.output.geosVersion, imageDigest: this.env.PF205_IMAGE_DIGEST, drivers: [...new Set([canonical.driver, 'GeoJSON', 'GPKG'])], grids: outcome.output.grids }, resources: { durationMs: outcome.output.durationMs, peakMemoryBytes: outcome.output.peakMemoryBytes, peakDiskBytes: outcome.output.peakDiskBytes, retries: workflowAttempt - 1 }, fidelity: outcome.output.fidelity,
+          }, output,
+          manifest: { id: evidence.manifest.id, cleanupId: evidence.manifest.cleanupId, jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, objectKey: `${input.jobId}/receipt/attempt-${attemptNo}.manifest.json`, expiresAt: output.expiresAt, createdAt, cleanupReason: 'success_retention', cleanupDueAt: output.cleanupDueAt, ...leased },
+          receipt: { id: evidence.receipt.id, cleanupId: evidence.receipt.cleanupId, jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, objectKey: `${input.jobId}/receipt/attempt-${attemptNo}.receipt.json`, expiresAt: output.expiresAt, createdAt, cleanupReason: 'success_retention', cleanupDueAt: output.cleanupDueAt, ...leased },
+        })
+        try {
+          const exact = await Promise.all([
+            verifyObjectBytes(await this.env.CONVERSION_PRIVATE.get(canonical.objectKey), { bytes: canonical.bytes, sha256: canonical.sha256 }),
+            verifyObjectBytes(await this.env.CONVERSION_PRIVATE.get(output.objectKey), { bytes: output.byteCount, sha256: output.sha256 }),
+            verifyObjectBytes(await this.env.CONVERSION_PRIVATE.get(finalization.manifest.objectKey), { bytes: finalization.manifest.byteCount, sha256: finalization.manifest.sha256 }),
+            verifyObjectBytes(await this.env.CONVERSION_PRIVATE.get(finalization.receipt.objectKey), { bytes: finalization.receipt.byteCount, sha256: finalization.receipt.sha256 }),
+          ])
+          if (!exact.every(Boolean)) throw new Error('PF205_TERMINAL_EVIDENCE_TAMPERED')
+          await repository.transition({ id: input.transitions.succeeded.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 2, attemptNo, from: 'VALIDATING', to: 'SUCCEEDED', transitionKeyHash: input.transitions.succeeded.transitionKeyHash, requestHash: input.transitions.succeeded.requestHash, occurredAt: now(), ...leased })
+        } catch (error) {
+          await rollbackFinalization(this.env.CONVERSION_PRIVATE, repository, { jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, artifacts: [
+            { id: input.artifact.id, cleanupId: input.artifact.cleanupId, objectKey: outcome.output.objectKey, role: 'output' },
+            { id: finalization.manifest.id, cleanupId: finalization.manifest.cleanupId, objectKey: finalization.manifest.objectKey, role: 'manifest' },
+            { id: finalization.receipt.id, cleanupId: finalization.receipt.cleanupId, objectKey: finalization.receipt.objectKey, role: 'receipt' },
+          ], createdKeys: finalization.createdKeys, removeRecords: finalization.createdRecords })
+          throw error
+        }
+        return finalization
+      }, { rollback: async ({ output: result }) => {
+        if (!result) return
+        await rollbackFinalization(this.env.CONVERSION_PRIVATE, repository, { jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo, artifacts: [
+          { id: input.artifact.id, cleanupId: input.artifact.cleanupId, objectKey: outcome.output.objectKey, role: 'output' },
+          { id: result.manifest.id, cleanupId: result.manifest.cleanupId, objectKey: result.manifest.objectKey, role: 'manifest' },
+          { id: result.receipt.id, cleanupId: result.receipt.cleanupId, objectKey: result.receipt.objectKey, role: 'receipt' },
+        ], createdKeys: result.createdKeys, removeRecords: result.createdRecords })
+      }, rollbackConfig: { retries: { limit: 2, delay: '1 second', backoff: 'constant' } } })
     } catch (error) {
       await this.env.CONVERSION_PRIVATE.delete(outcome.output.objectKey)
       if (error instanceof RepositoryConflict) throw new Error('PF204_CANCELLED_OR_STALE')
       throw error
     }
-    await step.do('pf204-transition-succeeded', async () => repository.transition({ id: input.transitions.succeeded.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 2, attemptNo, from: 'VALIDATING', to: 'SUCCEEDED', transitionKeyHash: input.transitions.succeeded.transitionKeyHash, requestHash: input.transitions.succeeded.requestHash, occurredAt: now(), ...leased }))
+    if (this.env.PF205_FINALIZATION_ENABLED !== '1') throw new Error('PF205_FINALIZATION_DISABLED')
     return { job_id: input.jobId, status: 'succeeded' }
   }
 }
