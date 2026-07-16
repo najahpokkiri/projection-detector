@@ -164,7 +164,7 @@ export function buildWebMcpTools(): WebMcpTool[] {
     {
       name: 'list_supported_formats',
       description:
-        'List the geospatial file formats Projection Finder can parse and detect CRS from, with their accepted extensions. All processing is client-side; files never leave the user device.',
+        'List the geospatial file formats Projection Finder can parse and detect CRS from, with their accepted extensions. Detection is local by default; native cloud operations require an explicit user choice.',
       inputSchema: {
         type: 'object',
         properties: {},
@@ -173,7 +173,7 @@ export function buildWebMcpTools(): WebMcpTool[] {
       execute: async () => {
         return {
           formats: SUPPORTED_FORMATS,
-          note: 'All processing happens client-side. Files never leave the user device.',
+          note: 'Detection is local by default. Native cloud operations require an explicit user choice.',
         }
       },
     },

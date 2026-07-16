@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectionfinder.com/contracts/conversion-receipt.v1.schema.json",
+  "title": "ProjectionFinder conversion receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "jobId", "attempt", "correlationId", "outcome", "input", "outputs", "inspection", "confirmedSourceCrs", "operations", "toolchain", "resources", "fidelity", "createdAt", "expiresAt", "deletionDueAt"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "jobId": { "type": "string", "format": "uuid" },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "correlationId": { "type": "string", "format": "uuid" },
+    "outcome": { "enum": ["succeeded", "failed", "cancelled"] },
+    "input": { "$ref": "#/$defs/artifact" },
+    "outputs": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "inspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["driver", "crsStatus", "axisOrder"],
+      "properties": {
+        "driver": { "type": "string" },
+        "layers": { "type": "integer", "minimum": 0 },
+        "bands": { "type": "integer", "minimum": 0 },
+        "crsStatus": { "enum": ["known", "candidate", "ambiguous", "unknown", "invalid"] },
+        "axisOrder": { "enum": ["xy", "yx", "unknown"] }
+      }
+    },
+    "confirmedSourceCrs": { "type": ["string", "null"] },
+    "targetCrs": { "type": ["string", "null"] },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "representation", "options", "warnings", "changes"],
+        "properties": {
+          "kind": { "enum": ["assign_crs", "repair", "reproject", "convert", "package", "compress_lossless", "reduce_lossy"] },
+          "representation": { "type": "array", "items": { "type": "string", "maxLength": 512 } },
+          "options": { "type": "object" },
+          "warnings": { "type": "array", "items": { "type": "string" } },
+          "changes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gdal", "proj", "geos", "imageDigest", "drivers", "grids"],
+      "properties": {
+        "gdal": { "type": "string" },
+        "proj": { "type": "string" },
+        "geos": { "type": "string" },
+        "imageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "drivers": { "type": "array", "items": { "type": "string" } },
+        "grids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationMs", "peakMemoryBytes", "peakDiskBytes", "retries"],
+      "properties": {
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "peakMemoryBytes": { "type": "integer", "minimum": 0 },
+        "peakDiskBytes": { "type": "integer", "minimum": 0 },
+        "retries": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fidelity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "passed", "metrics", "losses"],
+      "properties": {
+        "tier": { "enum": ["F0", "F1", "F2", "F3"] },
+        "passed": { "type": "boolean" },
+        "metrics": { "type": "object" },
+        "losses": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "deletionDueAt": { "type": "string", "format": "date-time" },
+    "error": { "oneOf": [{ "$ref": "https://projectionfinder.com/contracts/error.v1.schema.json" }, { "type": "null" }] }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "mimeType", "bytes", "sha256", "driver"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "mimeType": { "type": "string" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "driver": { "type": "string" },
+        "relation": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

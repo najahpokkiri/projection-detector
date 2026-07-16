@@ -1,0 +1,34 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [8, 8],
+  "crs": "EPSG:3857",
+  "geotransform": [0, 10, 0, 0, 0, -10],
+  "bands": [
+    {
+      "index": 1,
+      "dataType": "UInt16",
+      "colorInterpretation": "Red",
+      "nodata": null,
+      "statistics": { "min": 10, "max": 900, "mean": 450 }
+    },
+    {
+      "index": 2,
+      "dataType": "UInt16",
+      "colorInterpretation": "Green",
+      "nodata": null,
+      "statistics": { "min": 20, "max": 800, "mean": 410 }
+    },
+    {
+      "index": 3,
+      "dataType": "UInt16",
+      "colorInterpretation": "Blue",
+      "nodata": null,
+      "statistics": { "min": 30, "max": 700, "mean": 390 }
+    }
+  ],
+  "overviews": [2, 4],
+  "compression": "LZW",
+  "tiled": true,
+  "expectedLossyEligibility": "requires-proven-photographic-classification"
+}

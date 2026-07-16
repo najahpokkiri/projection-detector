@@ -1,11 +1,29 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
+  _setProjectionForTesting,
+  TransformError,
   transformToWGS84,
   transformCoordsToWGS84,
   transformFeaturesToWGS84,
   transformBBoxToWGS84,
   canTransform,
 } from './transformService'
+
+afterEach(() => {
+  _setProjectionForTesting()
+})
+
+function expectTransformFailure(callback: () => unknown, code: TransformError['code']): void {
+  let failure: unknown
+  try {
+    callback()
+  } catch (error) {
+    failure = error
+  }
+
+  expect(failure).toBeInstanceOf(TransformError)
+  expect(failure).toMatchObject({ code })
+}
 
 describe('transformService', () => {
   describe('transformToWGS84', () => {
@@ -35,10 +53,40 @@ describe('transformService', () => {
       expect(result[1]).toBeCloseTo(52.5, 0)
     })
 
-    it('returns original for unknown CRS', () => {
+    it('fails closed for an unknown source CRS instead of relabeling the input', () => {
       const coord: [number, number] = [100, 200]
-      const result = transformToWGS84(coord, 99999)
-      expect(result).toEqual(coord)
+      expectTransformFailure(() => transformToWGS84(coord, 99999), 'UNKNOWN_SOURCE_CRS')
+    })
+
+    it('preserves declared lon,lat axis order rather than silently swapping it', () => {
+      expect(transformToWGS84([51.5, -0.12], 4326)).toEqual([51.5, -0.12])
+    })
+
+    it('rejects non-finite source coordinates', () => {
+      expectTransformFailure(
+        () => transformToWGS84([Infinity, 51.5], 4326),
+        'INVALID_SOURCE_COORDINATE'
+      )
+    })
+
+    it('returns a stable failure when the projection pipeline is unavailable', () => {
+      _setProjectionForTesting(() => {
+        throw new Error('grid file unavailable')
+      })
+
+      expectTransformFailure(
+        () => transformToWGS84([530000, 180000], 27700),
+        'TRANSFORM_UNAVAILABLE'
+      )
+    })
+
+    it('rejects non-finite output from an invalid projection pipeline', () => {
+      _setProjectionForTesting(() => [Infinity, NaN])
+
+      expectTransformFailure(
+        () => transformToWGS84([530000, 180000], 27700),
+        'INVALID_TRANSFORMED_COORDINATE'
+      )
     })
   })
 
@@ -171,6 +219,45 @@ describe('transformService', () => {
       const result = transformFeaturesToWGS84(features, 27700)
       expect(result.features[0].properties).toEqual({ name: 'Test', value: 123 })
     })
+
+    it('does not retain source-coordinate feature bbox metadata in WGS84 output', () => {
+      const features: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: {},
+            bbox: [530000, 180000, 540000, 190000],
+            geometry: { type: 'Point', coordinates: [530000, 180000] },
+          },
+        ],
+      }
+
+      expect(transformFeaturesToWGS84(features, 27700).features[0].bbox).toBeUndefined()
+    })
+
+    it('fails the entire collection when one coordinate is non-finite', () => {
+      const features: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [530000, 180000] },
+          },
+          {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [Infinity, 180000] },
+          },
+        ],
+      }
+
+      expectTransformFailure(
+        () => transformFeaturesToWGS84(features, 27700),
+        'INVALID_SOURCE_COORDINATE'
+      )
+    })
   })
 
   describe('transformBBoxToWGS84', () => {
@@ -190,6 +277,29 @@ describe('transformService', () => {
       expect(result[1]).toBeCloseTo(51.4, 0) // min lat
       expect(result[2]).toBeCloseTo(-0.05, 0) // max lon
       expect(result[3]).toBeCloseTo(51.6, 0) // max lat
+    })
+
+    it('densifies curved UTM edges instead of using only two transformed corners', () => {
+      const bbox: [number, number, number, number] = [100000, 0, 900000, 1000000]
+      const result = transformBBoxToWGS84(bbox, 32633)
+      const corners = [
+        transformToWGS84([bbox[0], bbox[1]], 32633),
+        transformToWGS84([bbox[0], bbox[3]], 32633),
+        transformToWGS84([bbox[2], bbox[1]], 32633),
+        transformToWGS84([bbox[2], bbox[3]], 32633),
+      ]
+      const cornerMaxLatitude = Math.max(...corners.map(([, latitude]) => latitude))
+
+      // The top-edge midpoint reaches farther north than either top corner.
+      expect(result[3]).toBeGreaterThan(cornerMaxLatitude)
+      expect(result[3]).toBeCloseTo(9.0466, 3)
+    })
+
+    it('rejects invalid envelopes before transforming them', () => {
+      expectTransformFailure(
+        () => transformBBoxToWGS84([900000, 0, 100000, 1000000], 32633),
+        'INVALID_ENVELOPE'
+      )
     })
   })
 

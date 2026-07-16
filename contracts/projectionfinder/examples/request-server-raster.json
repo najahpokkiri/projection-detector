@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "jobId": "22222222-2222-4222-8222-222222222221",
+  "inputArtifactId": "22222222-2222-4222-8222-222222222222",
+  "confirmedSourceCrs": "EPSG:32632",
+  "targetCrs": null,
+  "operations": [{ "kind": "compress_lossless", "options": { "codec": "DEFLATE", "tiled": true }, "confirmed": true }],
+  "output": { "format": "cog", "options": { "overviews": "auto" }, "package": null, "compression": "DEFLATE" },
+  "runtime": "server",
+  "cloudConsent": true,
+  "clientRevision": 2,
+  "idempotencyKey": "server-raster-0001"
+}

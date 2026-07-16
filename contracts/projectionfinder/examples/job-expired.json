@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "id": "55555555-5555-4555-8555-555555555551",
+  "state": "EXPIRED",
+  "revision": 14,
+  "attempt": 1,
+  "createdAt": "2026-07-10T12:00:00Z",
+  "updatedAt": "2026-07-13T12:00:00Z",
+  "progress": { "version": "1.0", "revision": 14, "stage": "cleanup", "percent": 100, "messageCode": "job.expired", "occurredAt": "2026-07-13T12:00:00Z", "retrying": false, "cancellable": false, "attempt": 1 },
+  "operationSummary": ["convert"],
+  "artifacts": [],
+  "cancellable": false,
+  "retryable": false,
+  "expiresAt": "2026-07-13T12:00:00Z",
+  "error": null,
+  "receiptId": null
+}

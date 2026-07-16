@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract": "projectionfinder-capability-matrix",
+  "version": "1.0.0",
+  "defaultRuntime": "local",
+  "cloudOptInRequired": true,
+  "fidelityTiers": {
+    "F0": "byte identity",
+    "F1": "semantic lossless",
+    "F2": "bounded transform",
+    "F3": "declared lossy"
+  },
+  "capabilities": [
+    {
+      "id": "shapefile.inspect.local",
+      "input": "shapefile_zip",
+      "output": null,
+      "operations": ["inspect", "detect_crs", "preview"],
+      "runtime": "local",
+      "status": "accepted",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["src/services/parsers/shapefileParser.test.ts"],
+      "caveats": ["A missing or ambiguous CRS requires user confirmation."]
+    },
+    {
+      "id": "shapefile.geojson.local",
+      "input": "shapefile_zip",
+      "output": "geojson",
+      "operations": ["assign_crs", "reproject", "convert", "package"],
+      "runtime": "local",
+      "status": "planned",
+      "fidelity": "F2",
+      "limits": { "measured": false },
+      "evidence": ["PF-500"],
+      "caveats": ["Hidden until PG-01 and F1/F2 corpus cells pass."]
+    },
+    {
+      "id": "geojson.shapefile.local",
+      "input": "geojson",
+      "output": "shapefile_zip",
+      "operations": ["assign_crs", "reproject", "convert", "package"],
+      "runtime": "local",
+      "status": "planned",
+      "fidelity": "F2",
+      "limits": { "measured": false },
+      "evidence": ["PF-500"],
+      "caveats": ["Field widths, encodings, and geometry constraints must be receipted."]
+    },
+    {
+      "id": "geojson.inspect.local",
+      "input": "geojson",
+      "output": null,
+      "operations": ["inspect", "detect_crs", "preview"],
+      "runtime": "local",
+      "status": "accepted",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["src/services/parsers/geojsonParser.test.ts"],
+      "caveats": ["Legacy GeoJSON CRS metadata is evidence, not certainty."]
+    },
+    {
+      "id": "csv.geojson.local",
+      "input": "csv_coordinates",
+      "output": "geojson",
+      "operations": ["inspect", "detect_crs", "assign_crs", "reproject", "convert"],
+      "runtime": "local",
+      "status": "planned",
+      "fidelity": "F2",
+      "limits": { "measured": false },
+      "evidence": ["PF-500"],
+      "caveats": ["Coordinate columns and source CRS require explicit confirmation."]
+    },
+    {
+      "id": "geotiff.inspect.local",
+      "input": "geotiff",
+      "output": null,
+      "operations": ["inspect", "detect_crs", "preview"],
+      "runtime": "local",
+      "status": "accepted",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["src/services/parsers/geotiffParser.test.ts"],
+      "caveats": ["Inspection is not raster conversion or optimization."]
+    },
+    {
+      "id": "geotiff.cog.server",
+      "input": "geotiff",
+      "output": "cog",
+      "operations": ["inspect", "compress_lossless", "package"],
+      "runtime": "server",
+      "status": "planned",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["PF-600", "PF-601", "PF-603"],
+      "caveats": ["Explicit cloud opt-in; hidden until raster fidelity and cost gates pass."]
+    },
+    {
+      "id": "geotiff.reproject.server",
+      "input": "geotiff",
+      "output": "geotiff",
+      "operations": ["reproject"],
+      "runtime": "server",
+      "status": "planned",
+      "fidelity": "F2",
+      "limits": { "measured": false },
+      "evidence": ["PF-601", "PF-603"],
+      "caveats": ["Resampling, target grid, resolution, nodata, and grid availability are explicit."]
+    },
+    {
+      "id": "geotiff.lossy.server",
+      "input": "geotiff",
+      "output": "geotiff",
+      "operations": ["reduce_lossy"],
+      "runtime": "server",
+      "status": "gated",
+      "fidelity": "F3",
+      "limits": { "measured": false },
+      "evidence": ["PF-700", "PF-701", "PF-702"],
+      "caveats": ["Only accepted continuous imagery; categorical, mask, elevation, scientific, and unknown semantics are prohibited."]
+    },
+    {
+      "id": "geopackage.inspect.local",
+      "input": "geopackage",
+      "output": null,
+      "operations": ["inspect", "detect_crs"],
+      "runtime": "local",
+      "status": "accepted",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["src/services/parsers/geopackageParser.test.ts"],
+      "caveats": ["Current browser path reads metadata and layer inventory, not feature conversion."]
+    },
+    {
+      "id": "geopackage.features.server",
+      "input": "geopackage",
+      "output": "geojson",
+      "operations": ["inspect", "convert", "package"],
+      "runtime": "server",
+      "status": "planned",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["PF-501"],
+      "caveats": ["Each read/write direction is independently fixture-gated."]
+    },
+    {
+      "id": "extended-vector.server",
+      "input": "flatgeobuf|geojsonseq|kml",
+      "output": "fixture_gated",
+      "operations": ["inspect", "convert", "package"],
+      "runtime": "server",
+      "status": "planned",
+      "fidelity": "F1",
+      "limits": { "measured": false },
+      "evidence": ["PF-501"],
+      "caveats": ["A failing format/direction stays hidden without blocking GA core."]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "jobId": "11111111-1111-4111-8111-111111111111",
+  "attempt": 1,
+  "correlationId": "11111111-1111-4111-8111-111111111119",
+  "outcome": "succeeded",
+  "input": { "id": "11111111-1111-4111-8111-111111111112", "mimeType": "application/zip", "bytes": 2048, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "driver": "ESRI Shapefile", "relation": null },
+  "outputs": [{ "id": "11111111-1111-4111-8111-111111111113", "mimeType": "application/geo+json", "bytes": 4096, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "driver": "GeoJSON", "relation": "converted-from-input" }],
+  "inspection": { "driver": "ESRI Shapefile", "layers": 1, "bands": 0, "crsStatus": "known", "axisOrder": "xy" },
+  "confirmedSourceCrs": "EPSG:27700",
+  "targetCrs": "EPSG:4326",
+  "operations": [
+    { "kind": "reproject", "representation": ["-s_srs", "EPSG:27700", "-t_srs", "EPSG:4326"], "options": {}, "warnings": [], "changes": ["coordinates transformed"] },
+    { "kind": "convert", "representation": ["-f", "GeoJSON"], "options": {}, "warnings": [], "changes": ["container changed"] }
+  ],
+  "toolchain": { "gdal": "3.13.1", "proj": "9.x", "geos": "3.x", "imageDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "drivers": ["ESRI Shapefile", "GeoJSON"], "grids": [] },
+  "resources": { "durationMs": 6200, "peakMemoryBytes": 67108864, "peakDiskBytes": 8192, "retries": 0 },
+  "fidelity": { "tier": "F2", "passed": true, "metrics": { "maxCoordinateErrorMeters": 0.01, "featureCount": 12 }, "losses": [] },
+  "createdAt": "2026-07-15T10:00:06Z",
+  "expiresAt": "2026-07-18T10:00:06Z",
+  "deletionDueAt": "2026-07-15T12:00:06Z",
+  "error": null
+}

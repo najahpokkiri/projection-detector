@@ -54,14 +54,7 @@ export default {
       response = json({ ok: false, error: msg }, 500, env, request)
     }
 
-    recordApiRequest(
-      env,
-      request,
-      url.pathname,
-      method,
-      response.status,
-      performance.now() - startedAt
-    )
+    recordApiRequest(env, request, url.pathname, method, response, performance.now() - startedAt)
     return response
   },
 } satisfies ExportedHandler<Env>
@@ -73,6 +66,10 @@ async function dispatch(
   url: URL,
   method: string
 ): Promise<Response> {
+  const origin = request.headers.get('origin') || ''
+  if (origin && !isPublicProjectRead(url.pathname) && !allowedOrigin(origin, env)) {
+    return json({ ok: false, error: 'origin_denied' }, 403, env, request)
+  }
   if (method === 'OPTIONS') return handlePreflight(request, env)
   if (url.pathname === '/health' && method === 'GET') {
     return json({ ok: true, ts: Date.now(), model: env.DEFAULT_AI_MODEL }, 200, env, request)
@@ -122,17 +119,23 @@ function recordApiRequest(
   request: Request,
   pathname: string,
   method: string,
-  status: number,
+  response: Response,
   durationMs: number
 ): void {
+  const status = response.status
+  const duplicate = response.headers.get('x-pf-event-duplicate') === 'true'
+  if (duplicate) return
+
   const cf = (request as Request & { cf?: Record<string, unknown> }).cf ?? {}
   const route = routeName(pathname)
   const country = typeof cf.country === 'string' ? cf.country : ''
   const colo = typeof cf.colo === 'string' ? cf.colo : ''
   const statusClass = `${Math.floor(status / 100)}xx`
+  const correlationId = response.headers.get('x-pf-correlation-id') || ''
+  const synthetic = response.headers.get('x-pf-synthetic') === 'true'
   env.ANALYTICS.writeDataPoint({
     indexes: [route],
-    blobs: [method, route, statusClass, country, colo],
+    blobs: [method, route, statusClass, country, colo, correlationId, synthetic ? 'synthetic' : ''],
     doubles: [status, Math.round(durationMs * 100) / 100, 1],
   })
   console.log('api_request', {
@@ -143,6 +146,8 @@ function recordApiRequest(
     country,
     colo,
     ray_id: request.headers.get('cf-ray') ?? '',
+    correlation_id: correlationId,
+    synthetic,
   })
 }
 
@@ -285,6 +290,8 @@ interface EventInput {
   connection_type?: unknown
   candidate_rank?: unknown
   score_gap?: unknown
+  correlation_id?: unknown
+  synthetic?: unknown
 }
 
 async function handleEvent(request: Request, env: Env): Promise<Response> {
@@ -300,18 +307,19 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
     return json({ ok: false, error: 'invalid_event' }, 400, env, request)
   }
 
-  const id = crypto.randomUUID()
+  const correlationId = normalizeCorrelationId(body.correlation_id) ?? crypto.randomUUID()
+  const synthetic = body.synthetic === true
   const cf = (request as Request & { cf?: Record<string, unknown> }).cf
   const country = cf && typeof cf.country === 'string' ? cf.country : ''
   const ua = request.headers.get('user-agent') || ''
   const device = /mobile|android|iphone/i.test(ua) ? 'mobile' : 'desktop'
 
-  await env.DB.prepare(
-    `INSERT INTO events (id, event, file_type, file_size_bucket, crs_status, crs_epsg, candidate_count, error_code, session_id, referrer, country, device, schema_version, environment, page_path, input_method, locale, timezone, viewport_bucket, connection_type, candidate_rank, score_gap)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  const result = await env.DB.prepare(
+    `INSERT OR IGNORE INTO events (id, event, file_type, file_size_bucket, crs_status, crs_epsg, candidate_count, error_code, session_id, referrer, country, device, schema_version, environment, page_path, input_method, locale, timezone, viewport_bucket, connection_type, candidate_rank, score_gap, synthetic)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
-      id,
+      correlationId,
       event,
       String(body.file_type ?? '').slice(0, 20),
       String(body.file_size_bucket ?? '').slice(0, 20),
@@ -332,32 +340,46 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
       String(body.viewport_bucket ?? '').slice(0, 20),
       String(body.connection_type ?? '').slice(0, 20),
       body.candidate_rank != null ? Number(body.candidate_rank) || null : null,
-      body.score_gap != null ? Number(body.score_gap) || null : null
+      body.score_gap != null ? Number(body.score_gap) || null : null,
+      synthetic ? 1 : 0
     )
     .run()
 
-  return json({ ok: true, id }, 201, env, request)
+  const duplicate = result.meta.changes === 0
+  return json(
+    { ok: true, id: correlationId, correlation_id: correlationId, duplicate },
+    duplicate ? 200 : 201,
+    env,
+    request,
+    {
+      'x-pf-correlation-id': correlationId,
+      'x-pf-synthetic': String(synthetic),
+      'x-pf-event-duplicate': String(duplicate),
+    }
+  )
 }
 
 async function handleEventStats(request: Request, env: Env): Promise<Response> {
   const byEvent = await env.DB.prepare(
-    'SELECT event, COUNT(*) as count FROM events GROUP BY event ORDER BY count DESC'
+    'SELECT event, COUNT(*) as count FROM events WHERE synthetic = 0 GROUP BY event ORDER BY count DESC'
   ).all<{ event: string; count: number }>()
 
-  const total = await env.DB.prepare('SELECT COUNT(*) as count FROM events').first<{
+  const total = await env.DB.prepare(
+    'SELECT COUNT(*) as count FROM events WHERE synthetic = 0'
+  ).first<{
     count: number
   }>()
 
   const byFileType = await env.DB.prepare(
-    `SELECT file_type, COUNT(*) as count FROM events WHERE file_type != '' GROUP BY file_type ORDER BY count DESC`
+    `SELECT file_type, COUNT(*) as count FROM events WHERE synthetic = 0 AND file_type != '' GROUP BY file_type ORDER BY count DESC`
   ).all<{ file_type: string; count: number }>()
 
   const byCrsStatus = await env.DB.prepare(
-    `SELECT crs_status, COUNT(*) as count FROM events WHERE crs_status != '' GROUP BY crs_status ORDER BY count DESC`
+    `SELECT crs_status, COUNT(*) as count FROM events WHERE synthetic = 0 AND crs_status != '' GROUP BY crs_status ORDER BY count DESC`
   ).all<{ crs_status: string; count: number }>()
 
   const last7 = await env.DB.prepare(
-    "SELECT COUNT(*) as count FROM events WHERE created_at > datetime('now', '-7 days')"
+    "SELECT COUNT(*) as count FROM events WHERE synthetic = 0 AND created_at > datetime('now', '-7 days')"
   ).first<{ count: number }>()
 
   return json(
@@ -535,15 +557,24 @@ function handlePreflight(request: Request, env: Env): Response {
     vary: 'origin',
   }
   const allowed = allowedOrigin(origin, env)
-  if (allowed) headers['access-control-allow-origin'] = origin
+  if (!allowed) return new Response(null, { status: 403, headers })
+  headers['access-control-allow-origin'] = origin
+  headers['access-control-allow-credentials'] = 'true'
   return new Response(null, { status: 204, headers })
 }
 
-function json(body: unknown, status: number, env: Env, request: Request): Response {
+function json(
+  body: unknown,
+  status: number,
+  env: Env,
+  request: Request,
+  extraHeaders: Record<string, string> = {}
+): Response {
   const origin = request.headers.get('origin') || ''
-  const headers: Record<string, string> = { ...JSON_HEADERS }
+  const headers: Record<string, string> = { ...JSON_HEADERS, ...extraHeaders }
   if (allowedOrigin(origin, env)) {
     headers['access-control-allow-origin'] = origin
+    headers['access-control-allow-credentials'] = 'true'
     headers['vary'] = 'origin'
   }
   return new Response(JSON.stringify(body), { status, headers })
@@ -556,6 +587,16 @@ function allowedOrigin(origin: string, env: Env): boolean {
     .map((s) => s.trim())
     .filter(Boolean)
   return list.includes(origin)
+}
+
+function isPublicProjectRead(pathname: string): boolean {
+  return pathname.startsWith('/p/')
+}
+
+function normalizeCorrelationId(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const correlationId = value.trim()
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(correlationId) ? correlationId : null
 }
 
 function rateLimitFor(pathname: string): { window: number; max: number } | null {

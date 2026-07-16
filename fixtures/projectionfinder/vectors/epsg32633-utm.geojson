@@ -1,0 +1,12 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_utm33n",
+  "crs": { "type": "name", "properties": { "name": "EPSG:32633" } },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "source": "synthetic-UTM-zone-33N" },
+      "geometry": { "type": "Point", "coordinates": [291962.59, 4640626.11] }
+    }
+  ]
+}

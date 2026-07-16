@@ -1,0 +1,4 @@
+id,longitude,latitude,label,optional
+1,12.4924,41.8902,Café,
+2,12.5000,41.9000,東京,NULL
+3,-179.9000,10.0000,Δelta,

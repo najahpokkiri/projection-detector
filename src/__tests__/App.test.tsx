@@ -25,6 +25,6 @@ describe('App', () => {
 
   it('shows privacy message', () => {
     render(<App />)
-    expect(screen.getByText(/Files never leave your browser/i)).toBeInTheDocument()
+    expect(screen.getByText(/Local by default/i)).toBeInTheDocument()
   })
 })

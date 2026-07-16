@@ -3,6 +3,8 @@
  *
  * Sends structured workflow and client context to the Worker. Raw file contents
  * remain browser-only. Delivery prefers sendBeacon and falls back to keepalive fetch.
+ * The Worker accepts credentialed CORS requests from production origins, so an accepted
+ * beacon is a single delivery attempt rather than a second fetch that could duplicate it.
  *
  * Event taxonomy (matches the SEO audit Priority 0 list):
  *   tool_view, sample_started, file_selected, parse_success, parse_error,
@@ -12,7 +14,23 @@
  */
 
 const SESSION_KEY = 'pf_session_id'
-const SCHEMA_VERSION = '2'
+const SCHEMA_VERSION = '3'
+
+export interface EventProps {
+  file_type?: string
+  file_size_bucket?: string
+  crs_status?: string
+  crs_epsg?: number
+  candidate_count?: number
+  error_code?: string
+  input_method?: string
+  candidate_rank?: number
+  score_gap?: number
+  /** Pseudonymous event identifier used to reconcile browser, API, AE, and D1 evidence. */
+  correlation_id?: string
+  /** Reserved for explicitly marked QA/canary events; never inferred from environment. */
+  synthetic?: boolean
+}
 
 let sessionCache: string | null = null
 
@@ -42,31 +60,28 @@ function getApiUrl(): string {
   return env.replace(/\/$/, '') || 'https://api.projectionfinder.com'
 }
 
-export function trackEvent(
-  event: string,
-  props?: {
-    file_type?: string
-    file_size_bucket?: string
-    crs_status?: string
-    crs_epsg?: number
-    candidate_count?: number
-    error_code?: string
-    input_method?: string
-    candidate_rank?: number
-    score_gap?: number
-  }
-): void {
+export function trackEvent(event: string, props: EventProps = {}): void {
   const payload = {
     event,
     session_id: getSessionId(),
     schema_version: SCHEMA_VERSION,
+    correlation_id: props.correlation_id || crypto.randomUUID(),
+    synthetic: props.synthetic === true,
     environment: import.meta.env.PROD ? 'production' : 'development',
     page_path: typeof location !== 'undefined' ? location.pathname : '',
     locale: typeof navigator !== 'undefined' ? navigator.language : '',
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
     viewport_bucket: viewportBucket(),
     connection_type: connectionType(),
-    ...props,
+    file_type: props.file_type,
+    file_size_bucket: props.file_size_bucket,
+    crs_status: props.crs_status,
+    crs_epsg: props.crs_epsg,
+    candidate_count: props.candidate_count,
+    error_code: props.error_code,
+    input_method: props.input_method,
+    candidate_rank: props.candidate_rank,
+    score_gap: props.score_gap,
   }
 
   try {
@@ -83,6 +98,7 @@ export function trackEvent(
       headers: { 'content-type': 'application/json' },
       body,
       keepalive: true,
+      credentials: 'include',
     }).catch(() => {})
   } catch {
     // fire-and-forget — never block the UI

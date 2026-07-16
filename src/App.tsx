@@ -17,7 +17,11 @@ import { ResultFeedback } from '@/components/features/ResultFeedback'
 import { GeoLibreShare } from '@/components/features/GeoLibreShare'
 import { LocationHint } from '@/components/features/LocationHint'
 import { Toast } from '@/components/common/Toast'
-import { transformFeaturesToWGS84, transformBBoxToWGS84 } from '@/services/transformService'
+import {
+  TransformError,
+  transformFeaturesToWGS84,
+  transformBBoxToWGS84,
+} from '@/services/transformService'
 import {
   downloadPrjFile,
   downloadCaseReport,
@@ -194,23 +198,25 @@ function App() {
     }
   }, [result, fileName, selectedCandidate])
 
-  // Get features for map preview
-  const previewFeatures = result?.features
-    ? result.crs.status === 'FOUND' && result.crs.epsg
-      ? transformFeaturesToWGS84(result.features, result.crs.epsg)
-      : selectedCandidate
-        ? transformFeaturesToWGS84(result.features, selectedCandidate.epsg)
-        : result.features
-    : undefined
+  const previewSourceEpsg =
+    result?.crs.status === 'FOUND' ? result.crs.epsg : selectedCandidate?.epsg
+  let previewFeatures: GeoJSON.FeatureCollection | undefined
+  let previewBBox: [number, number, number, number] | undefined
 
-  // Transform bbox to WGS84 for map display
-  const previewBBox = result?.bbox
-    ? result.crs.status === 'FOUND' && result.crs.epsg
-      ? transformBBoxToWGS84(result.bbox, result.crs.epsg)
-      : selectedCandidate
-        ? transformBBoxToWGS84(result.bbox, selectedCandidate.epsg)
-        : result.bbox
-    : undefined
+  if (result && previewSourceEpsg) {
+    try {
+      previewFeatures = result.features
+        ? transformFeaturesToWGS84(result.features, previewSourceEpsg)
+        : undefined
+      previewBBox = result.bbox ? transformBBoxToWGS84(result.bbox, previewSourceEpsg) : undefined
+    } catch (error) {
+      if (!(error instanceof TransformError)) throw error
+      // Fail closed: never render source coordinates on a WGS84 map when the
+      // transformation cannot be trusted.
+      previewFeatures = undefined
+      previewBBox = undefined
+    }
+  }
 
   // Get CRS info for display
   const displayEpsg = result?.crs.epsg ?? selectedCandidate?.epsg
@@ -747,8 +753,8 @@ function App() {
               </a>
               <span className="hidden h-4 w-px bg-slate-300 sm:block" />
               <p className="flex items-center gap-1.5 text-slate-500">
-                <span className="text-blue-500">●</span> 100% browser-based — files never leave your
-                device
+                <span className="text-blue-500">●</span> Local by default — cloud processing only
+                after an explicit choice
               </p>
               <span className="hidden h-4 w-px bg-slate-300 sm:block" />
               <p className="inline-flex items-center gap-1.5 text-slate-500">

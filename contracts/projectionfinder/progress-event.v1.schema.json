@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectionfinder.com/contracts/progress-event.v1.schema.json",
+  "title": "ProjectionFinder progress event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "revision", "stage", "percent", "messageCode", "occurredAt", "retrying", "cancellable"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "stage": { "enum": ["upload", "inspect", "await_confirmation", "queued", "execute", "validate", "finalize", "complete", "cancel", "cleanup"] },
+    "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+    "messageCode": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{1,63}$" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "retrying": { "type": "boolean" },
+    "cancellable": { "type": "boolean" },
+    "attempt": { "type": "integer", "minimum": 1 }
+  }
+}

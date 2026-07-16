@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectionfinder.com/contracts/job.v1.schema.json",
+  "title": "ProjectionFinder conversion job",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "state", "revision", "attempt", "createdAt", "updatedAt", "progress", "operationSummary", "artifacts", "cancellable", "retryable", "expiresAt"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "id": { "type": "string", "format": "uuid" },
+    "state": { "enum": ["CREATED", "UPLOADING", "READY", "INSPECTING", "NEEDS_CONFIRMATION", "QUEUED", "RUNNING", "VALIDATING", "SUCCEEDED", "CANCELLING", "CANCELLED", "FAILED", "EXPIRED"] },
+    "revision": { "type": "integer", "minimum": 0 },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "progress": { "$ref": "https://projectionfinder.com/contracts/progress-event.v1.schema.json" },
+    "operationSummary": { "type": "array", "items": { "enum": ["assign_crs", "repair", "reproject", "convert", "package", "compress_lossless", "reduce_lossy"] } },
+    "artifacts": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+    "cancellable": { "type": "boolean" },
+    "retryable": { "type": "boolean" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "error": { "oneOf": [{ "$ref": "https://projectionfinder.com/contracts/error.v1.schema.json" }, { "type": "null" }] },
+    "receiptId": { "type": ["string", "null"], "format": "uuid" }
+  }
+}

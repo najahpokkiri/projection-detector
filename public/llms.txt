@@ -13,7 +13,7 @@ Projection Finder identifies unknown or incorrect projections in geospatial file
 - Previews data on an interactive map to verify correctness
 - Exports corrected .prj files and WKT strings
 - Reprojects vector data to WGS84 GeoJSON
-- 100% browser-based - files never leave your device
+- Local-first processing; any native cloud operation requires an explicit user choice
 
 ## Supported File Formats
 

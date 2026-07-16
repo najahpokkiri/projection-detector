@@ -165,8 +165,9 @@ async function processXLSXFile(file: File): Promise<ParseResult> {
 /**
  * Size thresholds for file processing
  */
-const LIGHTWEIGHT_THRESHOLD = 100 * 1024 * 1024 // 100MB - use lightweight mode above this
-const MAX_SIZE = 2 * 1024 * 1024 * 1024 // 2GB - absolute maximum
+// PG-00 safety cap. PG-01 replaces this with measured per-format/browser thresholds.
+// Do not advertise a larger universal browser limit before that evidence exists.
+const MAX_UNBENCHMARKED_LOCAL_BYTES = 100 * 1024 * 1024
 
 /**
  * Validate file size and determine processing mode
@@ -177,18 +178,10 @@ export function validateFileSize(file: File): {
   lightweight?: boolean
   warning?: string
 } {
-  if (file.size > MAX_SIZE) {
+  if (file.size > MAX_UNBENCHMARKED_LOCAL_BYTES) {
     return {
       valid: false,
-      error: `File too large (${formatFileSize(file.size)}). Maximum supported size is 2GB.`,
-    }
-  }
-
-  if (file.size > LIGHTWEIGHT_THRESHOLD) {
-    return {
-      valid: true,
-      lightweight: true,
-      warning: `Large file (${formatFileSize(file.size)}). Using lightweight mode - CRS will be detected but features won't be loaded for map preview.`,
+      error: `File too large for the currently accepted local path (${formatFileSize(file.size)}). The temporary safety limit is 100 MB until browser benchmarks establish format-specific limits.`,
     }
   }
 
@@ -199,7 +192,7 @@ export function validateFileSize(file: File): {
  * Check if file should use lightweight mode
  */
 export function shouldUseLightweightMode(file: File): boolean {
-  return file.size > LIGHTWEIGHT_THRESHOLD
+  return file.size > MAX_UNBENCHMARKED_LOCAL_BYTES
 }
 
 /**

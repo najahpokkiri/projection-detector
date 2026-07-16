@@ -1,0 +1,3 @@
+# Generated deterministically by scripts/fixture-generate.mjs; do not commit binaries.
+*
+!.gitignore

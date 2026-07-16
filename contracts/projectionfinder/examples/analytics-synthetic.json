@@ -1,0 +1,22 @@
+{
+  "version": 3,
+  "name": "inspection_succeeded",
+  "eventId": "66666666-6666-4666-8666-666666666661",
+  "occurredAt": "2026-07-15T13:00:00Z",
+  "environment": "staging",
+  "synthetic": true,
+  "sessionId": "abcdefabcdefabcdefabcdefabcdefab",
+  "correlationId": "66666666-6666-4666-8666-666666666662",
+  "jobId": "66666666-6666-4666-8666-666666666663",
+  "page": "/",
+  "referrerHost": null,
+  "utm": null,
+  "format": "shapefile_zip",
+  "runtime": "server",
+  "stage": "inspect",
+  "outcome": "succeeded",
+  "durationMs": 420,
+  "inputBytes": 2048,
+  "outputBytes": null,
+  "errorCode": null
+}

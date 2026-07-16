@@ -4,7 +4,7 @@
 
 ## Description
 
-Projection Finder analyses coordinate ranges, file metadata, and geographic plausibility to rank the most likely CRS candidates for Shapefiles, GeoTIFFs, GeoJSON, GeoPackage, CSV, and Excel files. It runs entirely in the browser — files never leave the user's device.
+Projection Finder analyses coordinate ranges, file metadata, and geographic plausibility to rank the most likely CRS candidates for Shapefiles, GeoTIFFs, GeoJSON, GeoPackage, CSV, and Excel files. Detection and current tools run locally by default. A native cloud operation, when available, is used only after an explicit user choice and never as a silent fallback.
 
 ## Features
 
@@ -18,7 +18,7 @@ Projection Finder analyses coordinate ranges, file metadata, and geographic plau
 - Region hint to narrow UTM zone detection
 - AI-powered CRS explanation
 - Downloadable transformation report
-- 100% browser-based — files never leave the device
+- Local-first processing; any native cloud operation requires explicit consent and stated retention
 
 ## How It Works
 

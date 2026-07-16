@@ -96,6 +96,6 @@ describe('FileDropzone', () => {
   it('displays privacy message', () => {
     render(<FileDropzone onFileSelect={vi.fn()} />)
 
-    expect(screen.getByText(/files never leave your browser/i)).toBeInTheDocument()
+    expect(screen.getByText(/detection runs locally by default/i)).toBeInTheDocument()
   })
 })

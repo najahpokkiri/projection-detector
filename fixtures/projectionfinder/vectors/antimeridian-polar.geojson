@@ -1,0 +1,16 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_antimeridian_polar",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "case": "antimeridian" },
+      "geometry": { "type": "LineString", "coordinates": [[179.9, 10], [-179.9, 10]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "case": "near_north_pole" },
+      "geometry": { "type": "Polygon", "coordinates": [[[-170, 89], [170, 89], [170, 89.5], [-170, 89.5], [-170, 89]]] }
+    }
+  ]
+}

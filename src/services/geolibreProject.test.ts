@@ -32,6 +32,26 @@ describe('generateGeoLibreProject', () => {
     expect(generateGeoLibreProject(result)).toBeNull()
   })
 
+  it('returns null rather than labeling unknown source coordinates as WGS84', () => {
+    const result: ParseResult = {
+      format: 'geojson',
+      crs: { status: 'UNKNOWN' },
+      features: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [500000, 200000] },
+            properties: {},
+          },
+        ],
+      },
+      bbox: [500000, 200000, 500000, 200000],
+    }
+
+    expect(generateGeoLibreProject(result)).toBeNull()
+  })
+
   it('passes WGS84 features through unchanged', () => {
     const result: ParseResult = {
       format: 'geojson',

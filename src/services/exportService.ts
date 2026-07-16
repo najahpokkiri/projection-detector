@@ -10,7 +10,7 @@
 
 import type { ParseResult, CRSCandidate } from '@/types'
 import { getCRSDefinition } from '@/crs/registry'
-import { transformFeaturesToWGS84 } from './transformService'
+import { canTransform, transformFeaturesToWGS84 } from './transformService'
 
 /**
  * Copy text to clipboard
@@ -208,14 +208,15 @@ export function getExportOptions(
 
   // Can export GeoJSON if we have features and a known CRS
   const hasFeatures = Boolean(result.features && result.features.features.length > 0)
-  const hasEpsg = Boolean(result.crs.epsg || selectedCandidate?.epsg)
+  const sourceEPSG = result.crs.epsg ?? selectedCandidate?.epsg
+  const hasTransformableEpsg = sourceEPSG !== undefined && canTransform(sourceEPSG)
 
   return {
     canCopyWKT: hasWKT,
     canCopyProj4: hasProj4,
     canDownloadPrj: hasWKT,
     canDownloadReport: true,
-    canDownloadGeoJSON: hasFeatures && hasEpsg,
+    canDownloadGeoJSON: hasFeatures && hasTransformableEpsg,
   }
 }
 
@@ -255,13 +256,17 @@ export function generateGeoJSONExport(
   result: ParseResult,
   sourceEPSG?: number
 ): GeoJSON.FeatureCollection | null {
-  // Need features and a source CRS to transform
-  if (!result.features || !sourceEPSG) {
+  // Need features and a bundled source CRS definition to reproject.
+  if (!result.features || sourceEPSG === undefined || !canTransform(sourceEPSG)) {
     return null
   }
 
-  // Transform features to WGS84
-  return transformFeaturesToWGS84(result.features, sourceEPSG)
+  try {
+    return transformFeaturesToWGS84(result.features, sourceEPSG)
+  } catch {
+    // A failed transform must never be serialized as a WGS84 artifact.
+    return null
+  }
 }
 
 /**

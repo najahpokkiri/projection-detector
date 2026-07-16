@@ -80,7 +80,8 @@ export function HowItWorks() {
       </div>
       <p className="mt-6 text-center text-sm text-slate-500">
         <span className="font-medium text-blue-600">100% client-side</span> — Your files are
-        processed locally and never uploaded to any server.
+        processed locally by default. Projection Finder never silently switches an operation to
+        cloud processing.
       </p>
     </section>
   )

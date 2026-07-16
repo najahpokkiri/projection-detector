@@ -1,0 +1,21 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [16, 16],
+  "crs": "EPSG:3857",
+  "geotransform": [0, 1, 0, 0, 0, -1],
+  "bands": [
+    { "index": 1, "dataType": "Byte", "colorInterpretation": "Red", "nodata": null },
+    { "index": 2, "dataType": "Byte", "colorInterpretation": "Green", "nodata": null },
+    { "index": 3, "dataType": "Byte", "colorInterpretation": "Blue", "nodata": null }
+  ],
+  "semanticClass": "proven-photographic-continuous-candidate",
+  "requiredF3Evidence": [
+    "explicit user consent",
+    "approved preset",
+    "size reduction",
+    "PSNR/SSIM or approved visual metric",
+    "receipt losses"
+  ],
+  "expectedLossyEligibility": "requires-all-F3-evidence"
+}

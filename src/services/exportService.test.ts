@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { generateGeoJSONExport, getExportOptions } from './exportService'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { _setProjectionForTesting } from './transformService'
+import { downloadGeoJSON, generateGeoJSONExport, getExportOptions } from './exportService'
 import type { ParseResult } from '@/types'
+
+afterEach(() => {
+  _setProjectionForTesting()
+  vi.restoreAllMocks()
+})
 
 describe('Export Service - GeoJSON Export', () => {
   describe('generateGeoJSONExport', () => {
@@ -88,6 +94,46 @@ describe('Export Service - GeoJSON Export', () => {
 
       expect(exported).toBeNull()
     })
+
+    it('returns null for an unknown source CRS rather than emitting mislabeled coordinates', () => {
+      expect(generateGeoJSONExport(mockResult, 99999)).toBeNull()
+    })
+
+    it('returns null when a known CRS has an unavailable transform pipeline', () => {
+      _setProjectionForTesting(() => {
+        throw new Error('grid unavailable')
+      })
+
+      expect(generateGeoJSONExport(mockResult, 27700)).toBeNull()
+    })
+
+    it('returns null when any feature coordinate is non-finite', () => {
+      const invalidResult: ParseResult = {
+        ...mockResult,
+        features: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: {},
+              geometry: { type: 'Point', coordinates: [Infinity, 180000] },
+            },
+          ],
+        },
+      }
+
+      expect(generateGeoJSONExport(invalidResult, 27700)).toBeNull()
+    })
+
+    it('does not create a download or output bytes when reprojection fails', () => {
+      const appendChild = vi.spyOn(document.body, 'appendChild')
+      _setProjectionForTesting(() => {
+        throw new Error('invalid transform pipeline')
+      })
+
+      expect(downloadGeoJSON(mockResult, 'source.geojson', 27700)).toBe(false)
+      expect(appendChild).not.toHaveBeenCalled()
+    })
   })
 
   describe('getExportOptions', () => {
@@ -151,6 +197,21 @@ describe('Export Service - GeoJSON Export', () => {
       })
 
       expect(options.canDownloadGeoJSON).toBe(true)
+    })
+
+    it('does not advertise GeoJSON export when the EPSG code is unknown', () => {
+      const result: ParseResult = {
+        format: 'geojson',
+        crs: { status: 'FOUND', epsg: 99999, evidence: [] },
+        features: {
+          type: 'FeatureCollection',
+          features: [
+            { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [1, 2] } },
+          ],
+        },
+      }
+
+      expect(getExportOptions(result).canDownloadGeoJSON).toBe(false)
     })
   })
 })

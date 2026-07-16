@@ -1,0 +1,22 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [4, 3],
+  "crs": "EPSG:4326",
+  "geotransform": [-180, 90, 0.5, 0, 0, -0.5],
+  "bands": [
+    {
+      "index": 1,
+      "dataType": "Byte",
+      "colorInterpretation": "Palette",
+      "nodata": 255,
+      "mask": "per_dataset",
+      "statistics": { "min": 0, "max": 7, "mean": 3.5 }
+    }
+  ],
+  "palette": { "0": [0, 0, 0, 0], "1": [0, 128, 0, 255], "7": [255, 255, 255, 255] },
+  "overviews": [2],
+  "compression": "DEFLATE",
+  "tiled": true,
+  "expectedLossyEligibility": "deny-categorical-mask"
+}

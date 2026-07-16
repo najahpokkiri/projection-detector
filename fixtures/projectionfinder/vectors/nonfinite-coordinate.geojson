@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"case":"non-finite"},"geometry":{"type":"Point","coordinates":[NaN,1]}}]}

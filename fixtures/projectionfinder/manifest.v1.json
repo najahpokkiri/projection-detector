@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "projectionfinder-fixture-manifest/v1",
+  "purpose": "PF-005 deterministic, synthetic, test-only corpus. It is not evidence that an unimplemented driver or GDAL operation is supported.",
+  "defaultProvenance": {
+    "origin": "ProjectionFinder PF-005 authors",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "privacy": "synthetic; contains no personal, customer, or production geospatial data"
+  },
+  "generator": {
+    "path": "scripts/fixture-generate.mjs",
+    "version": "PF-005 fixture generator v1",
+    "safety": "writes only bounded structural probes; no archive extraction or encryption"
+  },
+  "fixtures": [
+    {
+      "id": "vector-wgs84-mixed",
+      "path": "vectors/wgs84-mixed-unicode.geojson",
+      "sha256": "c246d830b4ba75c7194997634989dca4c8f19d9340be176ad3816fa3851f2fab",
+      "format": "GeoJSON",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "accept-inspect",
+      "invariants": [
+        "3 features",
+        "Point+LineString+Polygon",
+        "UTF-8 Unicode",
+        "nulls",
+        "stable IDs"
+      ]
+    },
+    {
+      "id": "vector-utm33n",
+      "path": "vectors/epsg32633-utm.geojson",
+      "sha256": "c7c6a015b14eec716ffd32e1fc3a6232bc5e78c44f4306b1c3a0b7af6dab8c08",
+      "format": "GeoJSON CRS extension",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "requires-explicit-source-CRS-confirmation",
+      "invariants": ["EPSG:32633", "UTM zone 33N", "reference point 291962.59,4640626.11"]
+    },
+    {
+      "id": "vector-axis-order",
+      "path": "vectors/axis-order-ambiguous.geojson",
+      "sha256": "890f5ec30779bb23cefe535b558afb5b8153c26c300d8b64d8e24f73f4ad4bed",
+      "format": "GeoJSON CRS extension",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "deny-automatic-axis-swap",
+      "invariants": [
+        "EPSG:4326 URN",
+        "declared lat/lon conflicts with GeoJSON x/y",
+        "explicit operation required"
+      ]
+    },
+    {
+      "id": "vector-antimeridian-polar",
+      "path": "vectors/antimeridian-polar.geojson",
+      "sha256": "f7f587e82f5aa748586a332dd1d79358c44ac5c6edfd2da22ff90af7f91601f5",
+      "format": "GeoJSON",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "accept-inspect; transform requires densified-envelope evidence",
+      "invariants": ["crosses antimeridian", "near-polar polygon"]
+    },
+    {
+      "id": "vector-invalid-bow-tie",
+      "path": "vectors/invalid-self-intersection.geojson",
+      "sha256": "9b8ddeb07cf774cb7872c3f31501881b81cd2d82b56fa4a17d805e5b2342cd38",
+      "format": "GeoJSON",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "deny-transform-until-explicit-MakeValid",
+      "invariants": ["self-intersecting polygon", "no silent feature deletion"]
+    },
+    {
+      "id": "vector-unknown-crs",
+      "path": "vectors/unknown-crs.geojson",
+      "sha256": "5d54edd0d1c396b68cc80cd0ae2e95c518d118c1919659653f7c5098e7e0d37f",
+      "format": "GeoJSON CRS extension",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_CRS_UNKNOWN",
+      "invariants": ["unresolvable EPSG:999999", "no artifact bytes"]
+    },
+    {
+      "id": "vector-nonfinite",
+      "path": "vectors/nonfinite-coordinate.geojson",
+      "sha256": "9439f51fc1f3fbe5a401fe863822e43af50984fb1a050195439366bad4b6a7be",
+      "format": "malformed GeoJSON",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_COORDINATE_NONFINITE",
+      "invariants": ["literal NaN", "no parsed success", "no artifact bytes"]
+    },
+    {
+      "id": "vector-mixed-csv",
+      "path": "vectors/mixed-null-unicode.csv",
+      "sha256": "83447c701f8b69ecfc0ae16f60ec673828408b0102db8d3df4f24ca4c5491fa0",
+      "format": "CSV",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "requires-coordinate-column-mapping",
+      "invariants": ["UTF-8 labels", "empty and NULL-like values", "antimeridian row"]
+    },
+    {
+      "id": "missing-grid-request",
+      "path": "vectors/missing-grid-request.json",
+      "sha256": "f2171138d9d3399fbe062d5a04d2450993213d6968ee9db93e60130ae2633c42",
+      "format": "transform request descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_CRS_GRID_UNAVAILABLE",
+      "invariants": ["NAD27 to WGS84", "named unavailable grid", "no fallback transform"]
+    },
+
+    {
+      "id": "raster-palette-nodata-mask",
+      "path": "rasters/palette-nodata-mask.raster.json",
+      "sha256": "798b384c1a0a1e1372780078ddb07d3cde97ed8d7de3f36e74ba2401b28bcbb3",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "inspect-descriptor; deny-lossy",
+      "invariants": ["palette", "nodata=255", "dataset mask", "overviews", "tiled"]
+    },
+    {
+      "id": "raster-multiband-continuous",
+      "path": "rasters/multiband-continuous.raster.json",
+      "sha256": "8f698ca9726f20bf17561a08788937383603bca55470eb3c7f73bc5b703ab469",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "inspect-descriptor",
+      "invariants": ["3 UInt16 bands", "EPSG:3857", "overviews", "tiled"]
+    },
+    {
+      "id": "raster-float-elevation",
+      "path": "rasters/float-elevation.raster.json",
+      "sha256": "6c0d10f7c8dbeb8f14b193d32bdf8f0ae64bbaf9541c686d28a4a49061a06f71",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "inspect-descriptor; deny-lossy",
+      "invariants": ["Float32", "elevation semantic class", "nodata=-9999"]
+    },
+    {
+      "id": "raster-categorical-landcover",
+      "path": "rasters/categorical-landcover.raster.json",
+      "sha256": "ace9ed8198ef6b363367c800d051a5be6b819fe4a6b38e8c35f32ee5be3cb891",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F1",
+      "expectedOutcome": "inspect-descriptor; deny-lossy",
+      "invariants": ["categorical", "palette", "EPSG:32633"]
+    },
+    {
+      "id": "raster-no-crs",
+      "path": "rasters/no-crs-geotransform.raster.json",
+      "sha256": "8cec4a7a91fb0af26897780e102e615eaf867de8c6489dd0b7c21f5103161f1a",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F2",
+      "expectedOutcome": "inspect-only; deny-reproject",
+      "invariants": ["missing CRS", "missing geotransform", "explicit assignment required"]
+    },
+    {
+      "id": "raster-continuous-photo-lossy",
+      "path": "rasters/continuous-photo-lossy-candidate.raster.json",
+      "sha256": "9bfcc4ab44dfd299fc95c49300d873feefa8365b785ad0254e84484b40e70f1f",
+      "format": "GeoTIFF metadata descriptor",
+      "sizeClass": "small",
+      "fidelityTier": "F3",
+      "expectedOutcome": "deny-until-explicit-consent-and-approved-quality-evidence",
+      "invariants": [
+        "3 Byte color bands",
+        "continuous photographic candidate",
+        "all F3 evidence mandatory"
+      ]
+    },
+
+    {
+      "id": "archive-safe",
+      "path": "generated/tiny-safe-archive.zip",
+      "sha256": "255bb77c3524b1fe67479b69d3576521197725d97b748eb21258e2f85c32b1eb",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "accept-archive-inspection-only",
+      "invariants": ["relative member", "fixed timestamps", "stored method"],
+      "generated": true
+    },
+    {
+      "id": "archive-traversal",
+      "path": "generated/traversal.zip",
+      "sha256": "f03fdc11f49936d177c1ba884d1d9e69f4ba201be45651c6b6e7361f76a31667",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_UNSAFE_PATH",
+      "invariants": ["../ member", "zero extracted bytes"],
+      "generated": true
+    },
+    {
+      "id": "archive-absolute",
+      "path": "generated/absolute-path.zip",
+      "sha256": "72c801f0ff0d2d81bfb8b5a4335fdba2ea82bf18914904477c96bd2b510f866e",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_UNSAFE_PATH",
+      "invariants": ["absolute member", "zero extracted bytes"],
+      "generated": true
+    },
+    {
+      "id": "archive-symlink",
+      "path": "generated/symlink-metadata.zip",
+      "sha256": "ab27ddb9aa3ff18395d39a313c6ba89edc587ddc99bba4143d63c63556eba026",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_LINK",
+      "invariants": ["Unix symlink external attribute", "zero extracted bytes"],
+      "generated": true
+    },
+    {
+      "id": "archive-encrypted",
+      "path": "generated/encrypted-flag.zip",
+      "sha256": "4c366849cbab5801c980972c45fc03764cb1a5a1cdb423e7822b2bb8cd34cb87",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_ENCRYPTED",
+      "invariants": ["general purpose encryption flag", "zero decrypted bytes"],
+      "generated": true
+    },
+    {
+      "id": "archive-nested",
+      "path": "generated/nested.zip",
+      "sha256": "dc0d3e02b5083cb53d8aeea7eb48106688ec369688263c952b0581df827db79f",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny-or-cap-nesting",
+      "invariants": ["nested ZIP member", "no recursive extraction"],
+      "generated": true
+    },
+    {
+      "id": "archive-expansion-ratio",
+      "path": "generated/declared-expansion-ratio.zip",
+      "sha256": "eb93d5deecb3456439b78e925bfca3735887b315c4387a339c4a8c086784e80b",
+      "format": "ZIP structural probe",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_EXPANSION_RATIO",
+      "invariants": ["1 byte compressed; 1048576 declared uncompressed", "never extract"],
+      "generated": true
+    },
+    {
+      "id": "archive-truncated",
+      "path": "generated/truncated.zip",
+      "sha256": "55104b724f1db106ae1e73737055a1096dd4c809122e3e015f19e9298be80d53",
+      "format": "truncated ZIP",
+      "sizeClass": "small",
+      "fidelityTier": "F0",
+      "expectedOutcome": "deny",
+      "expectedCode": "PF_ARCHIVE_MALFORMED",
+      "invariants": ["missing central directory", "zero extracted bytes"],
+      "generated": true
+    },
+    {
+      "id": "size-small",
+      "path": "generated/size-small.bin",
+      "sha256": "56e147db975bb990f6551ba56b4a631a692419d75cc2c12c83c65203bdd9240c",
+      "format": "deterministic bytes",
+      "sizeClass": "small-1KiB",
+      "fidelityTier": "F0",
+      "expectedOutcome": "benchmark-input",
+      "invariants": ["1024 bytes", "deterministic pattern"],
+      "generated": true
+    },
+    {
+      "id": "size-medium",
+      "path": "generated/size-medium.bin",
+      "sha256": "94ee6a2ceacdecc448d5655f75a3299025b86d533c9d8d444e4f02a8d2db5d00",
+      "format": "deterministic bytes",
+      "sizeClass": "medium-64KiB",
+      "fidelityTier": "F0",
+      "expectedOutcome": "benchmark-input",
+      "invariants": ["65536 bytes", "deterministic pattern"],
+      "generated": true
+    },
+    {
+      "id": "size-large",
+      "path": "generated/size-large.bin",
+      "sha256": "08c61d01e739bd67df68bdcc2c7f212c494c26c3373bc6894a93f0e7da98dbc6",
+      "format": "deterministic bytes",
+      "sizeClass": "large-512KiB",
+      "fidelityTier": "F0",
+      "expectedOutcome": "benchmark-input",
+      "invariants": ["524288 bytes", "deterministic pattern"],
+      "generated": true
+    }
+  ]
+}

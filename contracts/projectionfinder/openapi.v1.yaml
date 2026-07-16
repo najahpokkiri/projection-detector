@@ -1,0 +1,186 @@
+openapi: 3.1.0
+info:
+  title: ProjectionFinder Conversion API
+  version: 1.0.0
+  description: No-account, capability-scoped control plane for explicit opt-in native conversions.
+servers:
+  - url: https://api.projectionfinder.com
+paths:
+  /v1/conversions:
+    post:
+      operationId: createConversion
+      summary: Create a job and one-purpose upload authorization.
+      responses:
+        "201":
+          description: Job created.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [job, ownerCapability, upload]
+                properties:
+                  job: { $ref: "./job.v1.schema.json" }
+                  ownerCapability: { type: string, writeOnly: true }
+                  upload:
+                    type: object
+                    additionalProperties: false
+                    required: [url, method, expiresAt, expected]
+                    properties:
+                      url: { type: string, format: uri, writeOnly: true }
+                      method: { const: PUT }
+                      expiresAt: { type: string, format: date-time }
+                      expected:
+                        type: object
+                        required: [bytes, sha256, contentType]
+                        properties:
+                          bytes: { type: integer, minimum: 1 }
+                          sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+                          contentType: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/upload-complete:
+    post:
+      operationId: completeUpload
+      security: [{ ownerCapability: [] }]
+      parameters: [{ $ref: "#/components/parameters/JobId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [artifactId, bytes, sha256]
+              properties:
+                artifactId: { type: string, format: uuid }
+                bytes: { type: integer, minimum: 1 }
+                sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+      responses:
+        "202": { $ref: "#/components/responses/Job" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/inspection:
+    get:
+      operationId: getInspection
+      security: [{ ownerCapability: [] }]
+      parameters: [{ $ref: "#/components/parameters/JobId" }]
+      responses:
+        "200":
+          description: Safe inspection evidence.
+          content:
+            application/json:
+              schema: { $ref: "./inspection-result.v1.schema.json" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/submit:
+    post:
+      operationId: submitConversion
+      security: [{ ownerCapability: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/JobId" }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "./conversion-request.v1.schema.json" }
+      responses:
+        "202": { $ref: "#/components/responses/Job" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}:
+    get:
+      operationId: getConversion
+      security: [{ ownerCapability: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/JobId" }
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Job" }
+        "304": { description: Revision has not changed. }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/cancel:
+    post:
+      operationId: cancelConversion
+      security: [{ ownerCapability: [] }]
+      parameters: [{ $ref: "#/components/parameters/JobId" }]
+      responses:
+        "202": { $ref: "#/components/responses/Job" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/retry:
+    post:
+      operationId: retryConversion
+      security: [{ ownerCapability: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/JobId" }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      responses:
+        "202": { $ref: "#/components/responses/Job" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/receipt:
+    get:
+      operationId: getReceipt
+      security: [{ ownerCapability: [] }]
+      parameters: [{ $ref: "#/components/parameters/JobId" }]
+      responses:
+        "200":
+          description: Immutable conversion evidence.
+          content:
+            application/json:
+              schema: { $ref: "./conversion-receipt.v1.schema.json" }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/conversions/{id}/downloads/{artifact}:
+    post:
+      operationId: issueDownload
+      security: [{ ownerCapability: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/JobId" }
+        - name: artifact
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: One-purpose short-lived download authorization.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [url, method, expiresAt]
+                properties:
+                  url: { type: string, format: uri, writeOnly: true }
+                  method: { const: GET }
+                  expiresAt: { type: string, format: date-time }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    ownerCapability:
+      type: http
+      scheme: bearer
+      bearerFormat: random job capability
+  parameters:
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Job:
+      description: Current revisioned job state.
+      headers:
+        ETag: { schema: { type: string } }
+      content:
+        application/json:
+          schema: { $ref: "./job.v1.schema.json" }
+    Error:
+      description: Privacy-safe stable error.
+      content:
+        application/json:
+          schema: { $ref: "./error.v1.schema.json" }

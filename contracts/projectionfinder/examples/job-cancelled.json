@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "id": "44444444-4444-4444-8444-444444444441",
+  "state": "CANCELLED",
+  "revision": 6,
+  "attempt": 1,
+  "createdAt": "2026-07-15T12:00:00Z",
+  "updatedAt": "2026-07-15T12:00:02Z",
+  "progress": { "version": "1.0", "revision": 6, "stage": "cancel", "percent": 40, "messageCode": "job.cancelled", "occurredAt": "2026-07-15T12:00:02Z", "retrying": false, "cancellable": false, "attempt": 1 },
+  "operationSummary": ["convert"],
+  "artifacts": [],
+  "cancellable": false,
+  "retryable": true,
+  "expiresAt": "2026-07-16T12:00:02Z",
+  "error": null,
+  "receiptId": null
+}

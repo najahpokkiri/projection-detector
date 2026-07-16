@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "jobId": "33333333-3333-4333-8333-333333333331",
+  "attempt": 1,
+  "correlationId": "33333333-3333-4333-8333-333333333339",
+  "outcome": "failed",
+  "input": { "id": "33333333-3333-4333-8333-333333333332", "mimeType": "image/tiff", "bytes": 8192, "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "driver": "GTiff", "relation": null },
+  "outputs": [],
+  "inspection": { "driver": "GTiff", "layers": 0, "bands": 1, "crsStatus": "known", "axisOrder": "xy" },
+  "confirmedSourceCrs": "EPSG:27700",
+  "targetCrs": "EPSG:4326",
+  "operations": [{ "kind": "reproject", "representation": ["-s_srs", "EPSG:27700", "-t_srs", "EPSG:4326"], "options": { "resampler": "nearest" }, "warnings": [], "changes": [] }],
+  "toolchain": { "gdal": "3.13.1", "proj": "9.x", "geos": "3.x", "imageDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "drivers": ["GTiff"], "grids": [] },
+  "resources": { "durationMs": 3000, "peakMemoryBytes": 67108864, "peakDiskBytes": 8192, "retries": 0 },
+  "fidelity": { "tier": "F2", "passed": false, "metrics": {}, "losses": ["No successful output was published."] },
+  "createdAt": "2026-07-15T11:00:03Z",
+  "expiresAt": "2026-07-16T11:00:03Z",
+  "deletionDueAt": "2026-07-16T11:00:03Z",
+  "error": { "version": "1.0", "code": "GRID_UNAVAILABLE", "stage": "validate", "retryable": true, "userAction": "retry", "correlationId": "33333333-3333-4333-8333-333333333339", "message": "A required transformation grid was unavailable; no output was published." }
+}

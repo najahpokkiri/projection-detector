@@ -10,6 +10,7 @@
  */
 
 import {
+  TransformError,
   transformFeaturesToWGS84,
   transformBBoxToWGS84,
   canTransform,
@@ -91,8 +92,8 @@ function zoomFromBBox(bbox: [number, number, number, number]): number {
   return Math.max(0, Math.min(20, Math.round(zoom)))
 }
 
-function resolveSourceEpsg(result: ParseResult, selected?: CRSCandidate): number {
-  return selected?.epsg ?? result.crs.epsg ?? 4326
+function resolveSourceEpsg(result: ParseResult, selected?: CRSCandidate): number | undefined {
+  return selected?.epsg ?? result.crs.epsg
 }
 
 /**
@@ -109,14 +110,19 @@ export function generateGeoLibreProject(
   if (!features || features.features.length === 0) return null
 
   const sourceEpsg = resolveSourceEpsg(result, selectedCandidate)
-  const reprojected = canTransform(sourceEpsg)
-    ? transformFeaturesToWGS84(features, sourceEpsg)
-    : features
+  if (sourceEpsg === undefined || !canTransform(sourceEpsg)) return null
 
-  const wgs84BBox =
-    result.bbox && canTransform(sourceEpsg)
+  let reprojected: GeoJSON.FeatureCollection
+  let wgs84BBox: [number, number, number, number]
+  try {
+    reprojected = transformFeaturesToWGS84(features, sourceEpsg)
+    wgs84BBox = result.bbox
       ? transformBBoxToWGS84(result.bbox, sourceEpsg)
-      : (result.bbox ?? computeBBoxFromFeatures(reprojected))
+      : computeBBoxFromFeatures(reprojected)
+  } catch (error) {
+    if (error instanceof TransformError) return null
+    throw error
+  }
 
   const center: [number, number] = [
     (wgs84BBox[0] + wgs84BBox[2]) / 2,

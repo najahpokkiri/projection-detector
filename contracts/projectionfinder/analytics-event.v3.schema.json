@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectionfinder.com/contracts/analytics-event.v3.schema.json",
+  "title": "ProjectionFinder privacy-safe analytics event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "eventId", "occurredAt", "environment", "synthetic", "sessionId", "correlationId", "page", "outcome"],
+  "properties": {
+    "version": { "const": 3 },
+    "name": { "enum": ["page_view", "content_cta", "tool_start", "input_selected", "upload_started", "upload_completed", "inspection_succeeded", "inspection_failed", "crs_found", "crs_ambiguous", "crs_unknown", "source_confirmed", "source_corrected", "operation_configured", "job_submitted", "job_stage", "job_cancelled", "job_retried", "preview_ready", "artifact_downloaded", "receipt_downloaded", "job_failed", "result_feedback", "failure_report", "geolibre_share"] },
+    "eventId": { "type": "string", "format": "uuid" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "environment": { "enum": ["development", "test", "preview", "staging", "production"] },
+    "synthetic": { "type": "boolean" },
+    "sessionId": { "type": "string", "pattern": "^[a-f0-9]{32,64}$" },
+    "correlationId": { "type": "string", "format": "uuid" },
+    "jobId": { "type": ["string", "null"], "format": "uuid" },
+    "page": { "type": "string", "maxLength": 512 },
+    "referrerHost": { "type": ["string", "null"], "maxLength": 253 },
+    "utm": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": ["string", "null"], "maxLength": 100 },
+        "medium": { "type": ["string", "null"], "maxLength": 100 },
+        "campaign": { "type": ["string", "null"], "maxLength": 100 },
+        "content": { "type": ["string", "null"], "maxLength": 100 }
+      }
+    },
+    "format": { "type": ["string", "null"], "maxLength": 64 },
+    "runtime": { "enum": ["local", "server", "none"] },
+    "stage": { "type": ["string", "null"], "maxLength": 64 },
+    "outcome": { "enum": ["started", "succeeded", "failed", "cancelled", "abandoned", "unknown"] },
+    "durationMs": { "type": ["integer", "null"], "minimum": 0 },
+    "inputBytes": { "type": ["integer", "null"], "minimum": 0 },
+    "outputBytes": { "type": ["integer", "null"], "minimum": 0 },
+    "errorCode": { "type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{2,63}$" }
+  }
+}

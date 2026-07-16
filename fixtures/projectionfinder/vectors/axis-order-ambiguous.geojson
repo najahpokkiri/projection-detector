@@ -1,0 +1,12 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_axis_order_ambiguous",
+  "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::4326" } },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "declared_axis": "latitude,longitude", "warning": "GeoJSON coordinate order remains x,y unless an explicit operation says otherwise" },
+      "geometry": { "type": "Point", "coordinates": [41.8902, 12.4924] }
+    }
+  ]
+}

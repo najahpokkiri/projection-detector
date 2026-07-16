@@ -1,0 +1,21 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [5, 5],
+  "crs": "EPSG:4326",
+  "geotransform": [12, 42, 0.01, 0, 0, -0.01],
+  "bands": [
+    {
+      "index": 1,
+      "dataType": "Float32",
+      "colorInterpretation": "Gray",
+      "nodata": -9999,
+      "statistics": { "min": -12.5, "max": 243.75, "mean": 88.125 }
+    }
+  ],
+  "semanticClass": "elevation",
+  "overviews": [],
+  "compression": "ZSTD",
+  "tiled": true,
+  "expectedLossyEligibility": "deny-elevation"
+}

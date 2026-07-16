@@ -1,0 +1,11 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_invalid_bow_tie",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "case": "self-intersection", "repair_requires_explicit_confirmation": true },
+      "geometry": { "type": "Polygon", "coordinates": [[[0, 0], [2, 2], [2, 0], [0, 2], [0, 0]]] }
+    }
+  ]
+}

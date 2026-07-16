@@ -210,7 +210,7 @@ export function FileDropzone({ onFileSelect, isLoading, error }: FileDropzonePro
                 />
               </svg>
               <span className="font-medium">100% Private</span>
-              <span className="text-blue-600">— Files never leave your browser</span>
+              <span className="text-blue-600">— Detection runs locally by default</span>
             </div>
           </>
         )}

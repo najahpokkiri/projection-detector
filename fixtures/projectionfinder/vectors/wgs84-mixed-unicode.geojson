@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_wgs84_mixed_unicode",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "pt-1",
+      "properties": { "name": "Café 東京", "nullable": null, "count": 1, "active": true },
+      "geometry": { "type": "Point", "coordinates": [12.4924, 41.8902] }
+    },
+    {
+      "type": "Feature",
+      "id": "line-1",
+      "properties": { "name": "Straße", "nullable": "", "count": 2, "active": false },
+      "geometry": { "type": "LineString", "coordinates": [[12.49, 41.89], [12.50, 41.90]] }
+    },
+    {
+      "type": "Feature",
+      "id": "poly-1",
+      "properties": { "name": "Δelta", "nullable": null, "count": 3, "active": true },
+      "geometry": { "type": "Polygon", "coordinates": [[[12.48, 41.88], [12.51, 41.88], [12.51, 41.91], [12.48, 41.91], [12.48, 41.88]]] }
+    }
+  ]
+}

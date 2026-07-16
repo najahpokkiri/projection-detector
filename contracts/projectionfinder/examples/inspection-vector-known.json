@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "jobId": "11111111-1111-4111-8111-111111111111",
+  "input": {
+    "artifactId": "11111111-1111-4111-8111-111111111112",
+    "mimeType": "application/zip",
+    "bytes": 2048,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "driver": "ESRI Shapefile",
+  "container": "ZIP",
+  "layers": [{ "name": "roads", "featureCount": 12, "geometryTypes": ["LineString"], "valid": true }],
+  "bands": [],
+  "crs": {
+    "status": "known",
+    "authority": "EPSG:27700",
+    "confidence": 1,
+    "axisOrder": "xy",
+    "evidence": ["Parsed authority from .prj WKT."],
+    "candidates": [{ "authority": "EPSG:27700", "score": 1, "evidence": ["Exact WKT registry match."] }],
+    "requiresConfirmation": true
+  },
+  "extent": [529000, 179000, 531000, 181000],
+  "warnings": [],
+  "recommendedRuntime": "local"
+}

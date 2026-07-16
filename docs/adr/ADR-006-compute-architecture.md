@@ -1,6 +1,6 @@
 # ADR-006: Client-Side Compute Architecture
 
-**Status:** Accepted
+**Status:** Superseded by ADR-007 for current product architecture; retained as historical local-path rationale
 **Date:** 2024-12-27
 **Decision Makers:** Chief Architect
 

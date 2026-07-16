@@ -42,7 +42,7 @@ const faqItems: FAQItem[] = [
   {
     question: 'Is my data secure?',
     answer:
-      'Yes, completely. Projection Finder runs 100% in your browser using client-side JavaScript. Your files are never uploaded to any server. All processing happens locally on your device, making it safe for sensitive or proprietary GIS data.',
+      'Detection and current local tools run in your browser by default. Projection Finder does not silently upload files. A native cloud operation, when available, is used only after you explicitly choose it and agree to its stated retention terms.',
   },
   {
     question: 'What file types are supported?',

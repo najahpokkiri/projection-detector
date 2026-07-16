@@ -68,33 +68,17 @@ describe('fileProcessor', () => {
       expect(result.error).toBeUndefined()
     })
 
-    it('accepts files 100MB-2GB in lightweight mode', () => {
-      // Create a mock file with size > 100MB but < 2GB
+    it('rejects files above the temporary unbenchmarked browser safety cap', () => {
       const file = {
         name: 'test.zip',
-        size: 150 * 1024 * 1024, // 150MB
-        type: 'application/zip',
-      } as File
-
-      const result = validateFileSize(file)
-      expect(result.valid).toBe(true)
-      expect(result.lightweight).toBe(true)
-      expect(result.warning).toContain('Large file')
-      expect(result.warning).toContain('lightweight mode')
-    })
-
-    it('rejects files over 2GB', () => {
-      // Create a mock file with size > 2GB
-      const file = {
-        name: 'test.zip',
-        size: 2.5 * 1024 * 1024 * 1024, // 2.5GB
+        size: 150 * 1024 * 1024,
         type: 'application/zip',
       } as File
 
       const result = validateFileSize(file)
       expect(result.valid).toBe(false)
       expect(result.error).toContain('File too large')
-      expect(result.error).toContain('2GB')
+      expect(result.error).toContain('100 MB')
     })
   })
 

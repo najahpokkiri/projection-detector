@@ -1,0 +1,20 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [2, 2],
+  "crs": null,
+  "geotransform": null,
+  "bands": [
+    {
+      "index": 1,
+      "dataType": "Byte",
+      "colorInterpretation": "Gray",
+      "nodata": null,
+      "statistics": { "min": 0, "max": 255, "mean": 127.5 }
+    }
+  ],
+  "overviews": [],
+  "compression": "NONE",
+  "tiled": false,
+  "expectedOutcome": "inspect-only; deny-reproject-until-explicit-CRS"
+}

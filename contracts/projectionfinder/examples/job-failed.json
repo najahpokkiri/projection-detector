@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "id": "33333333-3333-4333-8333-333333333331",
+  "state": "FAILED",
+  "revision": 7,
+  "attempt": 1,
+  "createdAt": "2026-07-15T11:00:00Z",
+  "updatedAt": "2026-07-15T11:00:03Z",
+  "progress": { "version": "1.0", "revision": 7, "stage": "validate", "percent": 90, "messageCode": "validation.failed", "occurredAt": "2026-07-15T11:00:03Z", "retrying": false, "cancellable": false, "attempt": 1 },
+  "operationSummary": ["reproject"],
+  "artifacts": [],
+  "cancellable": false,
+  "retryable": true,
+  "expiresAt": "2026-07-16T11:00:03Z",
+  "error": { "version": "1.0", "code": "GRID_UNAVAILABLE", "stage": "validate", "retryable": true, "userAction": "retry", "correlationId": "33333333-3333-4333-8333-333333333339", "message": "A required transformation grid was unavailable; no output was published." },
+  "receiptId": null
+}

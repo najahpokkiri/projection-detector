@@ -1,0 +1,21 @@
+{
+  "fixtureType": "projectionfinder-raster-metadata-descriptor",
+  "formatClaim": "GeoTIFF metadata shape only; not a TIFF binary",
+  "dimensions": [6, 6],
+  "crs": "EPSG:32633",
+  "geotransform": [291000, 4641000, 30, 0, 0, -30],
+  "bands": [
+    {
+      "index": 1,
+      "dataType": "Byte",
+      "colorInterpretation": "Palette",
+      "nodata": 0,
+      "statistics": { "min": 1, "max": 5, "mean": 2.75 }
+    }
+  ],
+  "semanticClass": "categorical-landcover",
+  "overviews": [2],
+  "compression": "DEFLATE",
+  "tiled": true,
+  "expectedLossyEligibility": "deny-categorical"
+}

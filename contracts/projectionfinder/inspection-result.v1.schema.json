@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectionfinder.com/contracts/inspection-result.v1.schema.json",
+  "title": "ProjectionFinder inspection result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "jobId", "input", "driver", "crs", "extent", "warnings", "recommendedRuntime"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "jobId": { "type": "string", "format": "uuid" },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifactId", "mimeType", "bytes", "sha256"],
+      "properties": {
+        "artifactId": { "type": "string", "format": "uuid" },
+        "mimeType": { "type": "string" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "driver": { "type": "string", "maxLength": 64 },
+    "container": { "type": "string", "maxLength": 64 },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "featureCount", "geometryTypes", "valid"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 256 },
+          "featureCount": { "type": ["integer", "null"], "minimum": 0 },
+          "geometryTypes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "valid": { "type": ["boolean", "null"] }
+        }
+      }
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "dataType"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 1 },
+          "dataType": { "type": "string" },
+          "nodata": { "type": ["number", "null"] },
+          "colorInterpretation": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "crs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "confidence", "axisOrder", "evidence", "candidates", "requiresConfirmation"],
+      "properties": {
+        "status": { "enum": ["known", "candidate", "ambiguous", "unknown", "invalid"] },
+        "authority": { "type": ["string", "null"], "pattern": "^[A-Z0-9_]+:[A-Za-z0-9._-]+$" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "axisOrder": { "enum": ["xy", "yx", "unknown"] },
+        "evidence": { "type": "array", "items": { "type": "string", "maxLength": 500 } },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["authority", "score", "evidence"],
+            "properties": {
+              "authority": { "type": "string" },
+              "score": { "type": "number", "minimum": 0, "maximum": 1 },
+              "evidence": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "requiresConfirmation": { "type": "boolean" }
+      }
+    },
+    "extent": {
+      "type": ["array", "null"],
+      "prefixItems": [
+        { "type": "number" }, { "type": "number" }, { "type": "number" }, { "type": "number" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "warnings": { "type": "array", "items": { "type": "string", "maxLength": 500 } },
+    "recommendedRuntime": { "enum": ["local", "server", "unsupported"] }
+  }
+}

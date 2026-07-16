@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { trackEvent, fileSizeBucket, fileTypeFromFile, track } from './tracking'
+import { trackEvent, fileSizeBucket, fileTypeFromFile, track, type EventProps } from './tracking'
 
 // Mock fetch
 const mockFetch = vi.fn()
@@ -39,11 +39,15 @@ describe('tracking', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         keepalive: true,
+        credentials: 'include',
       })
     )
     const body = JSON.parse(mockFetch.mock.calls[0][1].body)
     expect(body.event).toBe('tool_view')
     expect(body.session_id).toBe('test-uuid-1234')
+    expect(body.schema_version).toBe('3')
+    expect(body.correlation_id).toBe('test-uuid-1234')
+    expect(body.synthetic).toBe(false)
   })
 
   it('trackEvent includes optional props', () => {
@@ -82,6 +86,35 @@ describe('tracking', () => {
       expect.any(Blob)
     )
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('falls back exactly once when sendBeacon rejects the event', () => {
+    const sendBeacon = vi.fn(() => false)
+    Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true })
+
+    trackEvent('tool_view', { correlation_id: 'synthetic-pf-001', synthetic: true })
+
+    expect(sendBeacon).toHaveBeenCalledTimes(1)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body)
+    expect(body.correlation_id).toBe('synthetic-pf-001')
+    expect(body.synthetic).toBe(true)
+  })
+
+  it('does not serialize unrecognised properties into a telemetry payload', () => {
+    const unsafeProps = {
+      correlation_id: 'safe-correlation-id',
+      // Runtime callers cannot smuggle raw analytics fields through the typed API.
+      email: 'person@example.com',
+      geometry: 'POINT (1 2)',
+      filename: 'secret.geojson',
+    } as EventProps
+    trackEvent('tool_view', unsafeProps)
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body)
+    expect(body).not.toHaveProperty('email')
+    expect(body).not.toHaveProperty('geometry')
+    expect(body).not.toHaveProperty('filename')
   })
 
   it('fileSizeBucket returns correct buckets', () => {

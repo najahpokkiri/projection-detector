@@ -1,0 +1,8 @@
+{
+  "type": "FeatureCollection",
+  "name": "pf005_unknown_crs",
+  "crs": { "type": "name", "properties": { "name": "EPSG:999999" } },
+  "features": [
+    { "type": "Feature", "properties": { "case": "unknown-crs" }, "geometry": { "type": "Point", "coordinates": [1, 2] } }
+  ]
+}

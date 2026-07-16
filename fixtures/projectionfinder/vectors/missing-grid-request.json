@@ -1,0 +1,10 @@
+{
+  "input": "vectors/wgs84-mixed-unicode.geojson",
+  "sourceCrs": "EPSG:4267",
+  "targetCrs": "EPSG:4326",
+  "axisOrder": "traditional-gis",
+  "requiredGrid": "us_noaa_conus.tif",
+  "gridAvailable": false,
+  "expectedOutcome": "deny",
+  "expectedCode": "PF_CRS_GRID_UNAVAILABLE"
+}
