@@ -22,10 +22,11 @@ const response = (bytes = body, overrides = {}) => new Response(bytes, { status:
 const outputKey = `${input.jobId}/output/attempt-1.geojson`
 const environment = (reply = response(), size = body.byteLength, requestedPlan = plan) => {
   const writes = []
+  const starts = []
   return {
-    writes,
+    writes, starts,
     CONVERSION_PRIVATE: { get: async () => ({ body: new Response(body).body, size }), put: async (key, value, options) => { writes.push({ key, value, options }) } },
-    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async () => {}, fetch: async (request) => { assert.equal(request.url, 'http://projectionfinder-conversion/execute'); assert.equal(request.headers.get('x-pf204-plan'), JSON.stringify(requestedPlan)); assert.equal(request.headers.get('x-pf204-job-id'), input.jobId); return reply } }) },
+    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async (options) => { starts.push(options) }, fetch: async (request) => { assert.equal(request.url, 'http://projectionfinder-conversion/execute'); assert.equal(request.headers.get('x-pf204-plan'), JSON.stringify(requestedPlan)); assert.equal(request.headers.get('x-pf204-job-id'), input.jobId); return reply } }) },
   }
 }
 
@@ -36,6 +37,8 @@ test('PF-204 streams only the canonical input, persists verified output, and ret
   assert.deepEqual(outcome.output, { objectKey: outputKey, byteCount: body.byteLength, sha256, driver: 'GeoJSON', mimeType: 'application/geo+json', gdalVersion: 'GDAL 3.13.1', projVersion: '9.4.0', geosVersion: '3.12.0', durationMs: 1, peakMemoryBytes: 1, peakDiskBytes: 1, inspection: { layers: 1, bands: 0, crsStatus: 'known', axisOrder: 'xy' }, confirmedSourceCrs: 'EPSG:4326', operations: [{ kind: 'convert', representation: ['ogr2ogr', '-f', 'GeoJSON'], options: { driver: 'GeoJSON' }, warnings: [], changes: ['driver conversion executed'] }], grids: [], fidelity: { tier: 'F1', passed: true, metrics: { finite: true, valid: true }, losses: [] } })
   assert.equal(JSON.stringify(outcome).includes('ArrayBuffer'), false)
   assert.ok(Buffer.byteLength(JSON.stringify(outcome)) < 1024)
+  assert.equal(env.starts[0].cancellationOptions.abort instanceof AbortSignal, true)
+  assert.deepEqual({ ...env.starts[0].cancellationOptions, abort: undefined }, { abort: undefined, instanceGetTimeoutMS: 30_000, portReadyTimeoutMS: 45_000, waitInterval: 500 })
   assert.deepEqual(env.writes.map(({ key, value, options }) => ({ key, bytes: value.byteLength, options })), [{ key: outputKey, bytes: body.byteLength, options: { httpMetadata: { contentType: 'application/geo+json' } } }])
 })
 

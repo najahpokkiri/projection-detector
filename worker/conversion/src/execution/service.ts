@@ -11,7 +11,7 @@ type PrivateBucket = {
   get(key: string): Promise<PrivateObject | null>
   put(key: string, value: ArrayBuffer, options: { httpMetadata: { contentType: string } }): Promise<unknown>
 }
-type ContainerStub = { startAndWaitForPorts(): Promise<void>; fetch(request: Request): Promise<Response> }
+type ContainerStub = { startAndWaitForPorts(options?: { cancellationOptions?: { abort?: AbortSignal; instanceGetTimeoutMS?: number; portReadyTimeoutMS?: number; waitInterval?: number } }): Promise<void>; fetch(request: Request): Promise<Response> }
 type ContainerNamespace = { getByName(name: string): ContainerStub }
 export type ExecutionEnvironment = { CONVERSION_PRIVATE: PrivateBucket; CONVERSION_CONTAINER: ContainerNamespace }
 
@@ -110,7 +110,14 @@ export async function executePrivateVectorPlan(env: ExecutionEnvironment, input:
   const timeout = setTimeout(() => controller.abort(), PF204_LIMITS.timeoutMs)
   try {
     const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-control')
-    await container.startAndWaitForPorts()
+    await container.startAndWaitForPorts({
+      cancellationOptions: {
+        abort: controller.signal,
+        instanceGetTimeoutMS: 30_000,
+        portReadyTimeoutMS: 45_000,
+        waitInterval: 500,
+      },
+    })
     const response = await container.fetch(new Request('http://projectionfinder-conversion/execute', {
       method: 'POST', signal: controller.signal,
       headers: {
