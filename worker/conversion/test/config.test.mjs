@@ -17,6 +17,9 @@ test('PF-201 Worker has no public ingress and disabled server flags', () => {
   assert.equal(config.routes, undefined)
   assert.equal(config.vars.PUBLIC_INGRESS_ENABLED, '0')
   assert.equal(config.vars.SERVER_SUBMISSIONS_ENABLED, '0')
+  assert.equal(config.vars.INSPECTION_GEOJSON_ENABLED, '0')
+  assert.equal(config.vars.INSPECTION_SHAPEFILE_ZIP_ENABLED, '0')
+  assert.equal(config.vars.INSPECTION_GEOTIFF_ENABLED, '0')
 })
 
 test('PF-201 config binds only the named product resources', () => {

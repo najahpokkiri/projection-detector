@@ -111,6 +111,24 @@ test('PF-202 enforces one owner capability, expiry, and exact create/transition 
   assert.equal(await repository.getOwnedJob(first.id, hash('b'), '2026-07-19T00:00:00.000Z'), null)
 })
 
+test('PF-202 PF-203 authority read returns only one current, live, canonical input artifact', async () => {
+  const db = new SQLiteD1(); const repository = new ConversionJobRepository(db); const jobId = '11111111-1111-1111-1111-111111111111'
+  await create(repository)
+  await repository.transition(transition())
+  await repository.transition(transition({ id: '44444444-4444-4444-4444-444444444444', expectedRevision: 1, from: 'UPLOADING', to: 'READY', transitionKeyHash: hash('4'), requestHash: hash('4'), occurredAt: '2026-07-16T00:02:00.000Z' }))
+  const insert = db.sqlite.prepare(`INSERT INTO conversion_artifacts (id,job_id,attempt_no,role,object_key,mime_type,byte_count,sha256,driver,access_purpose,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+  insert.run('55555555-5555-5555-5555-555555555555', jobId, 1, 'input', `${jobId}/input/upload`, 'application/geo+json', 2, hash('a'), 'GeoJSON', 'upload', '2026-07-19T00:00:00.000Z', '2026-07-16T00:02:00.000Z')
+  assert.deepEqual(await repository.loadCurrentInspectionInput(jobId, hash('b'), '2026-07-16T00:03:00.000Z'), { jobId, artifactId: '55555555-5555-5555-5555-555555555555', objectKey: `${jobId}/input/upload`, mimeType: 'application/geo+json', bytes: 2, sha256: hash('a') })
+  assert.equal(await repository.loadCurrentInspectionInput(jobId, hash('c'), '2026-07-16T00:03:00.000Z'), null)
+  db.sqlite.prepare(`UPDATE conversion_artifacts SET expires_at = ? WHERE job_id = ?`).run('2026-07-16T00:02:00.000Z', jobId)
+  assert.equal(await repository.loadCurrentInspectionInput(jobId, hash('b'), '2026-07-16T00:03:00.000Z'), null)
+  db.sqlite.prepare(`UPDATE conversion_artifacts SET expires_at = ? WHERE job_id = ?`).run('2026-07-19T00:00:00.000Z', jobId)
+  db.sqlite.prepare(`UPDATE conversion_artifacts SET role = 'sidecar', object_key = ? WHERE job_id = ?`).run(`${jobId}/preview/not-input`, jobId)
+  assert.equal(await repository.loadCurrentInspectionInput(jobId, hash('b'), '2026-07-16T00:03:00.000Z'), null)
+  db.sqlite.prepare(`UPDATE conversion_jobs SET expires_at = ? WHERE id = ?`).run('2026-07-16T00:02:00.000Z', jobId)
+  assert.equal(await repository.loadCurrentInspectionInput(jobId, hash('b'), '2026-07-16T00:03:00.000Z'), null)
+})
+
 test('PF-202 rejects illegal and concurrent stale compare-and-swap transitions', async () => {
   const repository = new ConversionJobRepository(new SQLiteD1())
   await create(repository)

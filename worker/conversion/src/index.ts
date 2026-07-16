@@ -1,6 +1,9 @@
 import { Container } from '@cloudflare/containers'
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
 
+export { inspectPrivateArtifact, inspectionCapabilities } from './inspection/service'
+export type { InspectionInput, InspectionOutcome, InspectionRequest, InspectionResult } from './inspection/protocol'
+
 type Pf201Smoke = {
   kind: 'pf201-smoke'
   correlation_id: string
@@ -22,6 +25,9 @@ interface Env {
   PUBLIC_INGRESS_ENABLED: '0'
   SERVER_SUBMISSIONS_ENABLED: '0'
   SMOKE_PROTOCOL_VERSION: string
+  INSPECTION_GEOJSON_ENABLED: '0' | '1'
+  INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'
+  INSPECTION_GEOTIFF_ENABLED: '0' | '1'
 }
 
 const smokeCorrelation = /^pf201-[a-z0-9-]{8,80}$/
