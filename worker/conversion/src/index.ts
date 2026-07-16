@@ -160,7 +160,21 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     const leased = { actor: 'workflow' as const, executionLeaseOwnerHash: input.leaseOwnerHash, executionLeaseTokenHash: input.leaseTokenHash, executionLeaseRevision: leaseRevision }
     await step.do('pf204-transition-running', async () => repository.transition({ id: input.transitions.running.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision, attemptNo, from: 'QUEUED', to: 'RUNNING', transitionKeyHash: input.transitions.running.transitionKeyHash, requestHash: input.transitions.running.requestHash, occurredAt: now(), ...leased }))
     const outputKey = pf204OutputKey(input.jobId, attemptNo, canonical.mimeType, input.plan)
-    const outcome = await step.do('pf204-execute-and-persist-verified-output', { retries: { limit: 1, delay: '1 second', backoff: 'constant' } }, async () => executePrivateVectorPlan(this.env, canonical, attemptNo, input.plan, outputKey))
+    const outcome = await step.do('pf204-execute-and-persist-verified-output', { retries: { limit: 1, delay: '1 second', backoff: 'constant' } }, async () => executePrivateVectorPlan(this.env, canonical, attemptNo, input.plan, outputKey), {
+      rollback: async ({ output }) => {
+        if (!output || !output.ok) return
+        await this.env.CONVERSION_PRIVATE.delete(output.output.objectKey)
+        await repository.removeOutputArtifactWithCleanup({
+          id: input.artifact.id,
+          jobId: input.jobId,
+          capabilityHash: input.capabilityHash,
+          attemptNo,
+          objectKey: output.output.objectKey,
+          cleanupId: input.artifact.cleanupId,
+        })
+      },
+      rollbackConfig: { retries: { limit: 2, delay: '1 second', backoff: 'constant' } },
+    })
     if (!outcome.ok) {
       try {
         await step.do('pf204-fail-closed', async () => repository.transition({ id: input.transitions.failed.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'FAILED', transitionKeyHash: input.transitions.failed.transitionKeyHash, requestHash: input.transitions.failed.requestHash, occurredAt: now(), ...leased }))

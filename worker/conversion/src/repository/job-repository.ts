@@ -89,6 +89,15 @@ export type ArtifactWithCleanup = {
   executionLeaseRevision?: number
 }
 
+export type RemoveOutputArtifactWithCleanup = {
+  id: string
+  jobId: string
+  capabilityHash: string
+  attemptNo: number
+  objectKey: string
+  cleanupId: string
+}
+
 export type CleanupClaim = { id: string; claim_revision: number; job_id: string; artifact_id: string | null; due_at: string }
 export type CurrentInspectionInput = {
   jobId: string; artifactId: string; objectKey: string; mimeType: string; bytes: number; sha256: string
@@ -440,6 +449,48 @@ export class ConversionJobRepository {
     } catch {
       throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
     }
+  }
+
+  /** Removes only the workflow's exact output artifact and its linked cleanup records. */
+  async removeOutputArtifactWithCleanup(input: RemoveOutputArtifactWithCleanup): Promise<boolean> {
+    assertId(input.id); assertId(input.jobId); assertId(input.cleanupId); assertHash(input.capabilityHash)
+    const outputPrefix = `${input.jobId}/output/attempt-${input.attemptNo}.`
+    const extension = input.objectKey.slice(outputPrefix.length)
+    if (!Number.isSafeInteger(input.attemptNo) || input.attemptNo < 1 || !input.objectKey.startsWith(outputPrefix) || !['geojson', 'gpkg', 'zip'].includes(extension)) {
+      throw new RepositoryConflict('PF202_INVALID_INPUT')
+    }
+    const persisted = await this.statement(
+      `SELECT a.id AS artifactId, o.id AS cleanupId
+       FROM conversion_artifacts a
+       JOIN conversion_jobs j ON j.id = a.job_id
+       LEFT JOIN conversion_cleanup_obligations o ON o.artifact_id = a.id AND o.job_id = a.job_id
+       WHERE a.id = ? AND a.job_id = ? AND j.capability_hash = ? AND a.attempt_no = ?
+         AND a.role = 'output' AND a.object_key = ?
+       LIMIT 1`,
+      input.id, input.jobId, input.capabilityHash, input.attemptNo, input.objectKey,
+    ).first<{ artifactId: string; cleanupId: string | null }>()
+    if (!persisted) return false
+    if (persisted.cleanupId !== null && persisted.cleanupId !== input.cleanupId) {
+      throw new RepositoryConflict('PF202_OWNERSHIP_DENIED')
+    }
+    try {
+      const statements: Statement[] = []
+      if (persisted.cleanupId !== null) {
+        statements.push(
+          this.statement('DELETE FROM conversion_cleanup_claims WHERE obligation_id = ?', input.cleanupId),
+          this.statement('DELETE FROM conversion_cleanup_obligations WHERE id = ? AND job_id = ? AND artifact_id = ?', input.cleanupId, input.jobId, input.id),
+        )
+      }
+      statements.push(this.statement(
+        `DELETE FROM conversion_artifacts
+         WHERE id = ? AND job_id = ? AND attempt_no = ? AND role = 'output' AND object_key = ?`,
+        input.id, input.jobId, input.attemptNo, input.objectKey,
+      ))
+      await this.db.batch(statements)
+    } catch {
+      throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
+    }
+    return true
   }
 
   async claimNextCleanup(ownerHash: string, claimTokenHash: string, now: string, leaseExpiresAt: string): Promise<CleanupClaim | null> {

@@ -11,6 +11,23 @@ const workflowSource = await readFile(new URL('../src/index.ts', import.meta.url
 const domainUrl = `data:text/javascript;base64,${Buffer.from(ts.transpileModule(domain, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`
 const repositoryUrl = `data:text/javascript;base64,${Buffer.from(ts.transpileModule(source.replaceAll("'../domain/pf202'", `'${domainUrl}'`), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`
 const { ConversionJobRepository, RepositoryConflict } = await import(repositoryUrl)
+const transpile = (value) => ts.transpileModule(value, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const protocolSource = await readFile(new URL('../src/execution/protocol.ts', import.meta.url), 'utf8')
+const executionSource = await readFile(new URL('../src/execution/service.ts', import.meta.url), 'utf8')
+const protocolUrl = `data:text/javascript;base64,${Buffer.from(transpile(protocolSource.replace("from '../domain/pf202'", `from '${domainUrl}'`))).toString('base64')}`
+const executionUrl = `data:text/javascript;base64,${Buffer.from(transpile(executionSource.replace("from './protocol'", `from '${protocolUrl}'`))).toString('base64')}`
+const containersUrl = `data:text/javascript;base64,${Buffer.from('export class Container {}').toString('base64')}`
+const workersUrl = `data:text/javascript;base64,${Buffer.from('export class WorkflowEntrypoint { constructor(env) { this.env = env } }').toString('base64')}`
+const workflowModuleUrl = `data:text/javascript;base64,${Buffer.from(transpile(workflowSource
+  .replace("from '@cloudflare/containers'", `from '${containersUrl}'`)
+  .replace("from 'cloudflare:workers'", `from '${workersUrl}'`)
+  .replace("from './execution/protocol'", `from '${protocolUrl}'`)
+  .replace("from './execution/service'", `from '${executionUrl}'`)
+  .replace("from './repository/job-repository'", `from '${repositoryUrl}'`)
+  .replace(/export \{ inspectPrivateArtifact, inspectionCapabilities \} from '.\/inspection\/service'\n/, '')
+  .replace(/export \{ PF204_LIMITS, PF204_PROTOCOL_VERSION, validateExecutionPlan \} from '.\/execution\/protocol'\n/, '')
+  .replace(/export \{ executePrivateVectorPlan \} from '.\/execution\/service'\n/, ''))).toString('base64')}`
+const { ProjectionFinderConversionWorkflow } = await import(workflowModuleUrl)
 const hash = (character) => character.repeat(64)
 const jobId = '11111111-1111-1111-1111-111111111111'; const capabilityHash = hash('b'); const at = '2026-07-16T00:00:00.000Z'
 
@@ -42,6 +59,35 @@ async function leaseAndRun(repository) {
 }
 const output = (workflow) => ({ id: id('a'), jobId, capabilityHash, attemptNo: 1, role: 'output', objectKey: `${jobId}/output/attempt-1.geojson`, mimeType: 'application/geo+json', byteCount: 2, sha256: hash('e'), driver: 'GeoJSON', accessPurpose: 'download', relation: 'pf204:pf-204-v1', expiresAt: '2026-07-19T00:00:00.000Z', createdAt: '2026-07-16T00:07:00.000Z', cleanupId: id('b'), cleanupReason: 'success_retention', cleanupDueAt: '2026-07-19T00:00:00.000Z', ...workflow })
 
+class WorkflowStepStub {
+  constructor(stopAt) { this.stopAt = stopAt }
+  outputs = new Map()
+  rollbacks = new Map()
+  async do(name, configOrCallback, callbackOrRollback, maybeRollback) {
+    if (name === this.stopAt) throw new Error('stop-after-execute')
+    const callback = typeof configOrCallback === 'function' ? configOrCallback : callbackOrRollback
+    const rollback = typeof configOrCallback === 'function' ? callbackOrRollback : maybeRollback
+    const result = await callback({ step: { name, count: 1 }, attempt: 1, config: {} })
+    this.outputs.set(name, result)
+    if (rollback) this.rollbacks.set(name, rollback)
+    return result
+  }
+}
+
+function workflowPayload() {
+  return {
+    kind: 'pf204-vector-execution', jobId, capabilityHash, expectedRevision: 5, expectedLeaseRevision: 0,
+    leaseOwnerHash: hash('1'), leaseTokenHash: hash('2'), plan: { version: 'pf-204-v1', operations: [{ operation: 'convert', driver: 'GeoJSON' }] },
+    artifact: { id: id('a'), cleanupId: id('b'), expiresAt: '2026-07-19T00:00:00.000Z', cleanupDueAt: '2026-07-19T00:00:00.000Z' },
+    transitions: {
+      running: { id: id('9'), transitionKeyHash: hash('9'), requestHash: hash('9') },
+      validating: { id: id('c'), transitionKeyHash: hash('c'), requestHash: hash('c') },
+      succeeded: { id: id('d'), transitionKeyHash: hash('d'), requestHash: hash('d') },
+      failed: { id: id('e'), transitionKeyHash: hash('e'), requestHash: hash('e') },
+    },
+  }
+}
+
 test('PF-204 orchestration uses the canonical current attempt and a replay-safe lease/output artifact', async () => {
   const { db, repository } = await queued()
   assert.deepEqual(await repository.loadCurrentExecutionInput(jobId, capabilityHash, '2026-07-16T00:05:30.000Z'), { jobId, artifactId: id('8'), objectKey: `${jobId}/input/upload`, mimeType: 'application/geo+json', bytes: 1, sha256: hash('a') })
@@ -69,4 +115,42 @@ test('PF-204 retry produces a fresh canonical attempt and cannot use a prior att
   await repository.retry({ id: id('d'), jobId, capabilityHash, expectedRevision: 7, previousAttemptNo: 1, correlationId: id('e'), transitionKeyHash: hash('d'), requestHash: hash('e'), occurredAt: '2026-07-16T00:09:00.000Z' })
   assert.deepEqual(db.sqlite.prepare('SELECT attempt_no, state FROM conversion_job_attempts WHERE job_id = ? ORDER BY attempt_no').all(jobId).map((row) => ({ ...row })), [{ attempt_no: 1, state: 'FAILED' }, { attempt_no: 2, state: 'QUEUED' }])
   assert.equal(await repository.loadCurrentExecutionInput(jobId, capabilityHash, '2026-07-16T00:10:00.000Z'), null)
+})
+
+test('PF-204 workflow rollback deletes only its persisted output, cleanup obligation, and cleanup claims idempotently', async () => {
+  const { db, repository } = await queued()
+  const inputBytes = new Uint8Array([1])
+  const outputBytes = new TextEncoder().encode('{"type":"FeatureCollection","features":[]}')
+  const outputKey = `${jobId}/output/attempt-1.geojson`
+  const deleted = []
+  const objects = new Map([[`${jobId}/input/upload`, { body: new Response(inputBytes).body, size: inputBytes.byteLength }]])
+  const env = {
+    CONVERSION_JOBS: db,
+    CONVERSION_PRIVATE: {
+      get: async (key) => objects.get(key) ?? null,
+      put: async (key, value) => { objects.set(key, { body: new Response(value).body, size: value.byteLength }) },
+      delete: async (key) => { deleted.push(key); objects.delete(key) },
+    },
+    CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async () => {}, fetch: async () => new Response(outputBytes, { headers: { 'content-type': 'application/geo+json', 'x-pf204-output-bytes': String(outputBytes.byteLength), 'x-pf204-output-sha256': 'ed778c73ea51338d6576fb5992b189f2b94d9f3d5e199f46c1af520d6b0b3e6c', 'x-pf204-driver': 'GeoJSON', 'x-pf204-gdal-version': 'GDAL 3.13.1' } }) }) },
+    CONVERSION_SERVICE: {}, CONVERSION_WORKFLOW: {}, PUBLIC_INGRESS_ENABLED: '0', SERVER_SUBMISSIONS_ENABLED: '0', SMOKE_PROTOCOL_VERSION: 'pf201-v1',
+    INSPECTION_GEOJSON_ENABLED: '1', INSPECTION_SHAPEFILE_ZIP_ENABLED: '0', INSPECTION_GEOTIFF_ENABLED: '0', PF204_ASSIGN_CRS_ENABLED: '0', PF204_REPAIR_ENABLED: '0', PF204_REPROJECT_ENABLED: '0', PF204_CONVERT_ENABLED: '1', PF204_PACKAGE_ENABLED: '0',
+  }
+  const step = new WorkflowStepStub('pf204-transition-validating'); const workflow = new ProjectionFinderConversionWorkflow(env)
+  await assert.rejects(workflow.run({ payload: workflowPayload(), timestamp: new Date(), instanceId: 'test', workflowName: 'test' }, step), /stop-after-execute/)
+  objects.set(outputKey, { body: new Response(outputBytes).body, size: outputBytes.byteLength })
+  deleted.length = 0
+  await repository.recordArtifactWithCleanup(output({ actor: 'workflow', executionLeaseOwnerHash: hash('1'), executionLeaseTokenHash: hash('2'), executionLeaseRevision: 1 }))
+  const claim = await repository.claimNextCleanup(hash('3'), hash('4'), '2026-07-20T00:00:00.000Z', '2026-07-20T00:01:00.000Z')
+  assert.equal(claim.id, id('b'))
+  const rollback = step.rollbacks.get('pf204-execute-and-persist-verified-output')
+  assert.ok(rollback)
+  assert.deepEqual(rollback.rollbackConfig, { retries: { limit: 2, delay: '1 second', backoff: 'constant' } })
+  await rollback.rollback({ output: step.outputs.get('pf204-execute-and-persist-verified-output'), error: new Error('terminated'), ctx: {}, stepName: 'pf204-execute-and-persist-verified-output' })
+  await rollback.rollback({ output: step.outputs.get('pf204-execute-and-persist-verified-output'), error: new Error('retry'), ctx: {}, stepName: 'pf204-execute-and-persist-verified-output' })
+  assert.deepEqual(deleted, [outputKey, outputKey])
+  assert.equal(objects.has(outputKey), false)
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE role = 'output'").get().count, 0)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_cleanup_obligations').get().count, 0)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_cleanup_claims').get().count, 0)
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE role = 'input'").get().count, 1)
 })
