@@ -189,3 +189,258 @@ describe('PF-001 telemetry event route', () => {
     expect(store.analytics).toHaveBeenCalledTimes(2)
   })
 })
+
+interface ContractStore {
+  analytics: ReturnType<typeof vi.fn>
+  projectPut: ReturnType<typeof vi.fn>
+  projectGet: ReturnType<typeof vi.fn>
+  aiRun: ReturnType<typeof vi.fn>
+  env: Env
+}
+
+function createContractStore(): ContractStore {
+  const analytics = vi.fn()
+  const projectPut = vi.fn(async () => undefined)
+  const projectGet = vi.fn(async () => null)
+  const aiRun = vi.fn(async () => ({ choices: [{ message: { content: 'CRS explanation.' } }] }))
+  const env = {
+    FEEDBACK: {
+      get: vi.fn(async () => null),
+      put: vi.fn(async () => undefined),
+    },
+    DB: {
+      prepare: vi.fn(() => ({
+        bind: () => ({ run: async () => ({ meta: { changes: 1 } }) }),
+      })),
+    },
+    PROJECTS: { put: projectPut, get: projectGet },
+    AI: { run: aiRun },
+    ANALYTICS: { writeDataPoint: analytics },
+    ALLOWED_ORIGINS: `${productionOrigin},https://www.projectionfinder.com`,
+    DEFAULT_AI_MODEL: '@cf/zai-org/glm-4.7-flash',
+    PROJECT_TTL_SECONDS: '2592000',
+  } as unknown as Env
+
+  return { analytics, projectPut, projectGet, aiRun, env }
+}
+
+describe('PF-200 public API route contracts', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  it('keeps the health status, payload, and credentialed CORS contract', async () => {
+    const store = createContractStore()
+    vi.spyOn(Date, 'now').mockReturnValue(1_721_000_000_000)
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/health', {
+        headers: { origin: productionOrigin },
+      }),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('access-control-allow-origin')).toBe(productionOrigin)
+    expect(response.headers.get('access-control-allow-credentials')).toBe('true')
+    expect(await response.json()).toMatchInlineSnapshot(`
+      {
+        "model": "@cf/zai-org/glm-4.7-flash",
+        "ok": true,
+        "ts": 1721000000000,
+      }
+    `)
+  })
+
+  it('keeps the feedback creation contract and route dispatch', async () => {
+    const store = createContractStore()
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue('feedback-pf-200')
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ rating: 5, category: 'general', message: 'Useful.' }),
+      }),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(201)
+    expect(await response.json()).toMatchInlineSnapshot(`
+      {
+        "id": "feedback-pf-200",
+        "ok": true,
+      }
+    `)
+  })
+
+  it('keeps feedback and event aggregate response contracts', async () => {
+    const store = createContractStore()
+    store.env.DB = {
+      prepare: (sql: string) => ({
+        first: async () => {
+          if (sql.includes('AVG(rating)')) return { avg: 4.5 }
+          if (sql.includes('feedback')) return { count: 8 }
+          return { count: 13 }
+        },
+        all: async () => {
+          if (sql.includes('FROM feedback')) return { results: [{ category: 'general', count: 8 }] }
+          if (sql.includes('file_type')) return { results: [{ file_type: 'geojson', count: 5 }] }
+          if (sql.includes('crs_status')) return { results: [{ crs_status: 'FOUND', count: 9 }] }
+          return { results: [{ event: 'tool_view', count: 13 }] }
+        },
+      }),
+    } as unknown as D1Database
+
+    const feedback = await worker.fetch(
+      new Request('https://api.projectionfinder.com/feedback/stats'),
+      store.env,
+      context()
+    )
+    const events = await worker.fetch(
+      new Request('https://api.projectionfinder.com/events/stats'),
+      store.env,
+      context()
+    )
+
+    expect(feedback.status).toBe(200)
+    expect(await feedback.json()).toMatchInlineSnapshot(`
+      {
+        "avg_rating": 4.5,
+        "by_category": [
+          {
+            "category": "general",
+            "count": 8,
+          },
+        ],
+        "last_7_days": 8,
+        "ok": true,
+        "total": 8,
+      }
+    `)
+    expect(events.status).toBe(200)
+    expect(await events.json()).toMatchInlineSnapshot(`
+      {
+        "by_crs_status": [
+          {
+            "count": 9,
+            "crs_status": "FOUND",
+          },
+        ],
+        "by_event": [
+          {
+            "count": 13,
+            "event": "tool_view",
+          },
+        ],
+        "by_file_type": [
+          {
+            "count": 5,
+            "file_type": "geojson",
+          },
+        ],
+        "last_7_days": 13,
+        "ok": true,
+        "total": 13,
+      }
+    `)
+  })
+
+  it('keeps project create/read and public-read CORS contracts', async () => {
+    const store = createContractStore()
+    const id = '123e4567-e89b-12d3-a456-426614174000'
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(id)
+    const ctx = context()
+
+    const created = await worker.fetch(
+      new Request('https://api.projectionfinder.com/project', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ version: 1, layers: [] }),
+      }),
+      store.env,
+      ctx
+    )
+
+    expect(created.status).toBe(201)
+    expect(await created.json()).toMatchInlineSnapshot(`
+      {
+        "geolibre_url": "https://web.geolibre.app/?url=https%3A%2F%2Fapi.projectionfinder.com%2Fp%2F123e4567-e89b-12d3-a456-426614174000&layout=compact",
+        "id": "123e4567-e89b-12d3-a456-426614174000",
+        "ok": true,
+        "url": "https://api.projectionfinder.com/p/123e4567-e89b-12d3-a456-426614174000",
+      }
+    `)
+    expect(store.projectPut).toHaveBeenCalledWith(
+      `projects/${id}.geolibre.json`,
+      expect.any(ArrayBuffer),
+      expect.objectContaining({ httpMetadata: { contentType: 'application/json' } })
+    )
+
+    store.projectGet.mockResolvedValue({
+      body: '{"version":1,"layers":[]}',
+      httpMetadata: { contentType: 'application/geolibre+json' },
+    })
+    const read = await worker.fetch(
+      new Request(`https://api.projectionfinder.com/p/${id}`, {
+        headers: { origin: 'https://web.geolibre.app' },
+      }),
+      store.env,
+      context()
+    )
+
+    expect(read.status).toBe(200)
+    expect(read.headers.get('access-control-allow-origin')).toBe('*')
+    expect(read.headers.get('cache-control')).toBe('public, max-age=3600')
+    expect(await read.text()).toBe('{"version":1,"layers":[]}')
+  })
+
+  it('keeps AI narration model selection and response contract', async () => {
+    const store = createContractStore()
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/ai/explain', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ context: { status: 'FOUND', epsg: 4326 } }),
+      }),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchInlineSnapshot(`
+      {
+        "explanation": "CRS explanation.",
+        "model": "@cf/zai-org/glm-4.7-flash",
+        "ok": true,
+      }
+    `)
+    expect(store.aiRun).toHaveBeenCalledWith(
+      '@cf/zai-org/glm-4.7-flash',
+      expect.objectContaining({ max_tokens: 1024 })
+    )
+  })
+
+  it('keeps the unknown-route response and status contract', async () => {
+    const store = createContractStore()
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/unknown-route'),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchInlineSnapshot(`
+      {
+        "error": "not_found",
+        "ok": false,
+        "path": "/unknown-route",
+      }
+    `)
+  })
+})

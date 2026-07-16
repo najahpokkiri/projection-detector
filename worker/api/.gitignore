@@ -1,0 +1,2 @@
+# Wrangler/Miniflare local state; never commit runtime cache or namespace data.
+.wrangler/
