@@ -3,7 +3,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloud
 
 export class ProjectionFinderConversionContainer extends Container {
   defaultPort = 8080
-  sleepAfter = '1m'
+  sleepAfter = '10m'
   enableInternet = false
 }
 

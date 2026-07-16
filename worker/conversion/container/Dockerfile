@@ -1,4 +1,5 @@
 FROM ghcr.io/osgeo/gdal:ubuntu-small-3.13.1@sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59
+LABEL org.opencontainers.image.title="ProjectionFinder conversion"
 
 USER root
 RUN apt-get update \

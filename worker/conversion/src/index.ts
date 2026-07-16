@@ -126,7 +126,7 @@ function parseExecution(value: unknown, env: Env): Pf204Execution | null {
 
 export class ProjectionFinderConversionContainer extends Container {
   defaultPort = 8080
-  sleepAfter = '1m'
+  sleepAfter = '10m'
   enableInternet = false
 }
 
