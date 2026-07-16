@@ -46,6 +46,19 @@ test('PF-204 fails closed for cross-job paths, missing output fields, mismatched
   assert.deepEqual(await service.executePrivateVectorPlan(environment(new Response(null, { status: 503 })), input, 1, plan, outputKey), { ok: false, code: 'PF204_CONTAINER_UNAVAILABLE' })
 })
 
+test('PF-302 rejects Container evidence beyond lite-instance memory or staged-disk caps before output persistence', async () => {
+  const memory = environment(response(body, { 'x-pf204-peak-memory-bytes': String(192 * 1024 * 1024 + 1) }))
+  assert.deepEqual(await service.executePrivateVectorPlan(memory, input, 1, plan, outputKey), { ok: false, code: 'PF204_RESOURCE_LIMIT' })
+  assert.equal(memory.writes.length, 0)
+  const disk = environment(response(body, { 'x-pf204-peak-disk-bytes': String(768 * 1024 * 1024 + 1) }))
+  assert.deepEqual(await service.executePrivateVectorPlan(disk, input, 1, plan, outputKey), { ok: false, code: 'PF204_RESOURCE_LIMIT' })
+  assert.equal(disk.writes.length, 0)
+  const containerLimit = environment(new Response(JSON.stringify({ ok: false, code: 'PF204_RESOURCE_LIMIT' }), { status: 429, headers: { 'content-type': 'application/json' } }))
+  assert.deepEqual(await service.executePrivateVectorPlan(containerLimit, input, 1, plan, outputKey), { ok: false, code: 'PF204_RESOURCE_LIMIT' })
+  assert.equal(containerLimit.writes.length, 0)
+  assert.deepEqual(await service.executePrivateVectorPlan(environment(new Response(JSON.stringify({ ok: false, code: 'UNTRUSTED_CODE' }), { status: 400 })), input, 1, plan, outputKey), { ok: false, code: 'PF204_EXECUTION_FAILED' })
+})
+
 test('PF-204 cancels an oversized streamed body before persisting an output', async () => {
   let cancelled = false
   const declared = 96 * 1024 * 1024

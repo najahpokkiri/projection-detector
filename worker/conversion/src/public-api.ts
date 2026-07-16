@@ -23,6 +23,7 @@ export type PublicApiEnv = {
   R2_S3_ENDPOINT: string
   R2_BUCKET_NAME: string
   PF300_PUBLIC_API_ORIGIN: string
+  PF302_SERVER_ENABLED: '0' | '1'
   SERVER_SUBMISSIONS_ENABLED: '0' | '1'
   INSPECTION_GEOJSON_ENABLED: '0' | '1'
   INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'
@@ -47,7 +48,11 @@ async function hash(value: string): Promise<string> { const digest = await crypt
 function safe(status: number, body: unknown, headers: HeadersInit = {}): Response { return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } }) }
 type ErrorStage = 'create' | 'upload' | 'inspect' | 'confirm' | 'queue' | 'execute' | 'validate' | 'finalize' | 'download' | 'cleanup'
 function failure(status: number, code: string, stage: ErrorStage, retryable = false, userAction: 'retry' | 'correct_input' | 'confirm_crs' | 'choose_supported_operation' | 'contact_support' | 'none' = 'none'): Response {
-  return safe(status, { version: '1.0', code, stage, retryable, userAction, correlationId: id() })
+  const correlationId = id()
+  if (/^(?:PF203_(?:ARCHIVE|GDAL|RESOURCE|CAPABILITY)|PF204_(?:CRS|DRIVER|RESOURCE|INVALID_REQUEST))/.test(code)) {
+    console.warn('pf_security_denial', { route: 'conversion_private', stage, code, size_class: 'none', cap: '', correlation_id: correlationId })
+  }
+  return safe(status, { version: '1.0', code, stage, retryable, userAction, correlationId })
 }
 function record(value: unknown): Record<string, unknown> | null { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null }
 function createBody(value: unknown): { bytes: number; sha256: string; contentType: string } | null {
@@ -189,7 +194,7 @@ async function inspection(env: PublicApiEnv, jobId: string, ownerHash: string | 
     await access.repository.transition({ id: id(), jobId, capabilityHash: ownerHash!, expectedRevision: inspecting.revision, attemptNo: inspecting.current_attempt, from: 'INSPECTING', to: 'NEEDS_CONFIRMATION', transitionKeyHash: await hash(id()), requestHash: await hash('inspection-complete'), actor: 'api', occurredAt: iso() })
     return safe(200, result.result)
   } catch {
-    console.error('pf300_inspection_failure', { code: inspectionFailureCode })
+    console.warn('pf_security_denial', { route: 'conversion_inspection', stage: 'inspect', code: inspectionFailureCode, size_class: 'none', cap: '', correlation_id: '' })
     if (inspecting) {
       await access.repository.transition({ id: id(), jobId, capabilityHash: ownerHash!, expectedRevision: inspecting.revision, attemptNo: inspecting.current_attempt, from: 'INSPECTING', to: 'FAILED', transitionKeyHash: await hash(id()), requestHash: await hash('inspection-failed'), actor: 'api', occurredAt: iso() }).catch(() => undefined)
     }
@@ -416,6 +421,7 @@ export async function handlePublicApi(request: Request, env: PublicApiEnv): Prom
   if (request.headers.get('x-projectionfinder-internal-protocol') !== PF300_PROTOCOL_VERSION || request.method !== 'POST') return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } })
   let envelope: Envelope; try { envelope = await request.json() as Envelope } catch { return failure(400, 'INVALID_REQUEST', 'create', false, 'correct_input') }
   if (!envelope || envelope.version !== PF300_PROTOCOL_VERSION || typeof envelope.route !== 'string') return failure(400, 'INVALID_REQUEST', 'create', false, 'correct_input')
+  if (env.PF302_SERVER_ENABLED !== '1' && ['create', 'complete', 'inspection', 'submit', 'retry'].includes(envelope.route)) return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } })
   if (envelope.route === 'create') return create(env, envelope.body)
   const body = record(envelope.body); const jobId = typeof body?.jobId === 'string' ? body.jobId : ''
   if (envelope.route === 'complete') return complete(env, jobId, envelope.ownerHash, body?.request)

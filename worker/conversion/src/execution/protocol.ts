@@ -6,6 +6,10 @@ export const PF204_LIMITS = {
   maxInputBytes: 64 * 1024 * 1024,
   maxOutputBytes: 96 * 1024 * 1024,
   timeoutMs: 90_000,
+  // Lite instances have 256 MiB RAM and 2 GiB disk. Keep child memory below
+  // the instance envelope and leave headroom for the Worker/runtime process.
+  maxPeakMemoryBytes: 192 * 1024 * 1024,
+  maxPeakStagedDiskBytes: 768 * 1024 * 1024,
 } as const
 
 export const VECTOR_DRIVERS = ['GeoJSON', 'GPKG'] as const
@@ -28,6 +32,7 @@ export type Pf204ErrorCode =
   | 'PF204_OPERATION_ORDER'
   | 'PF204_CRS_UNCONFIRMED'
   | 'PF204_CRS_INVALID'
+  | 'PF204_CRS_GRID_UNAVAILABLE'
   | 'PF204_DRIVER_DENIED'
   | 'PF204_RESOURCE_LIMIT'
   | 'PF204_CONTAINER_PROTOCOL'

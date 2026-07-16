@@ -18,6 +18,7 @@ MIME_TO_DRIVER = {"application/geo+json": ("GeoJSON", ".geojson"), "application/
 CODES = {"PF203_INVALID_REQUEST", "PF203_INPUT_TOO_LARGE", "PF203_CAPABILITY_DISABLED", "PF203_OBJECT_KEY_DENIED", "PF203_CONTAINER_UNAVAILABLE", "PF203_CONTAINER_PROTOCOL", "PF203_ARCHIVE_MALFORMED", "PF203_ARCHIVE_UNSAFE_PATH", "PF203_ARCHIVE_LINK", "PF203_ARCHIVE_ENCRYPTED", "PF203_ARCHIVE_NESTED", "PF203_ARCHIVE_EXPANSION_RATIO", "PF203_UNSUPPORTED_INPUT", "PF203_GDAL_REJECTED", "PF203_RESOURCE_LIMIT"}
 PF204_CODES = {"PF204_INVALID_REQUEST", "PF204_CRS_UNCONFIRMED", "PF204_CRS_INVALID", "PF204_CRS_GRID_UNAVAILABLE", "PF204_DRIVER_DENIED", "PF204_RESOURCE_LIMIT", "PF204_EXECUTION_FAILED", "PF204_OUTPUT_INVALID"}
 PF204_PROTOCOL, PF204_MAX_INPUT_BYTES, PF204_MAX_OUTPUT_BYTES, PF204_TIMEOUT_SECONDS = "pf-204-v1", 64 * 1024 * 1024, 96 * 1024 * 1024, 90
+PF204_MAX_PEAK_MEMORY_BYTES, PF204_MAX_PEAK_STAGED_DISK_BYTES = 192 * 1024 * 1024, 768 * 1024 * 1024
 PF204_CRS = re.compile(r"^(?:EPSG:[1-9][0-9]{0,5}|OGC:CRS84)$")
 PF204_TIME = "/usr/bin/time"
 PF204_HEADER_MAX = 4096
@@ -56,10 +57,12 @@ class RuntimeEvidence:
                     total += file_stat.st_size
         except (OSError, ValueError):
             raise ExecutionError("PF204_EXECUTION_FAILED")
+        if total > PF204_MAX_PEAK_STAGED_DISK_BYTES: raise ExecutionError("PF204_RESOURCE_LIMIT")
         self.peak_disk_bytes = total if self.peak_disk_bytes is None else max(self.peak_disk_bytes, total)
 
     def record_memory(self, memory_bytes):
         if not isinstance(memory_bytes, int) or memory_bytes < 0: raise ExecutionError("PF204_EXECUTION_FAILED")
+        if memory_bytes > PF204_MAX_PEAK_MEMORY_BYTES: raise ExecutionError("PF204_RESOURCE_LIMIT")
         self.peak_memory_bytes = memory_bytes if self.peak_memory_bytes is None else max(self.peak_memory_bytes, memory_bytes)
 
     def record_operation(self, kind, argv, options, warnings=None, changes=None):
@@ -140,6 +143,9 @@ def failure(code): return {"ok": False, "code": code if code in CODES else "PF20
 class ExecutionError(Exception):
     def __init__(self, code): super().__init__(code); self.code = code if code in PF204_CODES else "PF204_EXECUTION_FAILED"
 def finite(value): return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+def security_denial(stage, code, cap=""):
+    if code.startswith("PF203_ARCHIVE") or code in {"PF203_GDAL_REJECTED", "PF203_RESOURCE_LIMIT", "PF204_CRS_UNCONFIRMED", "PF204_CRS_INVALID", "PF204_CRS_GRID_UNAVAILABLE", "PF204_DRIVER_DENIED", "PF204_RESOURCE_LIMIT", "PF204_INVALID_REQUEST"}:
+        print(json.dumps({"event":"pf_security_denial", "stage":stage, "code":code, "cap":cap}, ensure_ascii=True, separators=(",", ":")), flush=True)
 def require_uuid(value): return isinstance(value, str) and UUID.fullmatch(value) is not None
 def geos_version():
     """Read the linked GEOS C API version without shelling out to a utility."""
@@ -659,7 +665,7 @@ def pf204_stage(request, metadata, workdir, deadline):
     finally: os.close(fd)
     return path
 def pf204_limits():
-    resource.setrlimit(resource.RLIMIT_CPU, (PF204_TIMEOUT_SECONDS + 2, PF204_TIMEOUT_SECONDS + 2)); resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024)); resource.setrlimit(resource.RLIMIT_FSIZE, (PF204_MAX_OUTPUT_BYTES, PF204_MAX_OUTPUT_BYTES))
+    resource.setrlimit(resource.RLIMIT_CPU, (PF204_TIMEOUT_SECONDS + 2, PF204_TIMEOUT_SECONDS + 2)); resource.setrlimit(resource.RLIMIT_AS, (PF204_MAX_PEAK_MEMORY_BYTES, PF204_MAX_PEAK_MEMORY_BYTES)); resource.setrlimit(resource.RLIMIT_FSIZE, (PF204_MAX_OUTPUT_BYTES, PF204_MAX_OUTPUT_BYTES))
 def pf204_process(argv, deadline, capture=False):
     process, metric_path = None, None
     evidence = PF204_EVIDENCE.get()
@@ -1016,24 +1022,24 @@ class InspectionHandler(BaseHTTPRequestHandler):
             except (OSError, subprocess.SubprocessError): return self.reply(503, {"error":"gdal_unavailable"})
             return self.reply(200, {"correlation_id":correlation_id, "gdal_version":version})
         if self.path == "/execute":
-            if not self.server.execution_slots.acquire(False): return self.reply(429, {"ok": False, "code": "PF204_RESOURCE_LIMIT"}, True)
+            if not self.server.work_slots.acquire(False): security_denial("resource", "PF204_RESOURCE_LIMIT", "container_work"); return self.reply(429, {"ok": False, "code": "PF204_RESOURCE_LIMIT"}, True)
             try:
                 started = time.monotonic(); body, driver, mime_type, evidence = execute(self, pf204_metadata(self.headers), started + PF204_TIMEOUT_SECONDS)
                 return self.reply_bytes(body, driver, mime_type, int((time.monotonic() - started) * 1000), evidence)
-            except ExecutionError as error: return self.reply(400, {"ok": False, "code": error.code}, True)
+            except ExecutionError as error: security_denial("execute", error.code); return self.reply(400, {"ok": False, "code": error.code}, True)
             except (BrokenPipeError, ConnectionError): return None
             except Exception: return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
-            finally: self.server.execution_slots.release()
+            finally: self.server.work_slots.release()
         if self.path != "/inspect": return self.reply(404, {"error":"not_found"}, True)
-        if not self.server.inspection_slots.acquire(False): return self.reply(429, failure("PF203_RESOURCE_LIMIT"), True)
+        if not self.server.work_slots.acquire(False): security_denial("resource", "PF203_RESOURCE_LIMIT", "container_work"); return self.reply(429, failure("PF203_RESOURCE_LIMIT"), True)
         try: return self.reply(200, inspect(self, parse_headers(self.headers), time.monotonic() + REQUEST_TIMEOUT_SECONDS), True)
-        except InspectionError as error: return self.reply(400, failure(error.code), True, error.test_stage)
+        except InspectionError as error: security_denial("inspect", error.code); return self.reply(400, failure(error.code), True, error.test_stage)
         except (BrokenPipeError, ConnectionError): return None
         except Exception: return self.reply(503, failure("PF203_CONTAINER_PROTOCOL"), True)
-        finally: self.server.inspection_slots.release()
+        finally: self.server.work_slots.release()
 class InspectionServer(ThreadingHTTPServer):
     daemon_threads = True
-    def __init__(self, *args): super().__init__(*args); import threading; self.inspection_slots = threading.BoundedSemaphore(1); self.execution_slots = threading.BoundedSemaphore(1)
+    def __init__(self, *args): super().__init__(*args); import threading; self.work_slots = threading.BoundedSemaphore(1)
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--geojson-helper": geojson_helper(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "--pf203-test-gdal" and TEST_MODE and sys.argv[2] in ("delay", "allocate"): test_gdal_helper(sys.argv[2])

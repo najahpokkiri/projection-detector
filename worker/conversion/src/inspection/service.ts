@@ -9,7 +9,22 @@ export type InspectionEnvironment = {
   INSPECTION_GEOJSON_ENABLED: '0' | '1'; INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'; INSPECTION_GEOTIFF_ENABLED: '0' | '1'
 }
 
-let activeInspections = 0
+const MAX_CONTAINER_WORK = 1
+type ContainerWorkState = { active: number }
+const containerWorkState = (() => {
+  const scope = globalThis as typeof globalThis & { __pf302ContainerWork?: ContainerWorkState }
+  return scope.__pf302ContainerWork ??= { active: 0 }
+})()
+
+/** Both inspection and PF-204 execute share the single lite Container slot. */
+export function acquireContainerWork(): (() => void) | null {
+  if (containerWorkState.active >= MAX_CONTAINER_WORK) return null
+  containerWorkState.active += 1
+  let released = false
+  return () => {
+    if (!released) { released = true; containerWorkState.active -= 1 }
+  }
+}
 const timeout = <T>(promise: Promise<T>, milliseconds: number): Promise<T> => Promise.race([promise, new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error('PF203_TIMEOUT')), milliseconds))])
 const singleton = (headers: Headers, name: string): string | null => {
   const value = headers.get(name)
@@ -50,8 +65,8 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
   if (!input) return { ok: false, code: PF203_CODES.INVALID_REQUEST }
   const admission = validateInspectionInput(input, inspectionCapabilities(env))
   if (!admission.ok) return admission
-  if (activeInspections >= PF203_LIMITS.maxConcurrentInspections) return { ok: false, code: PF203_CODES.RESOURCE_LIMIT }
-  activeInspections += 1
+  const release = acquireContainerWork()
+  if (!release) return { ok: false, code: PF203_CODES.RESOURCE_LIMIT }
   let failureStage = 'object'
   try {
     const object = await env.CONVERSION_PRIVATE.get(`${input.jobId}/input/upload`)
@@ -80,7 +95,7 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
   } catch {
     console.error('pf203_container_unavailable', { stage: failureStage })
     return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
-  } finally { activeInspections -= 1 }
+  } finally { release() }
 }
 
 export const PF203_CONTAINER_TIMEOUT_MS = PF203_LIMITS.containerFetchTimeoutMs

@@ -38,6 +38,18 @@
       "id": "2ddf3a331700429799d3a43657edd1a2"
     }
   ],
+  "ratelimits": [
+    {
+      "name": "CONVERSION_CREATE_RATE_LIMIT",
+      "namespace_id": "30201",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "CONVERSION_ACTION_RATE_LIMIT",
+      "namespace_id": "30202",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
   "r2_buckets": [
     {
       "binding": "PROJECTS",
@@ -60,6 +72,7 @@
     "ALLOWED_ORIGINS": "https://projectionfinder.com,https://www.projectionfinder.com,http://localhost:5173,http://localhost:4173",
     "DEFAULT_AI_MODEL": "@cf/zai-org/glm-4.7-flash",
     "PROJECT_TTL_SECONDS": "2592000",
+    "PF302_SERVER_ENABLED": "0",
     "PF300_CREATE_ENABLED": "0",
     "PF300_UPLOAD_COMPLETE_ENABLED": "0",
     "PF300_INSPECTION_ENABLED": "0",

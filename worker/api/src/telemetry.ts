@@ -1,5 +1,10 @@
 import type { Env } from './env'
 
+/** Only structured, non-identifying denial facts may cross a Worker boundary. */
+export function recordSecurityDenial(route: string, stage: string, code: string, sizeClass = 'none', cap = '', correlationId = ''): void {
+  console.warn('pf_security_denial', { route, stage, code, size_class: sizeClass, cap, correlation_id: correlationId })
+}
+
 export function routeName(pathname: string): string {
   if (pathname.startsWith('/p/')) return 'project_get'
   const known: Record<string, string> = {

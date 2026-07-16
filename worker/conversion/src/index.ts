@@ -52,6 +52,7 @@ interface Env extends PublicApiEnv {
   CONVERSION_WORKFLOW: Workflow<Pf201Smoke>
   PUBLIC_INGRESS_ENABLED: '0'
   SERVER_SUBMISSIONS_ENABLED: '0'
+  PF302_SERVER_ENABLED: '0' | '1'
   SMOKE_PROTOCOL_VERSION: string
   INSPECTION_GEOJSON_ENABLED: '0' | '1'
   INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'
@@ -204,6 +205,7 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
   }
 
   private async runPf204(input: Pf204Execution, step: WorkflowStep): Promise<{ job_id: string; status: 'succeeded' }> {
+    if (this.env.PF302_SERVER_ENABLED !== '1') throw new Error('PF302_SERVER_DISABLED')
     const repository = new ConversionJobRepository(this.env.CONVERSION_JOBS)
     const observedAt = now()
     const canonical = await step.do('pf204-load-canonical-input', async () => repository.loadCurrentExecutionInput(input.jobId, input.capabilityHash, observedAt))

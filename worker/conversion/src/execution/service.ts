@@ -15,6 +15,18 @@ type ContainerStub = { startAndWaitForPorts(): Promise<void>; fetch(request: Req
 type ContainerNamespace = { getByName(name: string): ContainerStub }
 export type ExecutionEnvironment = { CONVERSION_PRIVATE: PrivateBucket; CONVERSION_CONTAINER: ContainerNamespace }
 
+type ContainerWorkState = { active: number }
+const containerWorkState = (() => {
+  const scope = globalThis as typeof globalThis & { __pf302ContainerWork?: ContainerWorkState }
+  return scope.__pf302ContainerWork ??= { active: 0 }
+})()
+function acquireContainerWork(): (() => void) | null {
+  if (containerWorkState.active >= 1) return null
+  containerWorkState.active += 1
+  let released = false
+  return () => { if (!released) { released = true; containerWorkState.active -= 1 } }
+}
+
 const hex = (data: ArrayBuffer): string => Array.from(new Uint8Array(data), (value) => value.toString(16).padStart(2, '0')).join('')
 const contentType = /^application\/(?:geo\+json|geopackage\+sqlite3|zip)$/
 const responseHeader = (response: Response, name: string): string | null => response.headers.get(name)
@@ -101,11 +113,29 @@ async function readBoundedBody(body: ReadableStream<Uint8Array>, maximum: number
   return output.buffer
 }
 
+const containerFailureCodes = new Set<Pf204ErrorCode>([
+  'PF204_INVALID_REQUEST', 'PF204_CRS_UNCONFIRMED', 'PF204_CRS_INVALID',
+  'PF204_CRS_GRID_UNAVAILABLE', 'PF204_DRIVER_DENIED', 'PF204_RESOURCE_LIMIT',
+  'PF204_EXECUTION_FAILED', 'PF204_OUTPUT_INVALID',
+])
+async function parseContainerFailure(response: Response): Promise<ExecutionFailure | null> {
+  if (!response.body) return null
+  const bytes = await readBoundedBody(response.body, 512)
+  if (!bytes) return null
+  try {
+    const value = JSON.parse(new TextDecoder().decode(bytes)) as unknown
+    if (!exact(value, ['ok', 'code']) || value.ok !== false || typeof value.code !== 'string' || !containerFailureCodes.has(value.code as Pf204ErrorCode)) return null
+    return { ok: false, code: value.code as Pf204ErrorCode }
+  } catch { return null }
+}
+
 /** Streams only the PF-202 canonical object to the private Container endpoint. */
 export async function executePrivateVectorPlan(env: ExecutionEnvironment, input: CanonicalInput, attemptNo: number, plan: ExecutionPlan, outputKey: string): Promise<ExecutionOutcome> {
   if (!Number.isSafeInteger(attemptNo) || attemptNo < 1 || input.objectKey !== `${input.jobId}/input/upload` || !Number.isSafeInteger(input.bytes) || input.bytes < 1 || input.bytes > PF204_LIMITS.maxInputBytes) return { ok: false, code: 'PF204_INVALID_REQUEST' }
   const object = await env.CONVERSION_PRIVATE.get(input.objectKey)
   if (!object || !object.body || object.size !== input.bytes) return { ok: false, code: 'PF204_INVALID_REQUEST' }
+  const release = acquireContainerWork()
+  if (!release) return { ok: false, code: 'PF204_RESOURCE_LIMIT' }
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), PF204_LIMITS.timeoutMs)
   try {
@@ -124,8 +154,10 @@ export async function executePrivateVectorPlan(env: ExecutionEnvironment, input:
         'x-pf204-plan': JSON.stringify(plan),
       }, body: object.body, duplex: 'half',
     } as RequestInit))
-    if (response.status === 408 || response.status === 429 || response.status >= 500) return { ok: false, code: 'PF204_CONTAINER_UNAVAILABLE' }
-    if (response.status !== 200 || !response.body) return { ok: false, code: 'PF204_EXECUTION_FAILED' }
+    if (response.status === 408 || response.status >= 500) return { ok: false, code: 'PF204_CONTAINER_UNAVAILABLE' }
+    if (response.status === 429) return await parseContainerFailure(response) ?? { ok: false, code: 'PF204_CONTAINER_UNAVAILABLE' }
+    if (response.status !== 200) return await parseContainerFailure(response) ?? { ok: false, code: 'PF204_EXECUTION_FAILED' }
+    if (!response.body) return { ok: false, code: 'PF204_EXECUTION_FAILED' }
     const declaredBytes = responseHeader(response, 'x-pf204-output-bytes')
     const declaredHash = responseHeader(response, 'x-pf204-output-sha256')
     const driver = responseHeader(response, 'x-pf204-driver')
@@ -150,6 +182,11 @@ export async function executePrivateVectorPlan(env: ExecutionEnvironment, input:
       fidelity = parseFidelity(parseEvidenceJson(response, 'x-pf204-fidelity'), plan)
     } catch { return { ok: false, code: 'PF204_CONTAINER_PROTOCOL' } }
     if (!operations || !grids || !fidelity) return { ok: false, code: 'PF204_CONTAINER_PROTOCOL' }
+    if (Number(peakMemoryBytes) > PF204_LIMITS.maxPeakMemoryBytes || Number(peakDiskBytes) > PF204_LIMITS.maxPeakStagedDiskBytes) {
+      console.warn('pf_security_denial', { route: 'conversion_execute', stage: 'resource', code: 'PF204_RESOURCE_LIMIT', size_class: 'bounded', cap: Number(peakMemoryBytes) > PF204_LIMITS.maxPeakMemoryBytes ? 'peak_memory' : 'peak_staged_disk', correlation_id: '' })
+      return { ok: false, code: 'PF204_RESOURCE_LIMIT'
+      }
+    }
     const bytes = await readBoundedBody(response.body, PF204_LIMITS.maxOutputBytes)
     if (!bytes || bytes.byteLength !== Number(declaredBytes) || bytes.byteLength < 1) return { ok: false, code: 'PF204_OUTPUT_INVALID' }
     const calculated = hex(await crypto.subtle.digest('SHA-256', bytes))
@@ -158,5 +195,5 @@ export async function executePrivateVectorPlan(env: ExecutionEnvironment, input:
     return { ok: true, output: { objectKey: outputKey, byteCount: bytes.byteLength, sha256: calculated, driver, mimeType, gdalVersion, projVersion, geosVersion, durationMs: Number(durationMs), peakMemoryBytes: Number(peakMemoryBytes), peakDiskBytes: Number(peakDiskBytes), inspection: { layers: Number(layers), bands: Number(bands), crsStatus: crsStatus as ContainerOutput['inspection']['crsStatus'], axisOrder: axisOrder as ContainerOutput['inspection']['axisOrder'] }, confirmedSourceCrs: confirmedSourceCrsHeader === 'null' ? null : confirmedSourceCrsHeader, operations, grids, fidelity } }
   } catch (error) {
     return { ok: false, code: error instanceof DOMException && error.name === 'AbortError' ? 'PF204_CONTAINER_UNAVAILABLE' : 'PF204_CONTAINER_UNAVAILABLE' }
-  } finally { clearTimeout(timeout) }
+  } finally { clearTimeout(timeout); release() }
 }

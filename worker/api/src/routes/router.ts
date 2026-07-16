@@ -5,7 +5,8 @@ import { handleGetProject, handleProject } from '../domains/projects'
 import { handleConversion, handleDownloadConsume } from '../domains/conversions'
 import type { Env } from '../env'
 import { allowedOrigin, handlePreflight, isPublicProjectRead, json } from '../http'
-import { checkRate, rateLimitFor } from '../security'
+import { checkConversionRate, checkRate, rateLimitFor } from '../security'
+import { recordSecurityDenial, routeName } from '../telemetry'
 
 export async function dispatch(
   request: Request,
@@ -32,6 +33,15 @@ export async function dispatch(
         env,
         request
       )
+    }
+  }
+
+  if (url.pathname.startsWith('/v1/conversions') || url.pathname.startsWith('/v1/downloads/')) {
+    const rate = await checkConversionRate(env, request, url.pathname, method)
+    if (rate && !rate.allowed) {
+      const correlationId = crypto.randomUUID()
+      recordSecurityDenial(routeName(url.pathname), 'rate', 'PF302_RATE_LIMITED', 'none', rate.kind, correlationId)
+      return json({ version: '1.0', code: 'PF302_RATE_LIMITED', stage: 'create', retryable: true, userAction: 'retry', correlationId }, 429, env, request, { 'cache-control': 'no-store', 'retry-after': '60' })
     }
   }
 
