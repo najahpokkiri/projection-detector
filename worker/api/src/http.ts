@@ -6,7 +6,7 @@ export function handlePreflight(request: Request, env: Env): Response {
   const origin = request.headers.get('origin') || ''
   const headers: Record<string, string> = {
     'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type',
+    'access-control-allow-headers': 'content-type, authorization, idempotency-key, if-none-match',
     'access-control-max-age': '86400',
     vary: 'origin',
   }

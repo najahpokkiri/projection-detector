@@ -4,6 +4,8 @@ const FEEDBACK_RATE_LIMIT = 10 // per hour per IP
 const PROJECT_RATE_LIMIT = 30 // per hour per IP
 const AI_RATE_LIMIT = 60 // per hour per IP
 const EVENTS_RATE_LIMIT = 120 // per hour per IP
+const CONVERSION_CREATE_RATE_LIMIT = 10 // per hour per IP
+const CONVERSION_ACTION_RATE_LIMIT = 120 // per hour per IP
 
 export function normalizeCorrelationId(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -16,6 +18,8 @@ export function rateLimitFor(pathname: string): { window: number; max: number } 
   if (pathname === '/project') return { window: 3600, max: PROJECT_RATE_LIMIT }
   if (pathname === '/ai/explain') return { window: 3600, max: AI_RATE_LIMIT }
   if (pathname === '/events') return { window: 3600, max: EVENTS_RATE_LIMIT }
+  if (pathname === '/v1/conversions') return { window: 3600, max: CONVERSION_CREATE_RATE_LIMIT }
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/(?:upload-complete|submit|downloads\/[a-f0-9-]+)$/i.test(pathname)) return { window: 3600, max: CONVERSION_ACTION_RATE_LIMIT }
   return null
 }
 

@@ -10,6 +10,18 @@ paths:
     post:
       operationId: createConversion
       summary: Create a job and one-purpose upload authorization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bytes, sha256, contentType]
+              properties:
+                bytes: { type: integer, minimum: 1, maximum: 16777216 }
+                sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+                contentType: { enum: [application/geo+json, application/zip, image/tiff, image/geotiff] }
       responses:
         "201":
           description: Job created.
@@ -25,7 +37,7 @@ paths:
                   upload:
                     type: object
                     additionalProperties: false
-                    required: [url, method, expiresAt, expected]
+                    required: [url, method, expiresAt, expected, headers]
                     properties:
                       url: { type: string, format: uri, writeOnly: true }
                       method: { const: PUT }
@@ -37,6 +49,15 @@ paths:
                           bytes: { type: integer, minimum: 1 }
                           sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
                           contentType: { type: string }
+                      headers:
+                        type: object
+                        additionalProperties: false
+                        required: [content-type, if-none-match, x-amz-content-sha256, x-amz-meta-sha256]
+                        properties:
+                          content-type: { type: string }
+                          if-none-match: { const: "*" }
+                          x-amz-content-sha256: { const: UNSIGNED-PAYLOAD }
+                          x-amz-meta-sha256: { type: string, pattern: "^[a-f0-9]{64}$" }
         default: { $ref: "#/components/responses/Error" }
   /v1/conversions/{id}/upload-complete:
     post:
@@ -158,6 +179,21 @@ paths:
                   url: { type: string, format: uri, writeOnly: true }
                   method: { const: GET }
                   expiresAt: { type: string, format: date-time }
+        default: { $ref: "#/components/responses/Error" }
+  /v1/downloads/{token}:
+    get:
+      operationId: consumeDownload
+      summary: Consume an opaque, one-time, short-lived download capability.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-f0-9]{64}$" }
+      responses:
+        "200":
+          description: Current owned output or receipt stream.
+          headers:
+            Cache-Control: { schema: { const: no-store } }
         default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:

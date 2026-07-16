@@ -1,5 +1,5 @@
 // Generated consumer surface. contracts/projectionfinder is authoritative.
-// contract-sha256: e8477609f0f8bf3edd7a83389813244ee70e4df81ccd27784c2b6bf97657955e
+// contract-sha256: 7e92307a0a79649b1d71628d5414aad07c846d53f6f060e9042247e282ff1c88
 
 export type Runtime = 'local' | 'server'
 export type FidelityTier = 'F0' | 'F1' | 'F2' | 'F3'

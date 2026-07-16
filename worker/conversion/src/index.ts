@@ -5,6 +5,7 @@ import { executePrivateVectorPlan } from './execution/service'
 import { ConversionJobRepository, RepositoryConflict } from './repository/job-repository'
 import { finalizeSucceededAttempt, rollbackFinalization } from './receipt/finalize'
 import { verifyObjectBytes } from './receipt/service'
+import type { PublicApiEnv } from './public-api'
 
 export { inspectPrivateArtifact, inspectionCapabilities } from './inspection/service'
 export type { InspectionInput, InspectionOutcome, InspectionRequest, InspectionResult } from './inspection/protocol'
@@ -43,7 +44,7 @@ type InternalHealth = {
   bindings: readonly ['CONVERSION_JOBS', 'CONVERSION_PRIVATE', 'CONVERSION_CONTAINER']
 }
 
-interface Env {
+interface Env extends PublicApiEnv {
   CONVERSION_JOBS: D1Database
   CONVERSION_PRIVATE: R2Bucket
   CONVERSION_CONTAINER: DurableObjectNamespace<ProjectionFinderConversionContainer>
@@ -265,6 +266,10 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    if (new URL(request.url).pathname === '/internal/pf300') {
+      const { handlePublicApi } = await import('./public-api')
+      return handlePublicApi(request, env)
+    }
     if (request.method === 'GET' && new URL(request.url).pathname === '/internal/health' && request.headers.get('x-projectionfinder-internal-protocol') === env.SMOKE_PROTOCOL_VERSION) {
       return json(200, health(env))
     }

@@ -1,0 +1,21 @@
+{
+  "rules": [
+    {
+      "id": "pf300-browser-upload",
+      "allowed": {
+        "origins": [
+          "https://projectionfinder.com",
+          "https://www.projectionfinder.com"
+        ],
+        "methods": ["PUT"],
+        "headers": [
+          "content-type",
+          "if-none-match",
+          "x-amz-content-sha256",
+          "x-amz-meta-sha256"
+        ]
+      },
+      "maxAgeSeconds": 600
+    }
+  ]
+}

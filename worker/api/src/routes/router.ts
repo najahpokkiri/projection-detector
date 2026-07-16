@@ -2,6 +2,7 @@ import { handleAiExplain } from '../domains/ai'
 import { handleEvent, handleEventStats } from '../domains/events'
 import { handleFeedback, handleFeedbackStats } from '../domains/feedback'
 import { handleGetProject, handleProject } from '../domains/projects'
+import { handleConversion, handleDownloadConsume } from '../domains/conversions'
 import type { Env } from '../env'
 import { allowedOrigin, handlePreflight, isPublicProjectRead, json } from '../http'
 import { checkRate, rateLimitFor } from '../security'
@@ -42,5 +43,7 @@ export async function dispatch(
   if (url.pathname === '/project' && method === 'POST') return handleProject(request, env, ctx)
   if (url.pathname.startsWith('/p/') && method === 'GET') return handleGetProject(request, env, url)
   if (url.pathname === '/ai/explain' && method === 'POST') return handleAiExplain(request, env)
+  if (url.pathname.startsWith('/v1/conversions')) return handleConversion(request, env, url, method)
+  if (url.pathname.startsWith('/v1/downloads/') && method === 'GET') return handleDownloadConsume(request, env, url)
   return json({ ok: false, error: 'not_found', path: url.pathname }, 404, env, request)
 }

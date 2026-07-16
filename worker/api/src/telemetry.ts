@@ -11,6 +11,14 @@ export function routeName(pathname: string): string {
     '/project': 'project_create',
     '/ai/explain': 'ai_explain',
   }
+  if (pathname === '/v1/conversions') return 'conversion_create'
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/upload-complete$/i.test(pathname)) return 'conversion_upload_complete'
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/inspection$/i.test(pathname)) return 'conversion_inspection'
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/submit$/i.test(pathname)) return 'conversion_submit'
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/receipt$/i.test(pathname)) return 'conversion_receipt'
+  if (/^\/v1\/conversions\/[a-f0-9-]+\/downloads\/[a-f0-9-]+$/i.test(pathname)) return 'conversion_download_issue'
+  if (/^\/v1\/conversions\/[a-f0-9-]+$/i.test(pathname)) return 'conversion_status'
+  if (/^\/v1\/downloads\/[a-f0-9]{64}$/i.test(pathname)) return 'conversion_download_consume'
   if (known[pathname]) return known[pathname]
   if (/\.(env|git|php)|wp-|wordpress/i.test(pathname)) return 'scanner_probe'
   return 'not_found'

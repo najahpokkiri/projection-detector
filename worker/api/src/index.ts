@@ -15,10 +15,11 @@ export default {
 
     try {
       response = await dispatch(request, env, ctx, url, method)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'internal_error'
-      console.error('api_error', { route: routeName(url.pathname), method, message: msg })
-      response = json({ ok: false, error: msg }, 500, env, request)
+    } catch {
+      console.error('api_error', { route: routeName(url.pathname), method, code: 'INTERNAL_ERROR' })
+      response = url.pathname.startsWith('/v1/conversions') || url.pathname.startsWith('/v1/downloads/')
+        ? json({ version: '1.0', code: 'INTERNAL_ERROR', stage: 'create', retryable: true, userAction: 'retry', correlationId: crypto.randomUUID() }, 500, env, request, { 'cache-control': 'no-store' })
+        : json({ ok: false, error: 'internal_error' }, 500, env, request)
     }
 
     recordApiRequest(env, request, url.pathname, method, response, performance.now() - startedAt)

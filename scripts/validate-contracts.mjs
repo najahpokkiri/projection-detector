@@ -103,6 +103,7 @@ const requiredPaths = [
   '/v1/conversions/{id}/retry',
   '/v1/conversions/{id}/receipt',
   '/v1/conversions/{id}/downloads/{artifact}',
+  '/v1/downloads/{token}',
 ]
 for (const requiredPath of requiredPaths) {
   if (!openapi.paths?.[requiredPath]) throw new Error(`OpenAPI path missing: ${requiredPath}`)

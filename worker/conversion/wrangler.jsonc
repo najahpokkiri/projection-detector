@@ -22,6 +22,8 @@
     ,"PF204_PACKAGE_ENABLED": "0"
     ,"PF205_FINALIZATION_ENABLED": "0"
     ,"PF205_IMAGE_DIGEST": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    ,"R2_BUCKET_NAME": "projectionfinder-conversion-private"
+    ,"PF300_PUBLIC_API_ORIGIN": "https://api.projectionfinder.com"
   },
   "d1_databases": [
     {
