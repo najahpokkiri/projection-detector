@@ -1,0 +1,294 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PG-01 browser routing thresholds</title>
+<output id="status">ready</output>
+<script type="module">
+  const status = document.querySelector('#status')
+  const textEncoder = new TextEncoder()
+
+  const actualFixtureCases = [
+    ['vector-wgs84-mixed', 'vectors/wgs84-mixed-unicode.geojson', 'parseGeoJSON'],
+    ['vector-utm33n', 'vectors/epsg32633-utm.geojson', 'parseGeoJSON'],
+    ['vector-axis-order', 'vectors/axis-order-ambiguous.geojson', 'parseGeoJSON'],
+    ['vector-antimeridian-polar', 'vectors/antimeridian-polar.geojson', 'parseGeoJSON'],
+    ['vector-invalid-bow-tie', 'vectors/invalid-self-intersection.geojson', 'parseGeoJSON'],
+    ['vector-unknown-crs', 'vectors/unknown-crs.geojson', 'parseGeoJSON'],
+    ['vector-nonfinite', 'vectors/nonfinite-coordinate.geojson', 'parseGeoJSON'],
+    ['vector-mixed-csv', 'vectors/mixed-null-unicode.csv', 'parseCSV'],
+  ]
+
+  const syntheticTargets = [
+    ['synthetic-small-1KiB', 1 * 1024],
+    ['synthetic-medium-64KiB', 64 * 1024],
+    ['synthetic-large-512KiB', 512 * 1024],
+    ['synthetic-xlarge-4MiB', 4 * 1024 * 1024],
+  ]
+
+  function countCoordinates(value) {
+    if (Array.isArray(value)) {
+      if (value.length >= 2 && value.every((item) => typeof item === 'number')) return 1
+      return value.reduce((total, item) => total + countCoordinates(item), 0)
+    }
+    if (!value || typeof value !== 'object') return 0
+    return Object.values(value).reduce((total, item) => total + countCoordinates(item), 0)
+  }
+
+  function makeSyntheticGeoJSON(targetBytes) {
+    let count = Math.max(1, Math.ceil(targetBytes / 180))
+    let features
+    let serialized
+    do {
+      features = Array.from({ length: count }, (_, index) => ({
+        type: 'Feature',
+        id: `synthetic-${index}`,
+        properties: { group: index % 17, stable: true, label: 'PG-01 deterministic control' },
+        geometry: {
+          type: 'Point',
+          coordinates: [-179.8 + (index % 3590) / 10, -80 + (index % 1600) / 10],
+        },
+      }))
+      serialized = JSON.stringify({ type: 'FeatureCollection', features })
+      if (textEncoder.encode(serialized).byteLength < targetBytes) {
+        count = Math.ceil(count * targetBytes / textEncoder.encode(serialized).byteLength) + 1
+      }
+    } while (textEncoder.encode(serialized).byteLength < targetBytes)
+    return {
+      text: serialized,
+      featureCount: features.length,
+      coordinateCount: features.length,
+    }
+  }
+
+  async function loadManifest() {
+    const response = await fetch('/fixtures/projectionfinder/manifest.v1.json', { cache: 'no-store' })
+    if (!response.ok) throw new Error(`manifest fetch failed: ${response.status}`)
+    return await response.json()
+  }
+
+  async function loadActualCase(id, path, operation, manifestById) {
+    const response = await fetch(`/fixtures/projectionfinder/${path}`, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`fixture fetch failed for ${id}: ${response.status}`)
+    const buffer = await response.arrayBuffer()
+    const fixture = manifestById.get(id)
+    return {
+      id,
+      source: 'PF-005 accepted fixture',
+      path,
+      operation,
+      buffer,
+      expected: fixture,
+      synthetic: false,
+    }
+  }
+
+  async function loadSyntheticCase(id, targetBytes) {
+    const generated = makeSyntheticGeoJSON(targetBytes)
+    return {
+      id,
+      source: 'synthetic control (not a PF-005 file)',
+      path: null,
+      operation: 'parseGeoJSON',
+      buffer: textEncoder.encode(generated.text).buffer,
+      expected: {
+        sizeClass: id,
+        invariants: [`${generated.featureCount} Point features`, `${generated.coordinateCount} coordinates`],
+        expectedFeatureCount: generated.featureCount,
+        expectedCoordinateCount: generated.coordinateCount,
+      },
+      synthetic: true,
+    }
+  }
+
+  function expectedFidelity(id, result, expected, synthetic) {
+    if (result.outcome !== 'ok') {
+      return {
+        status: synthetic ? 'fail' : id === 'vector-nonfinite' ? 'pass' : 'not-applicable',
+        reason: result.error ?? 'operation failed',
+      }
+    }
+    const featureCount = result.featureCount
+    const checks = []
+    if (synthetic) {
+      checks.push(featureCount === expected.expectedFeatureCount)
+      checks.push(result.coordinateCount === expected.expectedCoordinateCount)
+    } else if (id === 'vector-wgs84-mixed') {
+      checks.push(featureCount === 3)
+      checks.push(result.coordinateCount === 8)
+    } else if (id === 'vector-utm33n') {
+      checks.push(featureCount === 1)
+      checks.push(result.crsEpsg === 32633 || result.crsStatus === 'GUESSED')
+    } else if (id === 'vector-axis-order') {
+      checks.push(featureCount === 1)
+      checks.push(result.axisOrderWarning === true || result.crsStatus !== 'FOUND')
+    } else if (id === 'vector-antimeridian-polar') {
+      checks.push(featureCount === 2)
+      checks.push(result.coordinateCount === 7)
+    } else if (id === 'vector-invalid-bow-tie') {
+      checks.push(featureCount === 1)
+      // This benchmark exercises inspection only; no transform or MakeValid is run.
+      checks.push(result.operationPolicy === 'inspection-only')
+    } else if (id === 'vector-unknown-crs') {
+      checks.push(featureCount === 1)
+    } else if (id === 'vector-mixed-csv') {
+      checks.push(featureCount === 3)
+      checks.push(result.coordinateCount === 3)
+    }
+    return { status: checks.every(Boolean) ? 'pass' : 'fail', checks }
+  }
+
+  async function measureMemory() {
+    if (typeof performance.measureUserAgentSpecificMemory !== 'function') return null
+    try {
+      const measurement = await Promise.race([
+        performance.measureUserAgentSpecificMemory(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 250)),
+      ])
+      if (!measurement) return null
+      return typeof measurement.bytes === 'number' ? measurement.bytes : null
+    } catch {
+      return null
+    }
+  }
+
+  function frameStats(intervals) {
+    const sorted = [...intervals].sort((a, b) => a - b)
+    const percentile = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] : null
+    return {
+      samples: intervals.length,
+      maxFrameIntervalMs: intervals.length ? Number(Math.max(...intervals).toFixed(3)) : null,
+      p95FrameIntervalMs: percentile(0.95) === null ? null : Number(percentile(0.95).toFixed(3)),
+      framesOver16_7ms: intervals.filter((value) => value > 16.7).length,
+      framesOver50ms: intervals.filter((value) => value > 50).length,
+    }
+  }
+
+  function runWorker(caseData, cancelAfterMs = null) {
+    return new Promise((resolve) => {
+      const worker = new Worker('./worker.js', { type: 'module' })
+      const intervals = []
+      let previousFrame = performance.now()
+      let active = true
+      let cancellationRequested = false
+      let settled = false
+      let cancelTimer = null
+      const started = performance.now()
+      const sampleFrame = (now) => {
+        if (active) {
+          intervals.push(now - previousFrame)
+          previousFrame = now
+          requestAnimationFrame(sampleFrame)
+        }
+      }
+      requestAnimationFrame(sampleFrame)
+      const finish = (payload) => {
+        if (settled) return
+        settled = true
+        active = false
+        if (cancelTimer) clearTimeout(cancelTimer)
+        worker.terminate()
+        resolve({
+          ...payload,
+          elapsedMs: Number((performance.now() - started).toFixed(3)),
+          frame: frameStats(intervals),
+          memoryBytes: null,
+          rssBytes: null,
+          cancellationRequested,
+          workerTerminated: true,
+        })
+      }
+      worker.onerror = (event) => finish({
+        outcome: 'worker-error',
+        error: event.message || 'worker error',
+        workerCrashed: true,
+        outputTransferBytes: 0,
+      })
+      worker.onmessage = ({ data }) => {
+        try {
+          const decoded = JSON.parse(new TextDecoder().decode(data))
+          finish({
+            ...decoded,
+            outputTransferBytes: data.byteLength,
+            workerCrashed: false,
+          })
+        } catch (error) {
+          finish({
+            outcome: 'worker-error',
+            error: `invalid worker response: ${error.message}`,
+            workerCrashed: true,
+            outputTransferBytes: data?.byteLength ?? 0,
+          })
+        }
+      }
+      if (cancelAfterMs !== null) {
+        cancelTimer = setTimeout(() => {
+          cancellationRequested = true
+          finish({ outcome: 'cancelled', cancellationMode: 'terminate-worker', workerCrashed: false, outputTransferBytes: 0 })
+        }, cancelAfterMs)
+      }
+      try {
+        worker.postMessage({ operation: caseData.operation, buffer: caseData.buffer }, [caseData.buffer])
+      } catch (error) {
+        finish({ outcome: 'post-error', error: error.message, workerCrashed: false, outputTransferBytes: 0 })
+      }
+    })
+  }
+
+  async function runBenchmark({ repeat = 3 } = {}) {
+    status.textContent = 'running'
+    const manifest = await loadManifest()
+    const manifestById = new Map(manifest.fixtures.map((fixture) => [fixture.id, fixture]))
+    const cases = []
+    for (const [id, path, operation] of actualFixtureCases) cases.push(await loadActualCase(id, path, operation, manifestById))
+    for (const [id, targetBytes] of syntheticTargets) cases.push(await loadSyntheticCase(id, targetBytes))
+    const results = []
+    for (const caseTemplate of cases) {
+      for (let runIndex = 1; runIndex <= repeat; runIndex += 1) {
+        const caseData = { ...caseTemplate, buffer: caseTemplate.buffer.slice(0) }
+        const inputBytes = caseData.buffer.byteLength
+        const measured = await runWorker(caseData)
+        const fidelity = measured.outcome === 'ok'
+          ? expectedFidelity(caseData.id, measured, caseData.expected, caseData.synthetic)
+          : expectedFidelity(caseData.id, measured, caseData.expected, caseData.synthetic)
+        const memoryBytes = await measureMemory()
+        results.push({
+          browser: { userAgent: navigator.userAgent, crossOriginIsolated: window.crossOriginIsolated },
+          id: caseData.id,
+          source: caseData.source,
+          path: caseData.path,
+          operation: caseData.operation,
+          synthetic: caseData.synthetic,
+          inputBytes,
+          expectedInvariants: caseData.expected.invariants,
+          runIndex,
+          ...measured,
+          fidelity,
+          memoryBytes,
+        })
+      }
+    }
+    const cancelTemplate = cases.find((caseData) => caseData.id === 'synthetic-xlarge-4MiB')
+    for (let runIndex = 1; runIndex <= repeat; runIndex += 1) {
+      const caseData = { ...cancelTemplate, buffer: cancelTemplate.buffer.slice(0) }
+      const inputBytes = caseData.buffer.byteLength
+      const measured = await runWorker(caseData, 1)
+      results.push({
+        browser: { userAgent: navigator.userAgent, crossOriginIsolated: window.crossOriginIsolated },
+        id: 'synthetic-xlarge-4MiB-cancel',
+        source: 'synthetic control (not a PF-005 file)',
+        operation: caseData.operation,
+        synthetic: true,
+        inputBytes,
+        expectedInvariants: caseData.expected.invariants,
+        runIndex,
+        ...measured,
+        fidelity: { status: measured.outcome === 'cancelled' ? 'pass' : 'fail', reason: 'hard worker termination at 1 ms' },
+        memoryBytes: await measureMemory(),
+      })
+    }
+    status.textContent = 'complete'
+    return { schemaVersion: 'projectionfinder-pg01-browser-routing/v1', results }
+  }
+
+  window.runBenchmark = runBenchmark
+</script>

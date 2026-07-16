@@ -1,0 +1,16 @@
+{
+  "name": "pf104-browser-gdal-wasm-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node stage-assets.mjs && vite build",
+    "probe": "node probe-package.mjs",
+    "run": "node run.mjs"
+  },
+  "dependencies": {
+    "gdal3.js": "2.8.1"
+  },
+  "devDependencies": {
+    "vite": "7.3.0"
+  }
+}

@@ -1,6 +1,6 @@
 # ADR-005: Hosting and Deployment
 
-**Status:** Accepted
+**Status:** Superseded by ADR-007; retained as historical 2024 hosting rationale
 **Date:** 2024-12-27
 **Decision Makers:** Chief Architect
 

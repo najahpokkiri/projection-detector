@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PF-104 browser worker baseline</title>
+<output id="result">running</output>
+<script type="module">
+  const result = document.querySelector('#result')
+  const count = Number(new URLSearchParams(location.search).get('count') ?? 100_000)
+  const worker = new Worker('./worker.js', { type: 'module' })
+  const frameIntervals = []
+  let previousFrame = performance.now()
+  let active = true
+  const sampleFrame = (now) => {
+    frameIntervals.push(now - previousFrame)
+    previousFrame = now
+    if (active) requestAnimationFrame(sampleFrame)
+  }
+  requestAnimationFrame(sampleFrame)
+  const started = performance.now()
+  worker.onerror = (event) => {
+    active = false
+    result.textContent = JSON.stringify({ mode: 'browser-web-worker', count, error: event.message })
+    document.title = 'PF-104 browser worker baseline complete'
+  }
+  worker.onmessage = ({ data }) => {
+    active = false
+    const elapsedMs = performance.now() - started
+    const resultPayload = {
+      mode: 'browser-web-worker',
+      count,
+      elapsedMs: Number(elapsedMs.toFixed(3)),
+      workerComputeMs: data.workerComputeMs,
+      maxRoundTripErrorDegrees: data.maxRoundTripErrorDegrees,
+      maxFrameIntervalMs: Number(Math.max(...frameIntervals).toFixed(3)),
+      frameSamples: frameIntervals.length,
+      transferBytes: data.transferBytes,
+      crossOriginIsolated: crossOriginIsolated,
+      memoryApiAvailable: typeof performance.measureUserAgentSpecificMemory === 'function',
+      rssBytes: null,
+      rssNote: 'Browser RSS is not exposed by the standard performance API in this run.',
+    }
+    result.textContent = JSON.stringify(resultPayload)
+    document.title = 'PF-104 browser worker baseline complete'
+  }
+  worker.postMessage({ count })
+</script>

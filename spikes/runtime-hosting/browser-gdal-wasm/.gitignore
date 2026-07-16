@@ -1,0 +1,4 @@
+node_modules/
+dist/
+public/gdal/
+last-result.json

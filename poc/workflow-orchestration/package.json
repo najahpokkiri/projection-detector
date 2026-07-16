@@ -1,0 +1,16 @@
+{
+  "name": "projectionfinder-poc-pf103-workflow-orchestration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/invariants.test.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "dry-run": "wrangler deploy --dry-run -c wrangler.jsonc",
+    "live-proof": "/usr/local/bin/with-cloudflare node live-proof.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260708.1",
+    "typescript": "5.9.2",
+    "wrangler": "4.110.0"
+  }
+}

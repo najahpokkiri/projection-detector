@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-poc-pf103-workflow-orchestration",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-16",
+  "workers_dev": false,
+  "d1_databases": [
+    {
+      "binding": "PF102_DB",
+      "database_name": "projectionfinder-poc-pf102-jobs",
+      "database_id": "96ec3750-562e-4d14-9fe1-119c8f843119"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PF102_BUCKET",
+      "bucket_name": "projectionfinder-poc-pf102-private"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GDAL_POC",
+        "class_name": "GdalPocContainer",
+        "script_name": "projectionfinder-poc-pf101-orchestrator"
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "name": "projectionfinder-poc-pf103-workflow",
+      "binding": "PF103_WORKFLOW",
+      "class_name": "Pf103Workflow"
+    }
+  ]
+}

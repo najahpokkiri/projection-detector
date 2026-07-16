@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-web-pf104-spike",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-16",
+  "assets": {
+    "directory": "../../../dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  }
+}

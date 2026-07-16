@@ -1,0 +1,17 @@
+{
+  "name": "projectionfinder-poc-pf101-container-service-binding",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/service-binding.test.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "dry-run": "wrangler deploy --dry-run -c orchestrator.wrangler.jsonc && wrangler deploy --dry-run -c gateway.wrangler.jsonc"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "0.3.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260708.1",
+    "wrangler": "4.110.0"
+  }
+}

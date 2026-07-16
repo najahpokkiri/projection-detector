@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.110.0/config-schema.json",
+  "name": "projectionfinder-poc-pf101-gateway",
+  "main": "src/gateway.ts",
+  "compatibility_date": "2026-07-16",
+  "workers_dev": true,
+  "services": [
+    { "binding": "PF101_ORCHESTRATOR", "service": "projectionfinder-poc-pf101-orchestrator" }
+  ]
+}

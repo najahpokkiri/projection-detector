@@ -1,0 +1,80 @@
+#!/bin/sh
+# PF-100's container entrypoint intentionally has no shell escape hatch.  Its
+# arguments are a small, fixed action vocabulary; all GDAL invocations below
+# are literal argv, never command strings built from input.
+set -eu
+
+fail() {
+  printf '%s\n' "$1" >&2
+  exit 64
+}
+
+action="${1:-}"
+case "$action" in
+  identity)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    id -u
+    id -g
+    ;;
+  version)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    gdalinfo --version
+    ;;
+  drivers)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    ogrinfo --formats
+    ;;
+  inspect)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    ogrinfo -ro -so -json /input/source.geojson
+    ;;
+  geojson-to-shapefile)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    rm -rf /work/ga-seed.tmp
+    ogr2ogr -f "ESRI Shapefile" -lco ENCODING=UTF-8 /work/ga-seed.tmp /input/source.geojson
+    mv /work/ga-seed.tmp /work/ga-seed
+    ;;
+  shapefile-to-geojson)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    rm -f /work/ga-roundtrip.geojson.tmp /work/ga-roundtrip.geojson
+    ogr2ogr -f GeoJSON /work/ga-roundtrip.geojson.tmp /vsizip//input/source.zip/ga-seed.shp
+    mv /work/ga-roundtrip.geojson.tmp /work/ga-roundtrip.geojson
+    ;;
+  reproject-to-4326)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    rm -f /work/reprojected.geojson.tmp /work/reprojected.geojson
+    ogr2ogr -f GeoJSON -s_srs EPSG:32633 -t_srs EPSG:4326 -lco RFC7946=YES /work/reprojected.geojson.tmp /input/source.geojson
+    mv /work/reprojected.geojson.tmp /work/reprojected.geojson
+    ;;
+  reproject-to-32633)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    rm -f /work/roundtrip-32633.geojson.tmp /work/roundtrip-32633.geojson
+    ogr2ogr -f GeoJSON -s_srs EPSG:4326 -t_srs EPSG:32633 /work/roundtrip-32633.geojson.tmp /input/source.geojson
+    mv /work/roundtrip-32633.geojson.tmp /work/roundtrip-32633.geojson
+    ;;
+  benchmark-reproject)
+    [ "$#" -eq 2 ] || fail PF100_ARGV_DENIED
+    case "$2" in *[!0-9]*|'') fail PF100_ARGV_DENIED;; esac
+    [ "$2" -ge 1 ] && [ "$2" -le 10000 ] || fail PF100_ARGV_DENIED
+    tmp=/work/benchmark.geojson.tmp
+    out=/work/benchmark.geojson
+    trap 'rm -f "$tmp" "$out"; exit 143' INT TERM
+    rm -f "$tmp" "$out"
+    i=0
+    while [ "$i" -lt "$2" ]; do
+      ogr2ogr -f GeoJSON -s_srs EPSG:32633 -t_srs EPSG:4326 -lco RFC7946=YES "$tmp" /input/source.geojson
+      i=$((i + 1))
+    done
+    mv "$tmp" "$out"
+    ;;
+  network-probe)
+    [ "$#" -eq 1 ] || fail PF100_ARGV_DENIED
+    if GDAL_HTTP_CONNECTTIMEOUT=2 GDAL_HTTP_TIMEOUT=2 gdalinfo /vsicurl/https://example.com/ >/dev/null 2>&1; then
+      fail PF100_NETWORK_UNEXPECTEDLY_AVAILABLE
+    fi
+    printf '%s\n' PF100_NETWORK_DENIED
+    ;;
+  *)
+    fail PF100_ARGV_DENIED
+    ;;
+esac

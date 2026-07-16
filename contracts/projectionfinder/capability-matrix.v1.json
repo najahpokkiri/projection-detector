@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "contract": "projectionfinder-capability-matrix",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "defaultRuntime": "local",
   "cloudOptInRequired": true,
   "fidelityTiers": {
@@ -17,11 +17,11 @@
       "output": null,
       "operations": ["inspect", "detect_crs", "preview"],
       "runtime": "local",
-      "status": "accepted",
+      "status": "gated",
       "fidelity": "F1",
       "limits": { "measured": false },
-      "evidence": ["src/services/parsers/shapefileParser.test.ts"],
-      "caveats": ["A missing or ambiguous CRS requires user confirmation."]
+      "evidence": ["src/services/parsers/shapefileParser.test.ts", "PF-500"],
+      "caveats": ["Current unit behavior exists, but automatic routing remains hidden until PF-500 supplies representative Web Worker size, fidelity, cancellation, and memory evidence."]
     },
     {
       "id": "shapefile.geojson.local",
@@ -55,9 +55,35 @@
       "runtime": "local",
       "status": "accepted",
       "fidelity": "F1",
-      "limits": { "measured": false },
-      "evidence": ["src/services/parsers/geojsonParser.test.ts"],
-      "caveats": ["Legacy GeoJSON CRS metadata is evidence, not certainty."]
+      "limits": {
+        "measured": true,
+        "maxInputBytes": 1048576,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "desktopBrowserP95ElapsedMs": 150,
+        "engines": ["chromium-143", "firefox-144", "webkit-26"]
+      },
+      "evidence": ["src/services/parsers/geojsonParser.test.ts", "docs/status/2026-07-16-pg-01-browser-routing-thresholds.md"],
+      "caveats": ["Legacy GeoJSON CRS metadata is evidence, not certainty. Axis-order ambiguity, non-finite data, invalid requested operations, and inputs above any measured limit are denied automatic local routing."]
+    },
+    {
+      "id": "csv.inspect.local",
+      "input": "csv_coordinates",
+      "output": null,
+      "operations": ["inspect", "detect_crs", "preview"],
+      "runtime": "local",
+      "status": "accepted",
+      "fidelity": "F1",
+      "limits": {
+        "measured": true,
+        "maxInputBytes": 1048576,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "desktopBrowserP95ElapsedMs": 150,
+        "engines": ["chromium-143", "firefox-144", "webkit-26"]
+      },
+      "evidence": ["docs/status/2026-07-16-pg-01-browser-routing-thresholds.md"],
+      "caveats": ["Coordinate columns and source CRS require explicit confirmation. Conversion, transform, and export remain separately gated."]
     },
     {
       "id": "csv.geojson.local",
@@ -77,11 +103,11 @@
       "output": null,
       "operations": ["inspect", "detect_crs", "preview"],
       "runtime": "local",
-      "status": "accepted",
+      "status": "gated",
       "fidelity": "F1",
       "limits": { "measured": false },
-      "evidence": ["src/services/parsers/geotiffParser.test.ts"],
-      "caveats": ["Inspection is not raster conversion or optimization."]
+      "evidence": ["src/services/parsers/geotiffParser.test.ts", "PF-600"],
+      "caveats": ["Inspection is not raster conversion or optimization. Automatic routing remains hidden until representative raster Web Worker evidence is accepted."]
     },
     {
       "id": "geotiff.cog.server",
@@ -125,11 +151,11 @@
       "output": null,
       "operations": ["inspect", "detect_crs"],
       "runtime": "local",
-      "status": "accepted",
+      "status": "gated",
       "fidelity": "F1",
       "limits": { "measured": false },
-      "evidence": ["src/services/parsers/geopackageParser.test.ts"],
-      "caveats": ["Current browser path reads metadata and layer inventory, not feature conversion."]
+      "evidence": ["src/services/parsers/geopackageParser.test.ts", "PF-501"],
+      "caveats": ["Current browser code reads metadata and layer inventory, not feature conversion. Automatic routing remains hidden until a representative browser evidence cell passes."]
     },
     {
       "id": "geopackage.features.server",
