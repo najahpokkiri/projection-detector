@@ -5,6 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "test:pf202": "node --test test/pf202-repository.test.mjs test/pf202-schema.test.mjs && python3 test/pf202-sqlite-check.py",
     "dry-run": "wrangler deploy --dry-run --config wrangler.jsonc"
   },
   "dependencies": {
