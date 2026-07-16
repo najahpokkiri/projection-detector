@@ -15,4 +15,6 @@ export interface Env {
   PF300_STATUS_ENABLED: '0' | '1'
   PF300_RECEIPT_ENABLED: '0' | '1'
   PF300_DOWNLOAD_ENABLED: '0' | '1'
+  PF301_CANCEL_ENABLED: '0' | '1'
+  PF301_RETRY_ENABLED: '0' | '1'
 }

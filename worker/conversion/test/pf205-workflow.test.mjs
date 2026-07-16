@@ -125,7 +125,7 @@ class WorkflowStepStub {
   }
 }
 
-const migration = `${await read('migrations/0001_pf202_job_state_repository.sql')}\n${await read('migrations/0002_pf205_finalization.sql')}`
+const migration = `${await read('migrations/0001_pf202_job_state_repository.sql')}\n${await read('migrations/0002_pf205_finalization.sql')}\n${await read('migrations/0004_pf301_job_lifecycle.sql')}`
 
 function timestamps() {
   const base = Date.now() - 60_000
@@ -285,7 +285,7 @@ test('PF-205 terminal evidence tamper rolls back finalization and output without
   const manifestKey = `${jobId}/receipt/attempt-1.manifest.json`
   const fixture = await queued({ tamperKey: manifestKey, tamperOnGet: 2 })
   await assert.rejects(runFixture(fixture), /PF205_FINALIZATION_CONFLICT|PF205_TERMINAL_EVIDENCE_TAMPERED/)
-  assert.equal(fixture.db.sqlite.prepare('SELECT state FROM conversion_jobs WHERE id = ?').get(jobId).state, 'VALIDATING')
+  assert.equal(fixture.db.sqlite.prepare('SELECT state FROM conversion_jobs WHERE id = ?').get(jobId).state, 'FAILED')
   assert.equal(fixture.db.sqlite.prepare("SELECT COUNT(*) AS count FROM conversion_artifacts WHERE job_id = ? AND role IN ('output', 'manifest', 'receipt')").get(jobId).count, 0)
   assert.deepEqual([...fixture.bucket.objects.keys()], [`${jobId}/input/upload`])
   assert.deepEqual(fixture.bucket.deletes.sort(), [`${jobId}/output/attempt-1.geojson`, `${jobId}/receipt/attempt-1.manifest.json`, `${jobId}/receipt/attempt-1.receipt.json`].sort())

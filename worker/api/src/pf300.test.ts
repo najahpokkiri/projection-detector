@@ -6,7 +6,7 @@ const env = {
   FEEDBACK: { async get() { return null }, async put() {} }, DB: {}, PROJECTS: {}, AI: {}, ANALYTICS: { writeDataPoint() {} },
   CONVERSION_SERVICE: { async fetch(input: RequestInfo | URL, init?: RequestInit) { calls.push(new Request(input, init)); return new Response(JSON.stringify({ version: '1.0', id: crypto.randomUUID() }), { status: 201, headers: { 'content-type': 'application/json' } }) } },
   ALLOWED_ORIGINS: 'https://projectionfinder.com', DEFAULT_AI_MODEL: 'test', PROJECT_TTL_SECONDS: '1',
-  PF300_CREATE_ENABLED: '0', PF300_UPLOAD_COMPLETE_ENABLED: '0', PF300_INSPECTION_ENABLED: '0', PF300_SUBMIT_ENABLED: '0', PF300_STATUS_ENABLED: '0', PF300_RECEIPT_ENABLED: '0', PF300_DOWNLOAD_ENABLED: '0',
+  PF300_CREATE_ENABLED: '0', PF300_UPLOAD_COMPLETE_ENABLED: '0', PF300_INSPECTION_ENABLED: '0', PF300_SUBMIT_ENABLED: '0', PF300_STATUS_ENABLED: '0', PF300_RECEIPT_ENABLED: '0', PF300_DOWNLOAD_ENABLED: '0', PF301_CANCEL_ENABLED: '0', PF301_RETRY_ENABLED: '0',
 } as unknown as Env
 const context = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext
 
@@ -15,6 +15,29 @@ describe('PF-300 public route gates', () => {
     const response = await worker.fetch(new Request('https://api.projectionfinder.com/v1/conversions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ bytes: 1, sha256: 'a'.repeat(64), contentType: 'application/geo+json' }) }), env, context)
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('gates cancellation and retry independently without a private call while disabled', async () => {
+    calls.length = 0
+    const jobId = '123e4567-e89b-42d3-a456-426614174000'
+    for (const suffix of ['cancel', 'retry']) {
+      const response = await worker.fetch(new Request(`https://api.projectionfinder.com/v1/conversions/${jobId}/${suffix}`, { method: 'POST', headers: { authorization: `Bearer ${'a'.repeat(64)}`, 'idempotency-key': 'retry-key-0000001' } }), env, context)
+      expect(response.status).toBe(404)
+    }
+    expect(calls).toHaveLength(0)
+  })
+
+  it('forwards enabled cancel and retry with owner hashes and retry idempotency', async () => {
+    calls.length = 0
+    const jobId = '123e4567-e89b-42d3-a456-426614174000'
+    const enabled = { ...env, PF301_CANCEL_ENABLED: '1' as const, PF301_RETRY_ENABLED: '1' as const }
+    for (const suffix of ['cancel', 'retry']) {
+      const response = await worker.fetch(new Request(`https://api.projectionfinder.com/v1/conversions/${jobId}/${suffix}`, { method: 'POST', headers: { authorization: `Bearer ${'a'.repeat(64)}`, 'idempotency-key': 'retry-key-0000001' } }), enabled as unknown as Env, context)
+      expect(response.status).toBe(201)
+    }
+    const retryEnvelope = await calls[1].json() as { route: string; ownerHash: string; body: { idempotencyKey: string } }
+    expect(retryEnvelope).toMatchObject({ route: 'retry', body: { idempotencyKey: 'retry-key-0000001' } })
+    expect(retryEnvelope.ownerHash).toHaveLength(64)
   })
 
   it('uses the exact credentialed PF-300 preflight header allowlist', async () => {

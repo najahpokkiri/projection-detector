@@ -55,6 +55,22 @@ export type Retry = {
   occurredAt: string
 }
 
+export type QueueWithPlan = Transition & {
+  canonicalPlanJson: string
+  planHash: string
+  operationSummaryJson: string
+}
+
+export type FailureEvidence = {
+  code: string
+  stage: 'create' | 'upload' | 'inspect' | 'confirm' | 'queue' | 'execute' | 'validate' | 'finalize' | 'download' | 'cleanup'
+  retryable: boolean
+  userAction: 'retry' | 'correct_input' | 'confirm_crs' | 'choose_supported_operation' | 'contact_support' | 'none'
+  correlationId: string
+}
+
+export type FailWithEvidence = Omit<Transition, 'to'> & { to: 'FAILED'; evidence: FailureEvidence }
+
 export type ExecutionLease = {
   jobId: string
   capabilityHash: string
@@ -141,6 +157,35 @@ export class ConversionJobRepository {
 
   private statement(sql: string, ...values: unknown[]): Statement {
     return this.db.prepare(sql).bind(...values)
+  }
+
+  private transitionRequirements(input: Transition): { executionLeaseRequired: boolean; requiresActiveCapability: boolean } {
+    assertId(input.id); assertId(input.jobId)
+    assertHash(input.capabilityHash); assertHash(input.transitionKeyHash); assertHash(input.requestHash); assertTimestamp(input.occurredAt)
+    const executionLeaseRequired =
+      (input.from === 'QUEUED' && input.to === 'RUNNING') ||
+      (input.from === 'RUNNING' && (input.to === 'VALIDATING' || input.to === 'FAILED')) ||
+      (input.from === 'VALIDATING' && (input.to === 'SUCCEEDED' || input.to === 'FAILED'))
+    if (executionLeaseRequired) {
+      if (input.actor !== 'workflow') throw new RepositoryConflict('PF202_INVALID_INPUT')
+      if (!input.executionLeaseOwnerHash || !input.executionLeaseTokenHash || input.executionLeaseRevision === undefined) {
+        throw new RepositoryConflict('PF202_INVALID_INPUT')
+      }
+      assertHash(input.executionLeaseOwnerHash); assertHash(input.executionLeaseTokenHash)
+      if (!Number.isInteger(input.executionLeaseRevision) || input.executionLeaseRevision < 1) {
+        throw new RepositoryConflict('PF202_INVALID_INPUT')
+      }
+    } else if (input.actor === 'workflow' || input.executionLeaseOwnerHash || input.executionLeaseTokenHash || input.executionLeaseRevision !== undefined) {
+      throw new RepositoryConflict('PF202_INVALID_INPUT')
+    }
+    return { executionLeaseRequired, requiresActiveCapability: input.actor === 'api' }
+  }
+
+  private validateFailureEvidence(evidence: FailureEvidence): void {
+    if (!/^[A-Z0-9_]{3,64}$/.test(evidence.code) || !['create', 'upload', 'inspect', 'confirm', 'queue', 'execute', 'validate', 'finalize', 'download', 'cleanup'].includes(evidence.stage) || !['retry', 'correct_input', 'confirm_crs', 'choose_supported_operation', 'contact_support', 'none'].includes(evidence.userAction)) {
+      throw new RepositoryConflict('PF202_INVALID_INPUT')
+    }
+    assertId(evidence.correlationId)
   }
 
   async createJob(input: CreateJob): Promise<JobRecord> {
@@ -269,25 +314,7 @@ export class ConversionJobRepository {
   }
 
   async transition(input: Transition): Promise<JobRecord> {
-    assertId(input.id); assertId(input.jobId)
-    assertHash(input.capabilityHash); assertHash(input.transitionKeyHash); assertHash(input.requestHash); assertTimestamp(input.occurredAt)
-    const executionLeaseRequired =
-      (input.from === 'QUEUED' && input.to === 'RUNNING') ||
-      (input.from === 'RUNNING' && (input.to === 'VALIDATING' || input.to === 'FAILED')) ||
-      (input.from === 'VALIDATING' && (input.to === 'SUCCEEDED' || input.to === 'FAILED'))
-    if (executionLeaseRequired) {
-      if (input.actor !== 'workflow') throw new RepositoryConflict('PF202_INVALID_INPUT')
-      if (!input.executionLeaseOwnerHash || !input.executionLeaseTokenHash || input.executionLeaseRevision === undefined) {
-        throw new RepositoryConflict('PF202_INVALID_INPUT')
-      }
-      assertHash(input.executionLeaseOwnerHash); assertHash(input.executionLeaseTokenHash)
-      if (!Number.isInteger(input.executionLeaseRevision) || input.executionLeaseRevision < 1) {
-        throw new RepositoryConflict('PF202_INVALID_INPUT')
-      }
-    } else if (input.actor === 'workflow' || input.executionLeaseOwnerHash || input.executionLeaseTokenHash || input.executionLeaseRevision !== undefined) {
-      throw new RepositoryConflict('PF202_INVALID_INPUT')
-    }
-    const requiresActiveCapability = input.actor === 'api'
+    const { executionLeaseRequired, requiresActiveCapability } = this.transitionRequirements(input)
     const replay = await this.statement(
       `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt,
               j.created_at, t.occurred_at AS updated_at, j.expires_at
@@ -360,6 +387,90 @@ export class ConversionJobRepository {
     return updated
   }
 
+  /** Commits a terminal failure and its safe public evidence at one revision. */
+  async failWithEvidence(input: FailWithEvidence): Promise<JobRecord> {
+    if (input.to !== 'FAILED') throw new RepositoryConflict('PF202_INVALID_INPUT')
+    this.validateFailureEvidence(input.evidence)
+    const { executionLeaseRequired, requiresActiveCapability } = this.transitionRequirements(input)
+    const replay = await this.statement(
+      `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt,
+              j.created_at, t.occurred_at AS updated_at, j.expires_at
+       FROM conversion_job_transitions t JOIN conversion_jobs j ON j.id = t.job_id
+       JOIN conversion_attempt_failures f ON f.job_id = t.job_id AND f.attempt_no = t.attempt_no
+       WHERE t.job_id = ? AND t.transition_key_hash = ? AND t.request_hash = ?
+         AND t.from_state = ? AND t.to_state = 'FAILED' AND t.revision = ? AND t.attempt_no = ? AND t.actor_kind = ?
+         AND t.execution_lease_owner_hash IS ? AND t.execution_lease_token_hash IS ? AND t.execution_lease_revision IS ?
+         AND f.code = ? AND f.stage = ? AND f.retryable = ? AND f.user_action = ? AND f.correlation_id = ?
+         AND (? = 0 OR (j.capability_hash = ? AND j.state != 'EXPIRED' AND j.expires_at > ?))`,
+      input.jobId, input.transitionKeyHash, input.requestHash, input.from, input.expectedRevision + 1, input.attemptNo, input.actor,
+      input.executionLeaseOwnerHash ?? null, input.executionLeaseTokenHash ?? null, input.executionLeaseRevision ?? null,
+      input.evidence.code, input.evidence.stage, input.evidence.retryable ? 1 : 0, input.evidence.userAction, input.evidence.correlationId,
+      requiresActiveCapability ? 1 : 0, input.capabilityHash, input.occurredAt,
+    ).first<JobRecord>()
+    if (replay) return replay
+    try {
+      await this.db.batch([
+        this.statement(
+          `UPDATE conversion_jobs
+           SET previous_state = state, state = 'FAILED', revision = revision + 1, updated_at = ?, terminal_at = ?
+           WHERE id = ? AND capability_hash = ? AND revision = ? AND state = ? AND current_attempt = ?
+             AND (? = 0 OR (state != 'EXPIRED' AND expires_at > ?))
+             AND (? = 0 OR EXISTS (
+               SELECT 1 FROM conversion_job_attempts a WHERE a.job_id = conversion_jobs.id
+                 AND a.attempt_no = conversion_jobs.current_attempt
+                 AND a.lease_owner_hash = ? AND a.lease_token_hash = ? AND a.lease_revision = ?
+                 AND a.lease_expires_at > ?
+             ))`,
+          input.occurredAt, input.occurredAt, input.jobId, input.capabilityHash, input.expectedRevision, input.from, input.attemptNo,
+          requiresActiveCapability ? 1 : 0, input.occurredAt,
+          executionLeaseRequired ? 1 : 0, input.executionLeaseOwnerHash ?? null, input.executionLeaseTokenHash ?? null,
+          input.executionLeaseRevision ?? null, input.occurredAt,
+        ),
+        this.statement(
+          `INSERT INTO conversion_job_transitions (id, job_id, attempt_no, revision, from_state, to_state, transition_key_hash, request_hash, actor_kind, execution_lease_owner_hash, execution_lease_token_hash, execution_lease_revision, occurred_at)
+           VALUES (?, ?, ?, ?, ?, 'FAILED', ?, ?, ?, ?, ?, ?, ?)`,
+          input.id, input.jobId, input.attemptNo, input.expectedRevision + 1, input.from,
+          input.transitionKeyHash, input.requestHash, input.actor,
+          input.executionLeaseOwnerHash ?? null, input.executionLeaseTokenHash ?? null, input.executionLeaseRevision ?? null,
+          input.occurredAt,
+        ),
+        this.statement(
+          `INSERT INTO conversion_attempt_failures (job_id, attempt_no, code, stage, retryable, user_action, correlation_id, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          input.jobId, input.attemptNo, input.evidence.code, input.evidence.stage, input.evidence.retryable ? 1 : 0,
+          input.evidence.userAction, input.evidence.correlationId, input.occurredAt,
+        ),
+      ])
+    } catch {
+      const duplicate = await this.statement(
+        `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt,
+                j.created_at, t.occurred_at AS updated_at, j.expires_at
+         FROM conversion_job_transitions t JOIN conversion_jobs j ON j.id = t.job_id
+         JOIN conversion_attempt_failures f ON f.job_id = t.job_id AND f.attempt_no = t.attempt_no
+         WHERE t.job_id = ? AND t.transition_key_hash = ? AND t.request_hash = ?
+           AND t.from_state = ? AND t.to_state = 'FAILED' AND t.revision = ? AND t.attempt_no = ? AND t.actor_kind = ?
+           AND t.execution_lease_owner_hash IS ? AND t.execution_lease_token_hash IS ? AND t.execution_lease_revision IS ?
+           AND f.code = ? AND f.stage = ? AND f.retryable = ? AND f.user_action = ? AND f.correlation_id = ?
+           AND (? = 0 OR (j.capability_hash = ? AND j.state != 'EXPIRED' AND j.expires_at > ?))`,
+        input.jobId, input.transitionKeyHash, input.requestHash, input.from, input.expectedRevision + 1, input.attemptNo, input.actor,
+        input.executionLeaseOwnerHash ?? null, input.executionLeaseTokenHash ?? null, input.executionLeaseRevision ?? null,
+        input.evidence.code, input.evidence.stage, input.evidence.retryable ? 1 : 0, input.evidence.userAction, input.evidence.correlationId,
+        requiresActiveCapability ? 1 : 0, input.capabilityHash, input.occurredAt,
+      ).first<JobRecord>()
+      if (duplicate) return duplicate
+      throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
+    }
+    const updated = await this.statement(
+      `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt,
+              j.created_at, t.occurred_at AS updated_at, j.expires_at
+       FROM conversion_job_transitions t JOIN conversion_jobs j ON j.id = t.job_id
+       WHERE t.id = ? AND t.job_id = ?`,
+      input.id, input.jobId,
+    ).first<JobRecord>()
+    if (!updated) throw new RepositoryConflict('PF202_OWNERSHIP_DENIED')
+    return updated
+  }
+
   async retry(input: Retry): Promise<JobRecord> {
     assertId(input.id); assertId(input.jobId); assertId(input.correlationId)
     assertHash(input.capabilityHash); assertHash(input.transitionKeyHash); assertHash(input.requestHash); assertTimestamp(input.occurredAt)
@@ -408,6 +519,53 @@ export class ConversionJobRepository {
            AND j.capability_hash = ? AND j.state != 'EXPIRED' AND j.expires_at > ?`,
         input.jobId, input.transitionKeyHash, input.requestHash, input.expectedRevision + 1, nextAttempt,
         input.capabilityHash, input.occurredAt,
+      ).first<JobRecord>()
+      if (duplicate) return duplicate
+      throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
+    }
+    const updated = await this.getOwnedJob(input.jobId, input.capabilityHash, input.occurredAt)
+    if (!updated) throw new RepositoryConflict('PF202_OWNERSHIP_DENIED')
+    return updated
+  }
+
+  /** Atomically records the exact accepted PF-204 plan with its queue transition. */
+  async queueWithPlan(input: QueueWithPlan): Promise<JobRecord> {
+    if (input.from !== 'NEEDS_CONFIRMATION' || input.to !== 'QUEUED' || input.actor !== 'api') throw new RepositoryConflict('PF202_INVALID_INPUT')
+    assertId(input.id); assertId(input.jobId); assertHash(input.capabilityHash); assertHash(input.transitionKeyHash); assertHash(input.requestHash); assertHash(input.planHash); assertTimestamp(input.occurredAt)
+    const replay = await this.statement(
+      `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt, j.created_at, t.occurred_at AS updated_at, j.expires_at
+       FROM conversion_job_transitions t JOIN conversion_jobs j ON j.id = t.job_id JOIN conversion_execution_plans p ON p.job_id = j.id
+       WHERE t.job_id = ? AND t.transition_key_hash = ? AND t.request_hash = ? AND t.from_state = 'NEEDS_CONFIRMATION'
+         AND t.to_state = 'QUEUED' AND t.revision = ? AND t.attempt_no = ? AND t.actor_kind = 'api'
+         AND p.canonical_plan_json = ? AND p.plan_hash = ? AND j.capability_hash = ? AND j.expires_at > ?`,
+      input.jobId, input.transitionKeyHash, input.requestHash, input.expectedRevision + 1, input.attemptNo,
+      input.canonicalPlanJson, input.planHash, input.capabilityHash, input.occurredAt,
+    ).first<JobRecord>()
+    if (replay) return replay
+    try {
+      await this.db.batch([
+        this.statement('INSERT INTO conversion_execution_plans (job_id, canonical_plan_json, plan_hash, accepted_revision, created_at) VALUES (?, ?, ?, ?, ?)', input.jobId, input.canonicalPlanJson, input.planHash, input.expectedRevision + 1, input.occurredAt),
+        this.statement('UPDATE conversion_upload_expectations SET operation_summary_json = ? WHERE job_id = ?', input.operationSummaryJson, input.jobId),
+        this.statement(
+          `UPDATE conversion_jobs SET previous_state = state, state = 'QUEUED', revision = revision + 1, updated_at = ?
+           WHERE id = ? AND capability_hash = ? AND revision = ? AND state = 'NEEDS_CONFIRMATION' AND current_attempt = ? AND expires_at > ?`,
+          input.occurredAt, input.jobId, input.capabilityHash, input.expectedRevision, input.attemptNo, input.occurredAt,
+        ),
+        this.statement(
+          `INSERT INTO conversion_job_transitions (id, job_id, attempt_no, revision, from_state, to_state, transition_key_hash, request_hash, actor_kind, occurred_at)
+           VALUES (?, ?, ?, ?, 'NEEDS_CONFIRMATION', 'QUEUED', ?, ?, 'api', ?)`,
+          input.id, input.jobId, input.attemptNo, input.expectedRevision + 1, input.transitionKeyHash, input.requestHash, input.occurredAt,
+        ),
+      ])
+    } catch {
+      const duplicate = await this.statement(
+        `SELECT j.id, t.to_state AS state, t.revision, t.attempt_no AS current_attempt, j.created_at, t.occurred_at AS updated_at, j.expires_at
+         FROM conversion_job_transitions t JOIN conversion_jobs j ON j.id = t.job_id JOIN conversion_execution_plans p ON p.job_id = j.id
+         WHERE t.job_id = ? AND t.transition_key_hash = ? AND t.request_hash = ? AND t.from_state = 'NEEDS_CONFIRMATION'
+           AND t.to_state = 'QUEUED' AND t.revision = ? AND t.attempt_no = ? AND t.actor_kind = 'api'
+           AND p.canonical_plan_json = ? AND p.plan_hash = ? AND j.capability_hash = ? AND j.expires_at > ?`,
+        input.jobId, input.transitionKeyHash, input.requestHash, input.expectedRevision + 1, input.attemptNo,
+        input.canonicalPlanJson, input.planHash, input.capabilityHash, input.occurredAt,
       ).first<JobRecord>()
       if (duplicate) return duplicate
       throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')

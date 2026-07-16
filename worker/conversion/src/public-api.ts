@@ -34,6 +34,8 @@ export type PublicApiEnv = {
   PF204_PACKAGE_ENABLED: '0' | '1'
   PF205_FINALIZATION_ENABLED: '0' | '1'
   PF205_IMAGE_DIGEST: string
+  PF301_CANCEL_ENABLED?: '0' | '1'
+  PF301_RETRY_ENABLED?: '0' | '1'
 }
 
 type Envelope = { version: typeof PF300_PROTOCOL_VERSION; route: string; ownerHash?: string; body?: unknown; token?: string }
@@ -54,29 +56,34 @@ function createBody(value: unknown): { bytes: number; sha256: string; contentTyp
   return typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0 && bytes <= maxUploadBytes && typeof body.sha256 === 'string' && sha.test(body.sha256) && typeof body.contentType === 'string' && uploadMimes.has(body.contentType)
     ? body as { bytes: number; sha256: string; contentType: string } : null
 }
-function progress(job: JobRecord) {
+type FailureEvidence = { code: string; stage: ErrorStage; retryable: number; user_action: 'retry' | 'correct_input' | 'confirm_crs' | 'choose_supported_operation' | 'contact_support' | 'none'; correlation_id: string } | null
+function isCancellable(state: string): boolean { return ['CREATED', 'UPLOADING', 'READY', 'INSPECTING', 'NEEDS_CONFIRMATION', 'QUEUED', 'RUNNING', 'VALIDATING'].includes(state) }
+function progress(job: JobRecord, evidence: FailureEvidence = null) {
   const stages: Record<string, [string, number]> = {
     CREATED: ['upload', 0], UPLOADING: ['upload', 5], READY: ['inspect', 15], INSPECTING: ['inspect', 20],
     NEEDS_CONFIRMATION: ['await_confirmation', 30], QUEUED: ['queued', 35], RUNNING: ['execute', 55],
     VALIDATING: ['validate', 80], SUCCEEDED: ['complete', 100], CANCELLING: ['cancel', 90],
-    CANCELLED: ['complete', 100], FAILED: ['complete', 100], EXPIRED: ['cleanup', 100],
+    CANCELLED: ['cancel', 100], FAILED: ['complete', 100], EXPIRED: ['cleanup', 100],
   }
   const [stage, percent] = stages[job.state] ?? ['cleanup', 100]
-  return { version: '1.0', revision: job.revision, stage, percent, messageCode: `job.${job.state.toLowerCase()}`, occurredAt: job.updated_at, retrying: false, cancellable: false, attempt: job.current_attempt }
+  const evidenceStage = evidence?.stage === 'finalize' ? 'finalize' : evidence?.stage === 'validate' ? 'validate' : evidence?.stage === 'execute' ? 'execute' : stage
+  return { version: '1.0', revision: job.revision, stage: evidenceStage, percent, messageCode: evidence ? `${evidence.stage}.failed` : `job.${job.state.toLowerCase()}`, occurredAt: job.updated_at, retrying: job.state === 'QUEUED' && job.current_attempt > 1, cancellable: isCancellable(job.state), attempt: job.current_attempt }
 }
-function jobProjection(job: JobRecord, artifactIds: string[] = [], operationSummary: string[] = [], receiptId: string | null = null) {
-  return { version: '1.0', id: job.id, state: job.state, revision: job.revision, attempt: job.current_attempt, createdAt: job.created_at, updatedAt: job.updated_at, progress: progress(job), operationSummary, artifacts: artifactIds, cancellable: false, retryable: job.state === 'FAILED', expiresAt: job.expires_at, error: null, receiptId }
+function jobProjection(job: JobRecord, artifactIds: string[] = [], operationSummary: string[] = [], receiptId: string | null = null, evidence: FailureEvidence = null) {
+  const error = evidence ? { version: '1.0', code: evidence.code, stage: evidence.stage, retryable: evidence.retryable === 1, userAction: evidence.user_action, correlationId: evidence.correlation_id } : null
+  return { version: '1.0', id: job.id, state: job.state, revision: job.revision, attempt: job.current_attempt, createdAt: job.created_at, updatedAt: job.updated_at, progress: progress(job, evidence), operationSummary, artifacts: artifactIds, cancellable: isCancellable(job.state), retryable: job.state === 'FAILED', expiresAt: job.expires_at, error, receiptId }
 }
 function sql(env: PublicApiEnv): Sql { return env.CONVERSION_JOBS as unknown as Sql }
-async function projectionMetadata(env: PublicApiEnv, jobId: string, attemptNo: number): Promise<{ artifactIds: string[]; operationSummary: string[]; receiptId: string | null }> {
-  const [artifacts, expectation, receipt] = await Promise.all([
+async function projectionMetadata(env: PublicApiEnv, jobId: string, attemptNo: number): Promise<{ artifactIds: string[]; operationSummary: string[]; receiptId: string | null; evidence: FailureEvidence }> {
+  const [artifacts, expectation, receipt, evidence] = await Promise.all([
     sql(env).prepare('SELECT group_concat(id) AS ids FROM conversion_artifacts WHERE job_id = ? AND attempt_no = ?').bind(jobId, attemptNo).first<{ ids: string | null }>(),
     sql(env).prepare('SELECT operation_summary_json FROM conversion_upload_expectations WHERE job_id = ?').bind(jobId).first<{ operation_summary_json: string | null }>(),
     sql(env).prepare("SELECT id FROM conversion_artifacts WHERE job_id = ? AND attempt_no = ? AND role = 'receipt'").bind(jobId, attemptNo).first<{ id: string }>(),
+    sql(env).prepare('SELECT code, stage, retryable, user_action, correlation_id FROM conversion_attempt_failures WHERE job_id = ? AND attempt_no = ?').bind(jobId, attemptNo).first<NonNullable<FailureEvidence>>(),
   ])
   let operationSummary: string[] = []
   try { operationSummary = expectation?.operation_summary_json ? JSON.parse(expectation.operation_summary_json) : [] } catch { operationSummary = [] }
-  return { artifactIds: artifacts?.ids ? artifacts.ids.split(',') : [], operationSummary, receiptId: receipt?.id ?? null }
+  return { artifactIds: artifacts?.ids ? artifacts.ids.split(',') : [], operationSummary, receiptId: receipt?.id ?? null, evidence: evidence ?? null }
 }
 async function signUpload(env: PublicApiEnv, key: string, expected: { bytes: number; sha256: string; contentType: string }, expiresAt: string): Promise<string> {
   const endpoint = new URL(env.R2_S3_ENDPOINT)
@@ -193,7 +200,7 @@ async function status(env: PublicApiEnv, jobId: string, ownerHash: string | unde
   const access = await owned(env, jobId, ownerHash); if (!access) return failure(404, 'NOT_FOUND', 'create')
   const tag = `"${access.job.revision}"`; if (etag === tag) return new Response(null, { status: 304, headers: { etag: tag, 'cache-control': 'no-store' } })
   const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
-  return safe(200, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId), { etag: tag })
+  return safe(200, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence), { etag: tag })
 }
 async function receipt(env: PublicApiEnv, jobId: string, ownerHash: string | undefined): Promise<Response> {
   const access = await owned(env, jobId, ownerHash); if (!access || access.job.state !== 'SUCCEEDED') return failure(404, 'NOT_FOUND', 'finalize')
@@ -264,6 +271,83 @@ async function ensureWorkflow(env: PublicApiEnv, definition: Awaited<ReturnType<
     } catch { throw createError }
   }
 }
+async function queuedRevision(env: PublicApiEnv, jobId: string, attemptNo: number): Promise<number | null> {
+  const row = await sql(env).prepare("SELECT revision FROM conversion_job_transitions WHERE job_id = ? AND attempt_no = ? AND to_state = 'QUEUED' ORDER BY revision DESC LIMIT 1").bind(jobId, attemptNo).first<{ revision: number }>()
+  return row?.revision ?? null
+}
+async function cancel(env: PublicApiEnv, jobId: string, ownerHash: string | undefined): Promise<Response> {
+  const access = await owned(env, jobId, ownerHash); if (!access) return failure(404, 'NOT_FOUND', 'execute')
+  if (access.job.state === 'CANCELLED') {
+    const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
+    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+  }
+  if (['SUCCEEDED', 'FAILED', 'EXPIRED'].includes(access.job.state)) return failure(409, 'CANCEL_TOO_LATE', 'execute', false, 'none')
+  let cancelling = access.job
+  if (cancelling.state !== 'CANCELLING') {
+    try {
+      const requestHash = await hash(`cancel:${jobId}:${cancelling.current_attempt}`)
+      cancelling = await access.repository.transition({ id: await derivedUuid(`${jobId}:cancel:${cancelling.revision}`), jobId, capabilityHash: ownerHash!, expectedRevision: cancelling.revision, attemptNo: cancelling.current_attempt, from: cancelling.state, to: 'CANCELLING', transitionKeyHash: await hash(`cancel:${jobId}:${cancelling.current_attempt}`), requestHash, actor: 'api', occurredAt: iso() })
+    } catch {
+      const current = await owned(env, jobId, ownerHash)
+      if (current?.job.state === 'CANCELLED') {
+        const metadata = await projectionMetadata(env, jobId, current.job.current_attempt)
+        return safe(202, jobProjection(current.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+      }
+      if (current?.job.state !== 'CANCELLING') return failure(503, 'CANCEL_UNAVAILABLE', 'execute', true, 'retry')
+      cancelling = current.job
+    }
+  }
+  try {
+    const queueRevision = await queuedRevision(env, jobId, cancelling.current_attempt)
+    if (queueRevision !== null) {
+      const workflowId = `pf300-${jobId}-${cancelling.current_attempt}-${queueRevision}`
+      try { await (await env.CONVERSION_WORKFLOW.get(workflowId)).terminate({ rollback: true }) } catch { /* cancellation state fences late workflow writes */ }
+    }
+    const cancelled = await access.repository.transition({ id: await derivedUuid(`${jobId}:cancelled:${cancelling.revision}`), jobId, capabilityHash: ownerHash!, expectedRevision: cancelling.revision, attemptNo: cancelling.current_attempt, from: 'CANCELLING', to: 'CANCELLED', transitionKeyHash: await hash(`cancelled:${jobId}:${cancelling.current_attempt}`), requestHash: await hash(`cancel:${jobId}:${cancelling.current_attempt}`), actor: 'api', occurredAt: iso() })
+    const metadata = await projectionMetadata(env, jobId, cancelled.current_attempt)
+    return safe(202, jobProjection(cancelled, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+  } catch {
+    const current = await owned(env, jobId, ownerHash)
+    if (current?.job.state === 'CANCELLED') {
+      const metadata = await projectionMetadata(env, jobId, current.job.current_attempt)
+      return safe(202, jobProjection(current.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+    }
+    return failure(503, 'CANCEL_UNAVAILABLE', 'execute', true, 'retry')
+  }
+}
+async function retry(env: PublicApiEnv, jobId: string, ownerHash: string | undefined, idempotencyKey: unknown): Promise<Response> {
+  const access = await owned(env, jobId, ownerHash); const idem = typeof idempotencyKey === 'string' ? idempotencyKey : ''
+  if (!access) return failure(404, 'NOT_FOUND', 'execute')
+  if (!/^[A-Za-z0-9._:-]{16,128}$/.test(idem)) return failure(409, 'IDEMPOTENCY_CONFLICT', 'execute', false, 'correct_input')
+  const requestHash = await hash(`retry:${idem}`); const transitionKeyHash = await hash(`retry:${idem}`)
+  const replay = await sql(env).prepare("SELECT attempt_no, revision FROM conversion_job_transitions WHERE job_id = ? AND transition_key_hash = ? AND request_hash = ? AND from_state = 'FAILED' AND to_state = 'QUEUED' AND actor_kind = 'api' ORDER BY revision DESC LIMIT 1").bind(jobId, transitionKeyHash, requestHash).first<{ attempt_no: number; revision: number }>()
+  if (replay) {
+    if (replay.attempt_no < access.job.current_attempt) return failure(409, 'IDEMPOTENCY_SUPERSEDED', 'execute', false, 'none')
+    if (replay.attempt_no !== access.job.current_attempt) return failure(409, 'IDEMPOTENCY_CONFLICT', 'execute', false, 'none')
+    const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
+    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+  }
+  if (access.job.state !== 'FAILED') return failure(409, 'RETRY_NOT_ALLOWED', 'execute', false, 'none')
+  const persisted = await sql(env).prepare('SELECT canonical_plan_json, plan_hash FROM conversion_execution_plans WHERE job_id = ?').bind(jobId).first<{ canonical_plan_json: string; plan_hash: string }>()
+  if (!persisted) return failure(409, 'RETRY_PLAN_UNAVAILABLE', 'execute', false, 'contact_support')
+  let canonical: { version: 'pf-204-v1'; operations: readonly VectorStep[] }
+  try { canonical = JSON.parse(persisted.canonical_plan_json) as typeof canonical } catch { return failure(409, 'RETRY_PLAN_UNAVAILABLE', 'execute', false, 'contact_support') }
+  const checked = validateExecutionPlan(canonical, capabilitiesFromEnv(env as unknown as Record<string, unknown>))
+  if (!checked.ok || await hash(canonicalJson(checked.plan)) !== persisted.plan_hash) return failure(409, 'RETRY_PLAN_UNAVAILABLE', 'execute', false, 'contact_support')
+  let queued: JobRecord | null = null
+  try {
+    queued = await access.repository.retry({ id: await derivedUuid(`${jobId}:retry:${transitionKeyHash}`), jobId, capabilityHash: ownerHash!, expectedRevision: access.job.revision, previousAttemptNo: access.job.current_attempt, correlationId: await derivedUuid(`${jobId}:retry-correlation:${transitionKeyHash}`), transitionKeyHash, requestHash, occurredAt: iso() })
+    const definition = await workflowParams(jobId, ownerHash!, queued.current_attempt, queued.revision, requestHash, checked.plan, queued.expires_at)
+    await ensureWorkflow(env, definition)
+    const metadata = await projectionMetadata(env, jobId, queued.current_attempt)
+    return safe(202, jobProjection(queued, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+  } catch {
+    if (queued?.state === 'QUEUED') {
+      await access.repository.transition({ id: await derivedUuid(`${jobId}:retry-dispatch-failed:${queued.revision}`), jobId, capabilityHash: ownerHash!, expectedRevision: queued.revision, attemptNo: queued.current_attempt, from: 'QUEUED', to: 'FAILED', transitionKeyHash: await hash(`retry-dispatch-failed:${jobId}:${queued.revision}`), requestHash, actor: 'api', occurredAt: iso() }).catch(() => undefined)
+    }
+    return failure(503, 'RETRY_UNAVAILABLE', 'execute', true, 'retry')
+  }
+}
 async function submit(env: PublicApiEnv, jobId: string, ownerHash: string | undefined, value: unknown, headerIdempotency: unknown): Promise<Response> {
   const access = await owned(env, jobId, ownerHash); const request = record(value)
   if (!access || !request) return failure(404, 'NOT_FOUND', 'confirm')
@@ -287,9 +371,9 @@ async function submit(env: PublicApiEnv, jobId: string, ownerHash: string | unde
     let queued = access.job
     let queuedRevision = access.job.revision
     if (access.job.state === 'NEEDS_CONFIRMATION') {
-      queued = await access.repository.transition({ id: await derivedUuid(`${jobId}:submit:${transitionKeyHash}`), jobId, capabilityHash: ownerHash!, expectedRevision: access.job.revision, attemptNo: access.job.current_attempt, from: 'NEEDS_CONFIRMATION', to: 'QUEUED', transitionKeyHash, requestHash, actor: 'api', occurredAt: iso() })
+      const canonicalPlanJson = canonicalJson(plan!.plan)
+      queued = await access.repository.queueWithPlan({ id: await derivedUuid(`${jobId}:submit:${transitionKeyHash}`), jobId, capabilityHash: ownerHash!, expectedRevision: access.job.revision, attemptNo: access.job.current_attempt, from: 'NEEDS_CONFIRMATION', to: 'QUEUED', transitionKeyHash, requestHash, actor: 'api', occurredAt: iso(), canonicalPlanJson, planHash: await hash(canonicalPlanJson), operationSummaryJson: JSON.stringify(steps!.map((step) => step.operation)) })
       queuedRevision = queued.revision
-      await sql(env).prepare('UPDATE conversion_upload_expectations SET operation_summary_json = ? WHERE job_id = ?').bind(JSON.stringify(steps!.map((step) => step.operation)), jobId).run()
     } else {
       const replay = await sql(env).prepare("SELECT revision, request_hash FROM conversion_job_transitions WHERE job_id = ? AND transition_key_hash = ? AND to_state = 'QUEUED'").bind(jobId, transitionKeyHash).first<{ revision: number; request_hash: string }>()
       if (!replay || replay.request_hash !== requestHash || request.clientRevision !== replay.revision - 1) return failure(409, 'IDEMPOTENCY_CONFLICT', 'queue')
@@ -338,9 +422,11 @@ export async function handlePublicApi(request: Request, env: PublicApiEnv): Prom
   if (envelope.route === 'inspection') return inspection(env, jobId, envelope.ownerHash)
   if (envelope.route === 'submit') return submit(env, jobId, envelope.ownerHash, body?.request, body?.idempotencyKey)
   if (envelope.route === 'status') return status(env, jobId, envelope.ownerHash, typeof body?.etag === 'string' ? body.etag : null)
+  if (envelope.route === 'cancel') return env.PF301_CANCEL_ENABLED === '1' ? cancel(env, jobId, envelope.ownerHash) : failure(404, 'NOT_FOUND', 'execute')
+  if (envelope.route === 'retry') return env.PF301_RETRY_ENABLED === '1' ? retry(env, jobId, envelope.ownerHash, body?.idempotencyKey) : failure(404, 'NOT_FOUND', 'execute')
   if (envelope.route === 'receipt') return receipt(env, jobId, envelope.ownerHash)
   if (envelope.route === 'download') return issueDownload(env, jobId, envelope.ownerHash, typeof body?.artifactId === 'string' ? body.artifactId : '')
   if (envelope.route === 'consume-download' && typeof envelope.token === 'string') return consumeDownload(env, envelope.token)
-  // PF-301 endpoints remain frozen but deliberately unavailable in PF-300.
+  // Unknown internal routes remain unavailable.
   return failure(404, 'NOT_FOUND', 'create')
 }

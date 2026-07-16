@@ -92,6 +92,14 @@ function health(env: Env): InternalHealth {
 
 function now(): string { return new Date().toISOString() }
 function later(minutes: number): string { return new Date(Date.now() + minutes * 60_000).toISOString() }
+async function digest(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+async function deterministicId(seed: string): Promise<string> {
+  const value = await digest(seed)
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-4${value.slice(13, 16)}-a${value.slice(17, 20)}-${value.slice(20, 32)}`
+}
 function pf204OutputKey(jobId: string, attemptNo: number, inputMimeType: string, plan: ExecutionPlan): string {
   let driver = inputMimeType === 'application/geo+json' ? 'GeoJSON' : 'GPKG'
   let packaged = false
@@ -134,7 +142,10 @@ export class ProjectionFinderConversionContainer extends Container {
 export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, Pf201Smoke | Pf204Execution> {
   async run(event: WorkflowEvent<Pf201Smoke | Pf204Execution>, step: WorkflowStep): Promise<{ correlation_id: string; status: 'ok' } | { job_id: string; status: 'succeeded' }> {
     const execution = parseExecution(event.payload, this.env)
-    if (execution) return this.runPf204(execution, step)
+    if (execution) {
+      try { return await this.runPf204(execution, step) }
+      catch (error) { await this.failClosedExecution(execution).catch(() => undefined); throw error }
+    }
     const input = parseSmoke(event.payload)
     if (!input) throw new Error('PF201_INVALID_SMOKE_PAYLOAD')
 
@@ -171,6 +182,27 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     return { correlation_id: input.correlation_id, status: 'ok' }
   }
 
+  /** A workflow exception must not strand the current attempt after durable state exists. */
+  private async failClosedExecution(input: Pf204Execution): Promise<void> {
+    const repository = new ConversionJobRepository(this.env.CONVERSION_JOBS)
+    const queued = await this.env.CONVERSION_JOBS.prepare("SELECT attempt_no FROM conversion_job_transitions WHERE job_id = ? AND revision = ? AND to_state = 'QUEUED'").bind(input.jobId, input.expectedRevision).first<{ attempt_no: number }>()
+    const job = await repository.getOwnedJob(input.jobId, input.capabilityHash, now())
+    if (!queued || !job || job.current_attempt !== queued.attempt_no || !['QUEUED', 'RUNNING', 'VALIDATING'].includes(job.state)) return
+    const attempt = await this.env.CONVERSION_JOBS.prepare('SELECT correlation_id, lease_owner_hash, lease_token_hash, lease_revision FROM conversion_job_attempts WHERE job_id = ? AND attempt_no = ?').bind(input.jobId, queued.attempt_no).first<{ correlation_id: string; lease_owner_hash: string | null; lease_token_hash: string | null; lease_revision: number }>()
+    if (!attempt) return
+    const occurredAt = now(); const requestHash = await digest(`pf301-reconcile:${input.jobId}:${queued.attempt_no}:${job.revision}`)
+    const transitionKeyHash = await digest(`pf301-reconcile-transition:${input.jobId}:${queued.attempt_no}:${job.revision}`)
+    const workflow = job.state !== 'QUEUED'
+      ? (() => {
+          if (attempt.lease_owner_hash !== input.leaseOwnerHash || attempt.lease_token_hash !== input.leaseTokenHash) throw new RepositoryConflict('PF202_TRANSITION_CONFLICT')
+          return repository.acquireExecutionLease({ jobId: input.jobId, capabilityHash: input.capabilityHash, attemptNo: queued.attempt_no, expectedLeaseRevision: attempt.lease_revision, ownerHash: input.leaseOwnerHash, tokenHash: input.leaseTokenHash, acquiredAt: occurredAt, expiresAt: later(2) })
+            .then((leaseRevision) => ({ actor: 'workflow' as const, executionLeaseOwnerHash: input.leaseOwnerHash, executionLeaseTokenHash: input.leaseTokenHash, executionLeaseRevision: leaseRevision }))
+        })()
+      : Promise.resolve({ actor: 'system' as const })
+    const leased = await workflow
+    await repository.failWithEvidence({ id: await deterministicId(`pf301-reconcile:${input.jobId}:${queued.attempt_no}:${job.revision}`), jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: job.revision, attemptNo: queued.attempt_no, from: job.state, to: 'FAILED', transitionKeyHash, requestHash, occurredAt, ...leased, evidence: { code: 'EXECUTION_UNAVAILABLE', stage: 'execute', retryable: true, userAction: 'retry', correlationId: attempt.correlation_id } })
+  }
+
   private async runPf204(input: Pf204Execution, step: WorkflowStep): Promise<{ job_id: string; status: 'succeeded' }> {
     const repository = new ConversionJobRepository(this.env.CONVERSION_JOBS)
     const observedAt = now()
@@ -199,7 +231,7 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     })
     if (!outcome.ok) {
       try {
-        await step.do('pf204-fail-closed', async () => repository.transition({ id: input.transitions.failed.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'FAILED', transitionKeyHash: input.transitions.failed.transitionKeyHash, requestHash: input.transitions.failed.requestHash, occurredAt: now(), ...leased }))
+        await step.do('pf204-fail-closed', async () => repository.failWithEvidence({ id: input.transitions.failed.id, jobId: input.jobId, capabilityHash: input.capabilityHash, expectedRevision: input.expectedRevision + 1, attemptNo, from: 'RUNNING', to: 'FAILED', transitionKeyHash: input.transitions.failed.transitionKeyHash, requestHash: input.transitions.failed.requestHash, occurredAt: now(), ...leased, evidence: { code: outcome.code, stage: 'execute', retryable: true, userAction: 'retry', correlationId: canonical.correlationId } }))
       } catch (error) {
         if (error instanceof RepositoryConflict) throw new Error('PF204_CANCELLED_OR_STALE')
         throw error

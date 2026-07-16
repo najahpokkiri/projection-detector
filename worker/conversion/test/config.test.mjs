@@ -26,6 +26,8 @@ test('PF-201 Worker has no public ingress and disabled server flags', () => {
   assert.equal(config.vars.PF204_CONVERT_ENABLED, '0')
   assert.equal(config.vars.PF204_PACKAGE_ENABLED, '0')
   assert.equal(config.vars.PF205_FINALIZATION_ENABLED, '0')
+  assert.equal(config.vars.PF301_CANCEL_ENABLED, '0')
+  assert.equal(config.vars.PF301_RETRY_ENABLED, '0')
   assert.equal(config.vars.PF205_IMAGE_DIGEST, `sha256:${'0'.repeat(64)}`)
   assert.match(source, /sleepAfter = '10m'/)
   assert.match(rollbackSource, /sleepAfter = '10m'/)

@@ -6,7 +6,7 @@ import ts from 'typescript'
 
 const source = await readFile(new URL('../src/repository/job-repository.ts', import.meta.url), 'utf8')
 const domain = await readFile(new URL('../src/domain/pf202.ts', import.meta.url), 'utf8')
-const migration = await readFile(new URL('../migrations/0001_pf202_job_state_repository.sql', import.meta.url), 'utf8')
+const migration = `${await readFile(new URL('../migrations/0001_pf202_job_state_repository.sql', import.meta.url), 'utf8')}\n${await readFile(new URL('../migrations/0004_pf301_job_lifecycle.sql', import.meta.url), 'utf8')}`
 const workflowSource = await readFile(new URL('../src/index.ts', import.meta.url), 'utf8')
 const domainUrl = `data:text/javascript;base64,${Buffer.from(ts.transpileModule(domain, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`
 const repositoryUrl = `data:text/javascript;base64,${Buffer.from(ts.transpileModule(source.replaceAll("'../domain/pf202'", `'${domainUrl}'`), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`
@@ -124,6 +124,25 @@ test('PF-204 retry produces a fresh canonical attempt and cannot use a prior att
   assert.equal(await repository.loadCurrentExecutionInput(jobId, capabilityHash, '2026-07-16T00:10:00.000Z'), null)
 })
 
+test('PF-301 reconciliation renews an expired owned lease before atomically recording failure and loses to cancellation', async () => {
+  const expired = await queued(); await leaseAndRun(expired.repository)
+  expired.db.sqlite.prepare("UPDATE conversion_job_attempts SET lease_expires_at = '2026-07-01T00:00:00.000Z' WHERE job_id = ? AND attempt_no = 1").run(jobId)
+  const workflow = new ProjectionFinderConversionWorkflow({ CONVERSION_JOBS: expired.db })
+  await workflow.failClosedExecution(workflowPayload())
+  const reconciled = expired.db.sqlite.prepare('SELECT state, revision FROM conversion_jobs WHERE id = ?').get(jobId)
+  assert.deepEqual({ state: reconciled.state, revision: reconciled.revision }, { state: 'FAILED', revision: 7 })
+  assert.equal(expired.db.sqlite.prepare('SELECT code FROM conversion_attempt_failures WHERE job_id = ? AND attempt_no = 1').get(jobId).code, 'EXECUTION_UNAVAILABLE')
+  assert.equal(expired.db.sqlite.prepare('SELECT lease_revision FROM conversion_job_attempts WHERE job_id = ? AND attempt_no = 1').get(jobId).lease_revision, 2)
+
+  const cancelled = await queued(); const { workflow: leased } = await leaseAndRun(cancelled.repository)
+  await cancelled.repository.transition(transition(6, 'RUNNING', 'CANCELLING', 'e', 'system')); await cancelled.repository.transition(transition(7, 'CANCELLING', 'CANCELLED', 'f', 'system'))
+  await new ProjectionFinderConversionWorkflow({ CONVERSION_JOBS: cancelled.db }).failClosedExecution(workflowPayload())
+  const cancellationWinner = cancelled.db.sqlite.prepare('SELECT state, revision FROM conversion_jobs WHERE id = ?').get(jobId)
+  assert.deepEqual({ state: cancellationWinner.state, revision: cancellationWinner.revision }, { state: 'CANCELLED', revision: 8 })
+  assert.equal(cancelled.db.sqlite.prepare('SELECT COUNT(*) AS count FROM conversion_attempt_failures WHERE job_id = ?').get(jobId).count, 0)
+  assert.equal(leased.executionLeaseRevision, 1)
+})
+
 test('PF-204 workflow rollback deletes only its persisted output, cleanup obligation, and cleanup claims idempotently', async () => {
   const { db, repository } = await queued()
   const inputBytes = new Uint8Array([1])
@@ -146,9 +165,8 @@ test('PF-204 workflow rollback deletes only its persisted output, cleanup obliga
   await assert.rejects(workflow.run({ payload: workflowPayload(), timestamp: new Date(), instanceId: 'test', workflowName: 'test' }, step), /stop-after-execute/)
   objects.set(outputKey, { body: new Response(outputBytes).body, size: outputBytes.byteLength })
   deleted.length = 0
-  await repository.recordArtifactWithCleanup(output({ actor: 'workflow', executionLeaseOwnerHash: hash('1'), executionLeaseTokenHash: hash('2'), executionLeaseRevision: 1 }))
-  const claim = await repository.claimNextCleanup(hash('3'), hash('4'), '2026-07-20T00:00:00.000Z', '2026-07-20T00:01:00.000Z')
-  assert.equal(claim.id, id('b'))
+  // PF-301 closes the injected workflow exception to FAILED before rollback;
+  // its state fence intentionally prevents a late artifact record.
   const rollback = step.rollbacks.get('pf204-execute-and-persist-verified-output')
   assert.ok(rollback)
   assert.deepEqual(rollback.rollbackConfig, { retries: { limit: 2, delay: '1 second', backoff: 'constant' } })

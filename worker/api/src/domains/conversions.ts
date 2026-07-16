@@ -96,6 +96,16 @@ export async function handleConversion(request: Request, env: Env, url: URL, met
     if (!parsed) return invalid(env, request, 'confirm')
     return privateCall(request, env, 'submit', { jobId, request: parsed, idempotencyKey: request.headers.get('idempotency-key') }, owner)
   }
+  if (parts[3] === 'cancel' && method === 'POST') {
+    if (!enabled(env, 'PF301_CANCEL_ENABLED')) return unavailable(env, request)
+    return privateCall(request, env, 'cancel', { jobId }, owner)
+  }
+  if (parts[3] === 'retry' && method === 'POST') {
+    if (!enabled(env, 'PF301_RETRY_ENABLED')) return unavailable(env, request)
+    const idempotencyKey = request.headers.get('idempotency-key')
+    if (!idempotencyKey) return invalid(env, request, 'confirm')
+    return privateCall(request, env, 'retry', { jobId, idempotencyKey }, owner)
+  }
   if (parts[3] === 'receipt' && method === 'GET') {
     if (!enabled(env, 'PF300_RECEIPT_ENABLED')) return unavailable(env, request)
     return privateCall(request, env, 'receipt', { jobId }, owner)

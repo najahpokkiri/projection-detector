@@ -17,6 +17,15 @@ test('PF-300 keeps public API storage metadata-only and one-time download state 
   assert.doesNotMatch(migration, /object_key/)
 })
 
+test('PF-301 persists an immutable canonical plan and safe per-attempt failure evidence', async () => {
+  const migration = await read('migrations/0004_pf301_job_lifecycle.sql')
+  assert.match(migration, /conversion_execution_plans/)
+  assert.match(migration, /canonical_plan_json/)
+  assert.match(migration, /conversion_execution_plans_immutable/)
+  assert.match(migration, /conversion_attempt_failures/)
+  assert.match(migration, /PF301_FAILURE_EVIDENCE_REQUIRES_FAILED_ATTEMPT/)
+})
+
 test('PF-300 signer uses aws4fetch and binds the bucket plus exact upload metadata', async () => {
   const source = await read('src/public-api.ts')
   for (const required of ['AwsClient', 'R2_BUCKET_NAME', 'content-length', 'content-type', "'if-none-match': '*'", 'x-amz-meta-sha256', 'signQuery: true', 'allHeaders: true', 'UNSIGNED-PAYLOAD']) {
@@ -33,7 +42,7 @@ test('PF-300 signer uses aws4fetch and binds the bucket plus exact upload metada
 test('PF-300 private Worker remains unroutable and public endpoint flags default off', async () => {
   const [privateConfig, publicConfig] = await Promise.all([read('wrangler.jsonc'), read('../api/wrangler.jsonc')])
   assert.match(privateConfig, /"workers_dev": false/)
-  for (const flag of ['PF300_CREATE_ENABLED', 'PF300_UPLOAD_COMPLETE_ENABLED', 'PF300_INSPECTION_ENABLED', 'PF300_SUBMIT_ENABLED', 'PF300_STATUS_ENABLED', 'PF300_RECEIPT_ENABLED', 'PF300_DOWNLOAD_ENABLED']) {
+  for (const flag of ['PF300_CREATE_ENABLED', 'PF300_UPLOAD_COMPLETE_ENABLED', 'PF300_INSPECTION_ENABLED', 'PF300_SUBMIT_ENABLED', 'PF300_STATUS_ENABLED', 'PF300_RECEIPT_ENABLED', 'PF300_DOWNLOAD_ENABLED', 'PF301_CANCEL_ENABLED', 'PF301_RETRY_ENABLED']) {
     assert.match(publicConfig, new RegExp(`"${flag}": "0"`))
   }
 })
