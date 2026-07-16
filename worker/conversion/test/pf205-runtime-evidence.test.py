@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 
 CONVERSION = Path(__file__).resolve().parents[1]
@@ -16,6 +17,22 @@ spec.loader.exec_module(server)
 
 
 class RuntimeEvidenceTest(unittest.TestCase):
+    def test_geos_version_reads_c_api_and_formats_bounded_header(self):
+        function = Mock(return_value=b"3.14.1-CAPI-1.20.5")
+        library = Mock(GEOSversion=function)
+        with patch.object(server.ctypes, "CDLL", return_value=library) as load:
+            self.assertEqual(server.geos_version(), "GEOS 3.14.1-CAPI-1.20.5")
+        load.assert_called_once_with("libgeos_c.so.1")
+        self.assertIs(function.restype, server.ctypes.c_char_p)
+
+    def test_geos_version_fails_closed_for_missing_malformed_or_unsafe_values(self):
+        with patch.object(server.ctypes, "CDLL", side_effect=OSError("missing library")):
+            with self.assertRaises(OSError): server.geos_version()
+        for raw in (b"3.14", b"3.14.1\r\nInjected: yes", b"3.14.1\x00Injected", b"3.14.1-unsafe", b"\xff"):
+            function = Mock(return_value=raw)
+            with patch.object(server.ctypes, "CDLL", return_value=Mock(GEOSversion=function)):
+                with self.assertRaises(OSError): server.geos_version()
+
     def run_command(self, workdir, allocation):
         evidence = server.RuntimeEvidence(workdir)
         token = server.PF204_EVIDENCE.set(evidence)

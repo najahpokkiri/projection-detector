@@ -1,5 +1,5 @@
 """Private, bounded PF-203 inspection endpoint.  It has no public ingress."""
-import contextvars, hashlib, json, math, os, re, resource, shutil, signal, socket, stat, struct, subprocess, sys, tempfile, time, unicodedata, zipfile, zlib
+import contextvars, ctypes, hashlib, json, math, os, re, resource, shutil, signal, socket, stat, struct, subprocess, sys, tempfile, time, unicodedata, zipfile, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_INPUT_BYTES = 16 * 1024 * 1024
@@ -25,6 +25,7 @@ PF204_EVIDENCE = contextvars.ContextVar("pf204-evidence", default=None)
 PF204_F2_MAX_REFERENCE_DELTA = 0.02
 PF204_F2_MAX_ASSIGN_DELTA = 1e-9
 PF204_F2_MAX_SAMPLES = 4096
+GEOS_VERSION = re.compile(r"^(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})(?:-CAPI-(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2}))?$")
 
 class RuntimeEvidence:
     def __init__(self, workdir):
@@ -140,6 +141,20 @@ class ExecutionError(Exception):
     def __init__(self, code): super().__init__(code); self.code = code if code in PF204_CODES else "PF204_EXECUTION_FAILED"
 def finite(value): return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 def require_uuid(value): return isinstance(value, str) and UUID.fullmatch(value) is not None
+def geos_version():
+    """Read the linked GEOS C API version without shelling out to a utility."""
+    try:
+        library = ctypes.CDLL("libgeos_c.so.1")
+        function = library.GEOSversion
+        function.restype = ctypes.c_char_p
+        raw = function()
+        if not isinstance(raw, bytes): raise ValueError()
+        value = raw.decode("ascii", "strict")
+        header = f"GEOS {value}"
+        if len(header) > 128 or any(char in value for char in "\r\n\x00") or GEOS_VERSION.fullmatch(value) is None: raise ValueError()
+        return header
+    except Exception as error:
+        raise OSError("GEOSversion unavailable") from error
 def remaining(deadline):
     value = deadline - time.monotonic()
     if value <= 0: raise InspectionError("PF203_RESOURCE_LIMIT")
@@ -978,7 +993,7 @@ class InspectionHandler(BaseHTTPRequestHandler):
         try:
             proj_result = subprocess.run(["proj", "-V"], check=False, capture_output=True, text=True, timeout=3)
             proj = next((line.strip() for line in (proj_result.stdout + proj_result.stderr).splitlines() if line.strip().startswith("Rel.")), "")
-            geos = subprocess.run(["geos-config", "--version"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
+            geos = geos_version()
             if not proj: raise OSError()
         except (OSError, subprocess.SubprocessError): return self.reply(503, {"ok": False, "code": "PF204_EXECUTION_FAILED"}, True)
         digest = hashlib.sha256(body).hexdigest(); self.send_response(200); self.send_header("Content-Type", mime_type); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.send_header("X-PF204-Output-Bytes", str(len(body))); self.send_header("X-PF204-Output-SHA256", digest); self.send_header("X-PF204-Driver", driver)
