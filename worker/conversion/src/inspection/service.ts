@@ -52,11 +52,16 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
   if (!admission.ok) return admission
   if (activeInspections >= PF203_LIMITS.maxConcurrentInspections) return { ok: false, code: PF203_CODES.RESOURCE_LIMIT }
   activeInspections += 1
+  let failureStage = 'object'
   try {
     const object = await env.CONVERSION_PRIVATE.get(`${input.jobId}/input/upload`)
     if (!object || object.size !== input.bytes || object.httpMetadata?.contentType !== input.mimeType) return { ok: false, code: PF203_CODES.INVALID_REQUEST }
-    const container = env.CONVERSION_CONTAINER.getByName(`inspection-${input.jobId}`)
+    // The account has one private Container slot. Reuse the same singleton as
+    // execution so an idle named instance cannot block inspection scheduling.
+    const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
+    failureStage = 'start'
     await timeout(container.startAndWaitForPorts(), PF203_LIMITS.containerStartTimeoutMs)
+    failureStage = 'fetch'
     const response = await container.fetch(new Request('http://projectionfinder-conversion/inspect', {
       method: 'POST', headers: {
         'content-type': 'application/octet-stream', 'content-length': String(input.bytes),
@@ -64,6 +69,7 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
         'x-pf203-bytes': String(input.bytes), 'x-pf203-sha256': input.sha256, 'x-pf203-driver': admission.driver,
       }, body: object.body, signal: AbortSignal.timeout(PF203_LIMITS.containerFetchTimeoutMs), duplex: 'half',
     } as RequestInit & { duplex: 'half' }))
+    failureStage = 'response'
     if (response.status >= 500) return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
     if (response.status < 200 || (response.status >= 300 && response.status < 400)) return { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
     let payload: unknown
@@ -72,6 +78,7 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
     if (response.status >= 200 && response.status < 300) return outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
     return response.status >= 400 && response.status < 500 && !outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
   } catch {
+    console.error('pf203_container_unavailable', { stage: failureStage })
     return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
   } finally { activeInspections -= 1 }
 }

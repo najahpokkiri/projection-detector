@@ -172,14 +172,17 @@ async function inspection(env: PublicApiEnv, jobId: string, ownerHash: string | 
   if (saved?.inspection_json) { try { return safe(200, JSON.parse(saved.inspection_json)) } catch { return failure(503, 'INSPECTION_UNAVAILABLE', 'inspect', true, 'retry') } }
   if (access.job.state !== 'READY') return failure(409, 'INSPECTION_STATE_CONFLICT', 'inspect')
   let inspecting: JobRecord | null = null
+  let inspectionFailureCode = 'INSPECTION_EXCEPTION'
   try {
     inspecting = await access.repository.transition({ id: id(), jobId, capabilityHash: ownerHash!, expectedRevision: access.job.revision, attemptNo: access.job.current_attempt, from: 'READY', to: 'INSPECTING', transitionKeyHash: await hash(id()), requestHash: await hash('inspection'), actor: 'api', occurredAt: iso() })
     const result = await inspectPrivateArtifact(env as never, { jobId, capabilityHash: ownerHash! })
-    if (!result.ok || !isInspectionResult(result.result)) throw new Error('inspection rejected')
+    if (!result.ok) { inspectionFailureCode = result.code; throw new Error('inspection rejected') }
+    if (!isInspectionResult(result.result)) { inspectionFailureCode = 'INSPECTION_RESULT_INVALID'; throw new Error('inspection rejected') }
     await sql(env).prepare('UPDATE conversion_upload_expectations SET inspection_json = ?, inspection_revision = ? WHERE job_id = ?').bind(JSON.stringify(result.result), inspecting.revision, jobId).run()
     await access.repository.transition({ id: id(), jobId, capabilityHash: ownerHash!, expectedRevision: inspecting.revision, attemptNo: inspecting.current_attempt, from: 'INSPECTING', to: 'NEEDS_CONFIRMATION', transitionKeyHash: await hash(id()), requestHash: await hash('inspection-complete'), actor: 'api', occurredAt: iso() })
     return safe(200, result.result)
   } catch {
+    console.error('pf300_inspection_failure', { code: inspectionFailureCode })
     if (inspecting) {
       await access.repository.transition({ id: id(), jobId, capabilityHash: ownerHash!, expectedRevision: inspecting.revision, attemptNo: inspecting.current_attempt, from: 'INSPECTING', to: 'FAILED', transitionKeyHash: await hash(id()), requestHash: await hash('inspection-failed'), actor: 'api', occurredAt: iso() }).catch(() => undefined)
     }

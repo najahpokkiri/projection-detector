@@ -37,13 +37,14 @@ const database = (row = input, observed = []) => ({
   },
   async batch() { throw new Error('unexpected batch') },
 })
-const env = (privateObject, response, observe = async () => {}, row = input, observed = []) => ({ ...flags, CONVERSION_JOBS: database(row, observed), CONVERSION_PRIVATE: { get: async () => privateObject }, CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: async () => {}, fetch: async (containerRequest) => { await observe(containerRequest); return response } }) } })
+const env = (privateObject, response, observe = async () => {}, row = input, observed = [], containerNames = []) => ({ ...flags, CONVERSION_JOBS: database(row, observed), CONVERSION_PRIVATE: { get: async () => privateObject }, CONVERSION_CONTAINER: { getByName: (name) => { containerNames.push(name); return { startAndWaitForPorts: async () => {}, fetch: async (containerRequest) => { await observe(containerRequest); return response } } } } })
 
 test('PF-203 service derives metadata from PF-202 and accepts only an exact 4xx stable denial', async () => {
   let streamed = ''
-  const observed = []; const before = Date.now()
-  const outcome = await service.inspectPrivateArtifact(env(object(), reply({ ok: false, code: 'PF203_ARCHIVE_MALFORMED' }, 400), async (containerRequest) => { streamed = await new Response(containerRequest.body).text() }, input, observed), request)
+  const observed = []; const containerNames = []; const before = Date.now()
+  const outcome = await service.inspectPrivateArtifact(env(object(), reply({ ok: false, code: 'PF203_ARCHIVE_MALFORMED' }, 400), async (containerRequest) => { streamed = await new Response(containerRequest.body).text() }, input, observed, containerNames), request)
   assert.deepEqual(outcome, { ok: false, code: 'PF203_ARCHIVE_MALFORMED' }); assert.equal(streamed, 'ok')
+  assert.deepEqual(containerNames, ['projectionfinder-conversion-runtime-v1'])
   assert.equal(observed.length, 1); assert.match(observed[0], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   assert.equal(new Date(observed[0]).toISOString(), observed[0]); assert.ok(new Date(observed[0]).getTime() >= before && new Date(observed[0]).getTime() <= Date.now())
   assert.deepEqual(await service.inspectPrivateArtifact(env(object(), reply({ ok: true, result }, 400)), request), { ok: false, code: 'PF203_CONTAINER_PROTOCOL' })

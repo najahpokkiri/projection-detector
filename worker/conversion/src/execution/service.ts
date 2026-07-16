@@ -109,7 +109,7 @@ export async function executePrivateVectorPlan(env: ExecutionEnvironment, input:
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), PF204_LIMITS.timeoutMs)
   try {
-    const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-control')
+    const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
     await container.startAndWaitForPorts()
     const response = await container.fetch(new Request('http://projectionfinder-conversion/execute', {
       method: 'POST', signal: controller.signal,

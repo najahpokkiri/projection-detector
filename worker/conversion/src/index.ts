@@ -155,7 +155,7 @@ export class ProjectionFinderConversionWorkflow extends WorkflowEntrypoint<Env, 
     })
 
     await step.do('invoke-allowlisted-container-control', { retries: { limit: 1, delay: '1 second', backoff: 'constant' } }, async () => {
-      const container = this.env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-control')
+      const container = this.env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
       await container.startAndWaitForPorts()
       const response = await container.fetch(new Request('http://projectionfinder-conversion/control', {
         method: 'POST',
