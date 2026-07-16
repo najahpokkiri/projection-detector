@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-conversion",
+  "main": "src/rollback.ts",
+  "compatibility_date": "2026-07-16",
+  "workers_dev": false,
+  "vars": {
+    "PUBLIC_INGRESS_ENABLED": "0",
+    "SERVER_SUBMISSIONS_ENABLED": "0",
+    "SMOKE_PROTOCOL_VERSION": "disabled"
+  },
+  "workflows": [
+    {
+      "binding": "CONVERSION_WORKFLOW",
+      "name": "projectionfinder-conversion-v1",
+      "class_name": "ProjectionFinderConversionWorkflow"
+    }
+  ]
+}

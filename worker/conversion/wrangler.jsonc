@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-conversion",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-16",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "PUBLIC_INGRESS_ENABLED": "0",
+    "SERVER_SUBMISSIONS_ENABLED": "0",
+    "SMOKE_PROTOCOL_VERSION": "pf-201-v1"
+  },
+  "d1_databases": [
+    {
+      "binding": "CONVERSION_JOBS",
+      "database_name": "projectionfinder-conversion-jobs",
+      "database_id": "8155f35c-b9f3-4171-a014-4f3a54eca829"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CONVERSION_PRIVATE",
+      "bucket_name": "projectionfinder-conversion-private"
+    }
+  ],
+  "services": [
+    {
+      "binding": "CONVERSION_SERVICE",
+      "service": "projectionfinder-conversion"
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "CONVERSION_WORKFLOW",
+      "name": "projectionfinder-conversion-v1",
+      "class_name": "ProjectionFinderConversionWorkflow"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "ProjectionFinderConversionContainer",
+      "image": "./container/Dockerfile",
+      "instance_type": "lite",
+      "max_instances": 1,
+      "rollout_active_grace_period": 0
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CONVERSION_CONTAINER",
+        "class_name": "ProjectionFinderConversionContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "pf201-v1-conversion-container",
+      "new_sqlite_classes": ["ProjectionFinderConversionContainer"]
+    }
+  ]
+}

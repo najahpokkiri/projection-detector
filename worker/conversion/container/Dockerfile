@@ -1,0 +1,11 @@
+FROM ghcr.io/osgeo/gdal:ubuntu-small-3.13.1@sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59
+
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --chmod=0555 server.py /app/server.py
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["python3", "/app/server.py"]
