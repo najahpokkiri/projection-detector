@@ -108,3 +108,32 @@ timeout, prewarm, route, production flag, or production resource changed.
 This closes the bounded larger-instance hypothesis without changing the
 contract: instance size did not make the fixed cold gate pass. PF-304 remains
 blocked on genuine platform/authority evidence, and PF-305 remains closed.
+
+### Direct-fetch cold-start adjudication, 2026-07-18 UTC
+
+Cloudflare's current Container SDK documents and implements automatic startup
+for `Container.fetch(request)`. A bounded staging experiment removed the
+explicit readiness call and placed the entire automatic startup plus response-
+header path under one 2,000 ms request abort signal. This was stricter than the
+accepted separate 2,000 ms startup and 5,000 ms fetch bounds; it added no
+prewarm, retry, fallback, capacity increase, or production change.
+
+- Trial Worker version: `cbb54707-ec4c-43fa-8f59-67be90d350b2` on the isolated
+  staging `basic` Container.
+- SDK proof: installed `@cloudflare/containers` 0.3.7 routes the cold
+  `fetch(request)` path through port readiness with `request.signal` as the
+  startup abort signal.
+- Result: non-passing. The PF-303 contract/fixture matrix passed 13 cells with
+  five expected failures, but the first lifecycle inspection again returned
+  `503 INSPECTION_UNAVAILABLE`.
+- Cleanup: readback reported zero orphan objects, duplicate artifacts, and
+  unresolved jobs.
+- Rollback: Worker version
+  `dd482d66-187b-470c-9890-7d47bb34f30d` was restored to 100% of staging
+  traffic. The experimental source change was discarded; committed behavior
+  remains the accepted explicit readiness implementation.
+
+This exhausts the documented direct-fetch alternative as well as the `basic`
+and `standard-2` instance-size hypotheses. Satisfying the unchanged two-second
+cold gate now requires a Cloudflare platform behavior change or a new governing
+PF-203 architecture decision; neither can be inferred from a warm result.
