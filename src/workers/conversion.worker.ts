@@ -10,11 +10,15 @@ import {
   conversionError,
   isCancelRequest,
   isConversionRequest,
+  isParseRequest,
   PF500_LIMITS,
   redactConversionError,
   type LocalConversionRequest,
   type LocalConversionResult,
   type LocalConversionWorkerResponse,
+  type LocalParseFormat,
+  type LocalParseRequest,
+  type LocalParseWorkerResponse,
 } from './protocol'
 
 const active = new Map<string, AbortController>()
@@ -71,6 +75,12 @@ export async function executeConversion(
   }
 }
 
+/** Parse an eligible upload inside the Worker while retaining its existing CRS evidence. */
+export async function executeParse(request: LocalParseRequest, signal?: AbortSignal) {
+  validateParseRequest(request)
+  return parseSource(request.format, request.input, signal)
+}
+
 function validateRequest(request: LocalConversionRequest): void {
   if (!isConversionRequest(request)) {
     throw conversionError('PF500_INVALID_REQUEST', 'Invalid local conversion request')
@@ -84,8 +94,19 @@ function validateRequest(request: LocalConversionRequest): void {
   }
 }
 
+function validateParseRequest(request: LocalParseRequest): void {
+  if (!isParseRequest(request)) throw conversionError('PF500_INVALID_REQUEST', 'Invalid local parse request')
+  const actualBytes = request.input.byteLength
+  if (request.metadata?.byteLength !== undefined && request.metadata.byteLength !== actualBytes) {
+    throw conversionError('PF500_INVALID_REQUEST', 'Input metadata does not match transferred bytes')
+  }
+  if (actualBytes > PF500_LIMITS.maxInputBytes) {
+    throw conversionError('PF500_INPUT_TOO_LARGE', 'Input exceeds local conversion limit', undefined, PF500_LIMITS.maxInputBytes)
+  }
+}
+
 async function parseSource(
-  operation: LocalConversionRequest['operation'],
+  operation: LocalConversionRequest['operation'] | LocalParseFormat,
   input: ArrayBuffer,
   signal?: AbortSignal
 ) {
@@ -94,15 +115,18 @@ async function parseSource(
     switch (operation) {
       case 'geojson-to-shapefile':
       case 'geojson-to-csv':
+      case 'geojson':
         return await parseGeoJSON(decodeText(input))
       case 'csv-to-geojson':
+      case 'csv':
         return await parseCSV(decodeText(input))
       case 'shapefile-to-geojson':
+      case 'shapefile':
         return await parseShapefile(input)
     }
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error) throw error
-    throw conversionError('PF500_INVALID_INPUT', 'Input could not be parsed', operation)
+    throw conversionError('PF500_INVALID_INPUT', 'Input could not be parsed')
   }
 }
 
@@ -130,12 +154,12 @@ function checkCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw conversionError('PF500_CANCELLED', 'Conversion cancelled')
 }
 
-function postResponse(response: LocalConversionWorkerResponse): void {
+function postResponse(response: LocalConversionWorkerResponse | LocalParseWorkerResponse): void {
   const scope = globalThis as unknown as {
-    postMessage?: (message: LocalConversionWorkerResponse, transfer?: Transferable[]) => void
+    postMessage?: (message: LocalConversionWorkerResponse | LocalParseWorkerResponse, transfer?: Transferable[]) => void
   }
   if (typeof scope.postMessage !== 'function') return
-  const transfer = response.ok ? [response.result.data] : []
+  const transfer = response.ok && response.type === 'result' ? [response.result.data] : []
   scope.postMessage(response, transfer)
 }
 
@@ -150,6 +174,20 @@ function installWorkerListener(): void {
     const value = event.data
     if (isCancelRequest(value)) {
       active.get(value.id)?.abort()
+      return
+    }
+    if (isParseRequest(value)) {
+      const controller = new AbortController()
+      active.set(value.id, controller)
+      void executeParse(value, controller.signal)
+        .then((result) => postResponse({ type: 'parse-result', id: value.id, ok: true, result }))
+        .catch((error: unknown) => postResponse({
+          type: 'parse-result',
+          id: value.id,
+          ok: false,
+          error: redactConversionError(error, undefined, controller.signal),
+        }))
+        .finally(() => active.delete(value.id))
       return
     }
     if (!isConversionRequest(value)) {

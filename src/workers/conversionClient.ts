@@ -4,7 +4,11 @@ import {
   type LocalConversionRequest,
   type LocalConversionResult,
   type LocalConversionWorkerResponse,
+  type LocalParseFormat,
+  type LocalParseRequest,
+  type LocalParseWorkerResponse,
 } from './protocol'
+import type { ParseResult } from '@/types'
 
 interface WorkerErrorEvent {
   error?: unknown
@@ -20,6 +24,11 @@ export interface ConversionWorkerLike {
 
 export interface LocalConversionTask {
   promise: Promise<LocalConversionResult>
+  cancel(): void
+}
+
+export interface LocalParseTask {
+  promise: Promise<ParseResult>
   cancel(): void
 }
 
@@ -103,6 +112,39 @@ export class LocalConversionClient {
     }
   }
 
+  parse(
+    format: LocalParseFormat,
+    input: ArrayBuffer,
+    options: { fileName?: string; signal?: AbortSignal } = {}
+  ): LocalParseTask {
+    const id = `pf500-${++this.sequence}`
+    const request: LocalParseRequest = {
+      type: 'parse', id, format, input,
+      metadata: { byteLength: input.byteLength, fileName: options.fileName },
+    }
+    let resolveTask!: (result: ParseResult) => void
+    let rejectTask!: (error: unknown) => void
+    const promise = new Promise<ParseResult>((resolve, reject) => { resolveTask = resolve; rejectTask = reject })
+    const onMessage = (event: MessageEvent | WorkerErrorEvent): void => {
+      const response = (event as MessageEvent<LocalParseWorkerResponse>).data
+      if (!response || response.type !== 'parse-result' || response.id !== id) return
+      this.removePending(id)
+      if (response.ok) resolveTask(response.result)
+      else rejectTask(new ConversionWorkerError(response.error))
+    }
+    const onError = (): void => {
+      this.removePending(id)
+      rejectTask(new ConversionWorkerError(conversionError('PF500_CONVERSION_FAILED', 'Local conversion worker failed')))
+    }
+    this.pending.set(id, { resolve: resolveTask as unknown as (result: LocalConversionResult) => void, reject: rejectTask, onMessage, onError })
+    this.worker.addEventListener('message', onMessage)
+    this.worker.addEventListener('error', onError)
+    if (options.signal && !options.signal.aborted) options.signal.addEventListener('abort', () => this.cancel(id), { once: true })
+    this.worker.postMessage(request, [input])
+    if (options.signal?.aborted) this.cancel(id)
+    return { promise, cancel: () => this.cancel(id) }
+  }
+
   terminate(): void {
     this.worker.terminate()
     for (const [id, pending] of this.pending) {
@@ -153,6 +195,19 @@ export function convertInWorker(
 ): LocalConversionTask {
   const client = new LocalConversionClient()
   const task = client.convert(operation, input, options)
+  const finish = (): void => client.terminate()
+  void task.promise.then(finish, finish)
+  return task
+}
+
+/** Convenience one-shot parser for the upload path. */
+export function parseInWorker(
+  format: LocalParseFormat,
+  input: ArrayBuffer,
+  options: { fileName?: string; signal?: AbortSignal } = {}
+): LocalParseTask {
+  const client = new LocalConversionClient()
+  const task = client.parse(format, input, options)
   const finish = (): void => client.terminate()
   void task.promise.then(finish, finish)
   return task

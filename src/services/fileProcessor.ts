@@ -6,12 +6,10 @@
  */
 
 import type { ParseResult } from '@/types'
-import { parseShapefile } from '@/services/parsers/shapefileParser'
-import { parseGeoJSON } from '@/services/parsers/geojsonParser'
 import { parseGeoTiff } from '@/services/parsers/geotiffParser'
 import { parseGeoPackage } from '@/services/parsers/geopackageParser'
-import { parseCSV } from '@/services/parsers/csvParser'
 import { parseXLSX } from '@/services/parsers/xlsxParser'
+import { parseInWorker } from '@/workers/conversionClient'
 
 /**
  * Supported file types
@@ -119,15 +117,15 @@ export async function processFile(file: File, options?: ProcessOptions): Promise
  */
 async function processShapefile(file: File, lightweight: boolean): Promise<ParseResult> {
   const buffer = await file.arrayBuffer()
-  return parseShapefile(buffer, { lightweight })
+  if (lightweight) throw new Error('Shapefile exceeds the accepted local Worker threshold')
+  return parseInWorker('shapefile', buffer, { fileName: file.name }).promise
 }
 
 /**
  * Process a GeoJSON file
  */
 async function processGeoJSON(file: File): Promise<ParseResult> {
-  const text = await file.text()
-  return parseGeoJSON(text)
+  return parseInWorker('geojson', await file.arrayBuffer(), { fileName: file.name }).promise
 }
 
 /**
@@ -150,8 +148,7 @@ async function processGeoPackage(file: File): Promise<ParseResult> {
  * Process a CSV file
  */
 async function processCSVFile(file: File): Promise<ParseResult> {
-  const text = await file.text()
-  return parseCSV(text)
+  return parseInWorker('csv', await file.arrayBuffer(), { fileName: file.name }).promise
 }
 
 /**

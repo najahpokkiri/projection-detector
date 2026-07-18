@@ -7,6 +7,8 @@ export type LocalConversionOperation =
   | 'csv-to-geojson'
   | 'geojson-to-csv'
 
+export type LocalParseFormat = 'geojson' | 'csv' | 'shapefile'
+
 export const PF500_LIMITS = {
   /** Keep the browser route bounded; larger files must use a separately gated path. */
   maxInputBytes: 64 * 1024 * 1024,
@@ -42,7 +44,18 @@ export interface LocalConversionCancelRequest {
   id: string
 }
 
-export type LocalConversionWorkerRequest = LocalConversionRequest | LocalConversionCancelRequest
+export interface LocalParseRequest {
+  type: 'parse'
+  id: string
+  format: LocalParseFormat
+  input: ArrayBuffer
+  metadata?: {
+    byteLength?: number
+    fileName?: string
+  }
+}
+
+export type LocalConversionWorkerRequest = LocalConversionRequest | LocalParseRequest | LocalConversionCancelRequest
 
 export interface LocalConversionSummary {
   format: ParseResult['format']
@@ -85,6 +98,22 @@ export interface LocalConversionFailure {
 
 export type LocalConversionWorkerResponse = LocalConversionSuccess | LocalConversionFailure
 
+export interface LocalParseSuccess {
+  type: 'parse-result'
+  id: string
+  ok: true
+  result: ParseResult
+}
+
+export interface LocalParseFailure {
+  type: 'parse-result'
+  id: string
+  ok: false
+  error: LocalConversionError
+}
+
+export type LocalParseWorkerResponse = LocalParseSuccess | LocalParseFailure
+
 export function isConversionOperation(value: unknown): value is LocalConversionOperation {
   return (
     value === 'geojson-to-shapefile' ||
@@ -92,6 +121,10 @@ export function isConversionOperation(value: unknown): value is LocalConversionO
     value === 'csv-to-geojson' ||
     value === 'geojson-to-csv'
   )
+}
+
+export function isParseFormat(value: unknown): value is LocalParseFormat {
+  return value === 'geojson' || value === 'csv' || value === 'shapefile'
 }
 
 export function isConversionRequest(value: unknown): value is LocalConversionRequest {
@@ -110,6 +143,18 @@ export function isCancelRequest(value: unknown): value is LocalConversionCancelR
   if (!value || typeof value !== 'object') return false
   const request = value as Partial<LocalConversionCancelRequest>
   return request.type === 'cancel' && typeof request.id === 'string' && request.id.length > 0
+}
+
+export function isParseRequest(value: unknown): value is LocalParseRequest {
+  if (!value || typeof value !== 'object') return false
+  const request = value as Partial<LocalParseRequest>
+  return (
+    request.type === 'parse' &&
+    typeof request.id === 'string' &&
+    request.id.length > 0 &&
+    isParseFormat(request.format) &&
+    request.input instanceof ArrayBuffer
+  )
 }
 
 /** Do not expose parser stacks, file names, or input excerpts to the UI. */

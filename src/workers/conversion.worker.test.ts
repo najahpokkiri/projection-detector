@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseShapefile } from '@/services/parsers/shapefileParser'
 import { ConversionWorkerError, LocalConversionClient, type ConversionWorkerLike } from './conversionClient'
-import { executeConversion } from './conversion.worker'
+import { executeConversion, executeParse } from './conversion.worker'
 import { type LocalConversionWorkerResponse } from './protocol'
 
 const points: GeoJSON.FeatureCollection = {
@@ -32,6 +32,17 @@ function jsonBytes(value: unknown): ArrayBuffer {
 }
 
 describe('PF-500 local conversion worker protocol', () => {
+  it('parses an eligible upload inside the Worker without converting away CRS evidence', async () => {
+    const parsed = await executeParse({
+      type: 'parse',
+      id: 'parse-geojson',
+      format: 'geojson',
+      input: jsonBytes(points),
+    })
+    expect(parsed.features?.features).toHaveLength(2)
+    expect(parsed.crs).toMatchObject({ status: 'FOUND', epsg: 4326 })
+  })
+
   it('round trips GeoJSON points through a real Shapefile ZIP', async () => {
     const encoded = await executeConversion({
       type: 'convert',
