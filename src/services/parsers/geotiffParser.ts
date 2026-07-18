@@ -29,6 +29,14 @@ interface GeoKeys {
   PCSCitationGeoKey?: string
 }
 
+type GeoTiffFileDirectory = Record<string, unknown>
+
+interface GeoTiffInspectionImage {
+  getGDALNoData?: () => number | null
+  getOrigin?: () => Array<number>
+  isTiled?: boolean
+}
+
 /**
  * Extracted GeoKey information
  */
@@ -134,10 +142,21 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
   const metadata: Record<string, unknown> = {
     width,
     height,
+    dimensions: [width, height],
     resolution,
     bitsPerSample: fileDirectory.BitsPerSample,
     samplesPerPixel: fileDirectory.SamplesPerPixel,
   }
+
+  Object.assign(
+    metadata,
+    extractRasterInspectionFacts(
+      fileDirectory as GeoTiffFileDirectory,
+      image as unknown as GeoTiffInspectionImage,
+      bbox,
+      resolution
+    )
+  )
 
   if (geoKeyInfo.unit) {
     metadata.unit = geoKeyInfo.unit
@@ -149,6 +168,225 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
     bbox,
     metadata,
   }
+}
+
+/**
+ * Extract inspection-only raster facts without reading pixels. TIFF tags are
+ * optional, so every fact that cannot be established from the image remains
+ * null rather than being inferred from a fixture or a default.
+ */
+function extractRasterInspectionFacts(
+  fileDirectory: GeoTiffFileDirectory,
+  image: GeoTiffInspectionImage,
+  bbox: [number, number, number, number],
+  resolution: [number, number]
+): Record<string, unknown> {
+  const width = finiteNumber(fileDirectory.ImageWidth)
+  const height = finiteNumber(fileDirectory.ImageLength)
+  const samplesPerPixel = finiteNumber(fileDirectory.SamplesPerPixel)
+  const bitsPerSample = numberArray(fileDirectory.BitsPerSample)
+  const sampleFormats = numberArray(fileDirectory.SampleFormat)
+  const sampleCount = samplesPerPixel ?? bitsPerSample.length
+  const photometric = finiteNumber(fileDirectory.PhotometricInterpretation)
+  const hasPalette = photometric === 3 || numberArray(fileDirectory.ColorMap).length > 0
+  const nodata = readNoData(fileDirectory, image)
+  const bands =
+    bitsPerSample.length > 0
+      ? bitsPerSample.map((bits, index) => ({
+          index: index + 1,
+          dataType: sampleDataType(bits, sampleFormats[index]),
+          nodata,
+          colorInterpretation: colorInterpretation(photometric, hasPalette, index, sampleCount),
+        }))
+      : undefined
+
+  return {
+    bands,
+    nodata,
+    palette:
+      hasPalette || photometric === 0 || photometric === 1 || photometric === 2 || photometric === 4
+        ? hasPalette
+        : null,
+    geotransform: getGeoTransform(fileDirectory, image, resolution),
+    extent: validBbox(bbox) ? bbox : null,
+    tiled: getTiled(fileDirectory, image),
+    overviewCount: getOverviewCount(fileDirectory),
+    compression: compressionName(fileDirectory.Compression),
+    mask: getMaskIndicator(fileDirectory, photometric),
+    ...(width !== null && height !== null ? { dimensions: [width, height] } : {}),
+  }
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function numberArray(value: unknown): number[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+  }
+  if (ArrayBuffer.isView(value)) {
+    if (value instanceof DataView) return []
+    const view = value as unknown as ArrayLike<unknown>
+    return Array.from(view).filter(
+      (item): item is number => typeof item === 'number' && Number.isFinite(item)
+    )
+  }
+  return []
+}
+
+function sampleDataType(bits: number, sampleFormat?: number): string {
+  const format = sampleFormat ?? 1
+  if (format === 1) {
+    if (bits <= 8) return 'Byte'
+    if (bits <= 16) return 'UInt16'
+    if (bits <= 32) return 'UInt32'
+    if (bits === 64) return 'UInt64'
+  }
+  if (format === 2) {
+    if (bits <= 8) return 'Int8'
+    if (bits <= 16) return 'Int16'
+    if (bits <= 32) return 'Int32'
+    if (bits === 64) return 'Int64'
+  }
+  if (format === 3) {
+    if (bits === 16) return 'Float16'
+    if (bits === 32) return 'Float32'
+    if (bits === 64) return 'Float64'
+  }
+  return 'Unknown'
+}
+
+function readNoData(
+  fileDirectory: GeoTiffFileDirectory,
+  image: GeoTiffInspectionImage
+): number | null {
+  if (typeof image.getGDALNoData === 'function') {
+    const value = finiteNumber(image.getGDALNoData())
+    if (value !== null) return value
+  }
+
+  const raw = fileDirectory.GDAL_NODATA
+  if (typeof raw === 'number') return finiteNumber(raw)
+  if (typeof raw === 'string') {
+    const value = Number(raw.trim())
+    return Number.isFinite(value) ? value : null
+  }
+  return null
+}
+
+function colorInterpretation(
+  photometric: number | null,
+  hasPalette: boolean,
+  index: number,
+  sampleCount: number | null
+): string | null {
+  if (hasPalette) return 'Palette'
+  if (photometric === 0 || photometric === 1) return 'Gray'
+  if (photometric === 2) {
+    if (index === 0) return 'Red'
+    if (index === 1) return 'Green'
+    if (index === 2) return 'Blue'
+    if (index === 3 && (sampleCount ?? 0) >= 4) return 'Alpha'
+  }
+  if (photometric === 4) return 'Mask'
+  return null
+}
+
+function validBbox(bbox: [number, number, number, number]): boolean {
+  return bbox.length === 4 && bbox.every((value) => Number.isFinite(value))
+}
+
+function getGeoTransform(
+  fileDirectory: GeoTiffFileDirectory,
+  image: GeoTiffInspectionImage,
+  resolution: [number, number]
+): number[] | null {
+  const transformation = numberArray(fileDirectory.ModelTransformation)
+  if (transformation.length >= 16) {
+    const [m0, m1, , m3, m4, m5, , m7] = transformation
+    if ([m0, m1, m3, m4, m5, m7].every((value) => Number.isFinite(value))) {
+      return [m3, m0, m1, m7, m4, m5]
+    }
+  }
+
+  const tiepoint = numberArray(fileDirectory.ModelTiepoint)
+  const scale = numberArray(fileDirectory.ModelPixelScale)
+  if (tiepoint.length >= 6 && scale.length >= 2) {
+    const [pixelI, pixelJ, , modelX, modelY] = tiepoint
+    const [scaleX, scaleY] = scale
+    if ([pixelI, pixelJ, modelX, modelY, scaleX, scaleY].every((value) => Number.isFinite(value))) {
+      return [modelX - pixelI * scaleX, scaleX, 0, modelY - pixelJ * scaleY, 0, -Math.abs(scaleY)]
+    }
+  }
+
+  if (typeof image.getOrigin === 'function') {
+    try {
+      const origin = image.getOrigin()
+      if (
+        origin.length >= 2 &&
+        Number.isFinite(origin[0]) &&
+        Number.isFinite(origin[1]) &&
+        Number.isFinite(resolution[0]) &&
+        Number.isFinite(resolution[1])
+      ) {
+        return [origin[0], resolution[0], 0, origin[1], 0, resolution[1]]
+      }
+    } catch {
+      // Missing affine tags are represented as null inspection facts.
+    }
+  }
+  return null
+}
+
+function getTiled(
+  fileDirectory: GeoTiffFileDirectory,
+  image: GeoTiffInspectionImage
+): boolean | null {
+  if (typeof image.isTiled === 'boolean') return image.isTiled
+  if (
+    finiteNumber(fileDirectory.TileWidth) !== null &&
+    finiteNumber(fileDirectory.TileLength) !== null
+  ) {
+    return true
+  }
+  if (fileDirectory.StripOffsets !== undefined || fileDirectory.RowsPerStrip !== undefined) {
+    return false
+  }
+  return null
+}
+
+function getOverviewCount(fileDirectory: GeoTiffFileDirectory): number | null {
+  const subIfds = numberArray(fileDirectory.SubIFDs)
+  return subIfds.length > 0 ? subIfds.length : null
+}
+
+function compressionName(value: unknown): string | null {
+  const compression = finiteNumber(value)
+  if (compression === null) return null
+  const names: Record<number, string> = {
+    1: 'NONE',
+    5: 'LZW',
+    6: 'OJPEG',
+    7: 'JPEG',
+    8: 'DEFLATE',
+    32773: 'PACKBITS',
+    34887: 'LERC',
+    50001: 'WEBP',
+  }
+  return names[compression] ?? 'UNKNOWN'
+}
+
+function getMaskIndicator(
+  fileDirectory: GeoTiffFileDirectory,
+  photometric: number | null
+): string | null {
+  const newSubfileType = finiteNumber(fileDirectory.NewSubfileType)
+  if (photometric === 4 || (newSubfileType !== null && (newSubfileType & 4) !== 0)) {
+    return 'per_dataset'
+  }
+  const extraSamples = numberArray(fileDirectory.ExtraSamples)
+  return extraSamples.some((sample) => sample === 1 || sample === 2) ? 'alpha' : null
 }
 
 /**

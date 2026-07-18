@@ -6,6 +6,28 @@ vi.mock('geotiff', () => ({
   fromArrayBuffer: vi.fn(),
 }))
 
+async function parseInspectionMock(
+  fileDirectory: Record<string, unknown>,
+  geoKeys: Record<string, unknown> = { GTModelTypeGeoKey: 1, ProjectedCSTypeGeoKey: 3857 },
+  imageOverrides: Record<string, unknown> = {}
+) {
+  const geotiff = await import('geotiff')
+  const mockImage = {
+    getBoundingBox: () => [0, 0, 160, 160],
+    getResolution: () => [10, -10],
+    getWidth: () => fileDirectory.ImageWidth ?? 16,
+    getHeight: () => fileDirectory.ImageLength ?? 16,
+    getGeoKeys: () => geoKeys,
+    getFileDirectory: () => fileDirectory,
+    ...imageOverrides,
+  }
+  const mockTiff = { getImage: vi.fn().mockResolvedValue(mockImage) }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue(mockTiff as any)
+  return parseGeoTiff(new ArrayBuffer(100))
+}
+
 describe('GeoTIFF Parser', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -180,6 +202,158 @@ describe('GeoTIFF Parser', () => {
 
       expect(result.crs.epsg).toBe(32633)
       expect(result.crs.status).toBe('FOUND')
+    })
+
+    it('exposes dimensions, extent, transform, tiling, overviews, and compression for a known CRS', async () => {
+      const result = await parseInspectionMock(
+        {
+          ImageWidth: 16,
+          ImageLength: 16,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+          PhotometricInterpretation: 1,
+          ModelTiepoint: [0, 0, 0, 100, 200, 0],
+          ModelPixelScale: [10, 10, 0],
+          TileWidth: 16,
+          TileLength: 16,
+          SubIFDs: [1, 2],
+          Compression: 8,
+        },
+        { GTModelTypeGeoKey: 1, ProjectedCSTypeGeoKey: 3857 },
+        { isTiled: true, getGDALNoData: () => null }
+      )
+
+      expect(result.crs.status).toBe('FOUND')
+      expect(result.crs.epsg).toBe(3857)
+      expect(result.metadata?.dimensions).toEqual([16, 16])
+      expect(result.metadata?.extent).toEqual([0, 0, 160, 160])
+      expect(result.metadata?.geotransform).toEqual([100, 10, 0, 200, 0, -10])
+      expect(result.metadata?.tiled).toBe(true)
+      expect(result.metadata?.overviewCount).toBe(2)
+      expect(result.metadata?.compression).toBe('DEFLATE')
+    })
+
+    it('keeps unavailable inspection facts nullable when CRS GeoKeys and affine tags are absent', async () => {
+      const result = await parseInspectionMock(
+        {
+          ImageWidth: 2,
+          ImageLength: 2,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+        },
+        {}
+      )
+
+      expect(result.crs.status).toBe('UNKNOWN')
+      expect(result.metadata?.geotransform).toBeNull()
+      expect(result.metadata?.overviewCount).toBeNull()
+      expect(result.metadata?.compression).toBeNull()
+      expect(result.metadata?.tiled).toBeNull()
+      expect(result.metadata?.nodata).toBeNull()
+      expect(result.metadata?.palette).toBeNull()
+    })
+
+    it('describes a multiband continuous raster without inventing nodata', async () => {
+      const result = await parseInspectionMock(
+        {
+          ImageWidth: 8,
+          ImageLength: 8,
+          BitsPerSample: [16, 16, 16],
+          SampleFormat: [1, 1, 1],
+          SamplesPerPixel: 3,
+          PhotometricInterpretation: 2,
+          Compression: 5,
+          TileWidth: 8,
+          TileLength: 8,
+        },
+        { GTModelTypeGeoKey: 1, ProjectedCSTypeGeoKey: 3857 },
+        { isTiled: true, getGDALNoData: () => null }
+      )
+
+      expect(result.metadata?.bands).toEqual([
+        { index: 1, dataType: 'UInt16', nodata: null, colorInterpretation: 'Red' },
+        { index: 2, dataType: 'UInt16', nodata: null, colorInterpretation: 'Green' },
+        { index: 3, dataType: 'UInt16', nodata: null, colorInterpretation: 'Blue' },
+      ])
+      expect(result.metadata?.palette).toBe(false)
+      expect(result.metadata?.compression).toBe('LZW')
+    })
+
+    it('reports palette, nodata, and an explicit dataset mask', async () => {
+      const result = await parseInspectionMock(
+        {
+          ImageWidth: 4,
+          ImageLength: 3,
+          BitsPerSample: [8],
+          SampleFormat: [1],
+          SamplesPerPixel: 1,
+          PhotometricInterpretation: 3,
+          ColorMap: [0, 1, 2],
+          NewSubfileType: 4,
+          Compression: 8,
+        },
+        { GTModelTypeGeoKey: 2, GeographicTypeGeoKey: 4326 },
+        { getGDALNoData: () => 255 }
+      )
+
+      expect(result.crs.epsg).toBe(4326)
+      expect(result.metadata?.bands).toEqual([
+        { index: 1, dataType: 'Byte', nodata: 255, colorInterpretation: 'Palette' },
+      ])
+      expect(result.metadata?.palette).toBe(true)
+      expect(result.metadata?.mask).toBe('per_dataset')
+    })
+
+    it('describes float elevation and categorical rasters using sample format and palette tags', async () => {
+      const elevation = await parseInspectionMock(
+        {
+          ImageWidth: 5,
+          ImageLength: 5,
+          BitsPerSample: [32],
+          SampleFormat: [3],
+          SamplesPerPixel: 1,
+          PhotometricInterpretation: 1,
+          Compression: 34887,
+        },
+        { GTModelTypeGeoKey: 2, GeographicTypeGeoKey: 4326 },
+        { getGDALNoData: () => -9999 }
+      )
+      expect(elevation.metadata?.bands).toEqual([
+        { index: 1, dataType: 'Float32', nodata: -9999, colorInterpretation: 'Gray' },
+      ])
+      expect(elevation.metadata?.compression).toBe('LERC')
+
+      const categorical = await parseInspectionMock(
+        {
+          ImageWidth: 6,
+          ImageLength: 6,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+          PhotometricInterpretation: 3,
+          ColorMap: [0, 1, 2],
+        },
+        { GTModelTypeGeoKey: 1, ProjectedCSTypeGeoKey: 32633 },
+        { getGDALNoData: () => 0 }
+      )
+      expect(categorical.metadata?.bands).toEqual([
+        { index: 1, dataType: 'Byte', nodata: 0, colorInterpretation: 'Palette' },
+      ])
+    })
+
+    it('preserves user-facing malformed GeoTIFF errors', async () => {
+      const geotiff = await import('geotiff')
+      vi.mocked(geotiff.fromArrayBuffer).mockRejectedValueOnce(new Error('Not a TIFF file'))
+      await expect(parseGeoTiff(new ArrayBuffer(10))).rejects.toThrow(
+        'This file is not a valid TIFF/GeoTIFF. Please ensure you are uploading a GeoTIFF file.'
+      )
+
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValueOnce({
+        getImage: vi.fn().mockRejectedValue(new Error('Offset is outside the bounds')),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any)
+      await expect(parseGeoTiff(new ArrayBuffer(10))).rejects.toThrow(
+        'Invalid GeoTIFF structure. The file may be corrupted or use an unsupported format.'
+      )
     })
   })
 
