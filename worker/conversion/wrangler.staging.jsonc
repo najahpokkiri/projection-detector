@@ -32,7 +32,7 @@
     {
       "binding": "CONVERSION_JOBS",
       "database_name": "projectionfinder-conversion-staging-jobs",
-      "database_id": "ca3ec0e6-e0bc-40ff-9f65-6d19d612be9c"
+      "database_id": "6e36ef2a-9baf-408b-a535-beddc9a386d5"
     }
   ],
   "r2_buckets": [
