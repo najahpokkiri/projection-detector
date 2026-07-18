@@ -51,6 +51,7 @@ Checkpoint date: 2026-07-18 UTC. This is a stop point, not authorization to retr
 
 ### Git and worktree authority
 
+- Durable handoff commit: `628a403f521f92aa0197daba2cd764181a8b6e38` (`docs: checkpoint PF-304 staging blocker`). This is the repository tip from which a new continuation must start.
 - Actual current `HEAD`: `7c2860df7450c219ecee4b82b884a44b61a24998` (`feat: harden PF-304 staging evidence`).
 - Actual current `origin/main`: `7c2860df7450c219ecee4b82b884a44b61a24998`.
 - Authority-requested base values: `HEAD` `776c268` (`feat: add PF-304 isolated staging topology`) and `origin/main` `42130bf` (`feat: add PF-303 staging integration suite`). They remain the requested historical checkpoint values; they are not the current repository tips because `7c2860d` was already committed and pushed before this handoff.
