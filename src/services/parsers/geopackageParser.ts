@@ -16,7 +16,10 @@
  *      or the matcher cannot resolve it
  */
 
-import initSqlJsDefault from 'sql.js'
+// Vite's browser export condition does not expose a static default binding for
+// sql.js. Namespace access preserves the browser entry while avoiding that
+// import-time failure.
+import * as sqlJsModule from 'sql.js'
 import type { SqlJsStatic, Database, QueryExecResult } from 'sql.js'
 import type { ParseResult, CRSResult } from '@/types'
 import { getCRSDefinition } from '@/crs/registry'
@@ -24,6 +27,10 @@ import { matchWktToEpsg } from '@/services/wktMatcher'
 
 const SQL_JS_VERSION = '1.14.1'
 const SQL_JS_CDN = `https://sql.js.org/dist/v${SQL_JS_VERSION}`
+
+const initSqlJsDefault = (sqlJsModule as unknown as {
+  default: (config: { locateFile: (file: string) => string }) => Promise<SqlJsStatic>
+}).default
 
 type SqlJsLoader = () => Promise<SqlJsStatic>
 
