@@ -161,6 +161,13 @@ export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreate
   return { job: { id: safeId(jobId), outputId: safeId(output.id), outputSha256: output.sha256, receiptCorrelationId: safeId(receipt?.correlationId) }, states, workflowStartToEndMs: workflowMetric(finalJob), metrics: { inputBytes: bytes.byteLength, outputBytes: outputBytes.byteLength, containerRuntimeMs: receipt?.resources?.durationMs } }
 }
 
+export async function settleLifecycleBatch(promises) {
+  const outcomes = await Promise.allSettled(promises)
+  const failure = outcomes.find((outcome) => outcome.status === 'rejected')
+  if (failure) throw failure.reason
+  return outcomes.map((outcome) => outcome.value)
+}
+
 function incompleteReport(report, id, detail) {
   report.status = 'incomplete'
   report.results.push(result(id, 'incomplete', detail))
@@ -196,7 +203,7 @@ export async function executeStaging(origin, controls = DEFAULT_CONTROLS, { fetc
     const cold = await runLifecycle(target, controls, { fetchFn, onCreated: track }); lifecycleMetrics.push(cold.metrics)
     const warm = await runLifecycle(target, controls, { fetchFn, onCreated: track }); lifecycleMetrics.push(warm.metrics)
     report.evidence.push({ kind: 'cold', ...cold }, { kind: 'warm', ...warm })
-    const load = await Promise.all(Array.from({ length: LOAD_PLAN.concurrentJobs }, async () => { const item = await runLifecycle(target, controls, { fetchFn, onCreated: track }); lifecycleMetrics.push(item.metrics); return item }))
+    const load = await settleLifecycleBatch(Array.from({ length: LOAD_PLAN.concurrentJobs }, async () => { const item = await runLifecycle(target, controls, { fetchFn, onCreated: track }); lifecycleMetrics.push(item.metrics); return item }))
     report.evidence.push(...load.map((item) => ({ kind: 'load', ...item })))
     const workflowDurations = load.map((item) => item.workflowStartToEndMs).filter(Number.isFinite).sort((a, b) => a - b)
     const p95 = workflowDurations.length === LOAD_PLAN.concurrentJobs ? workflowDurations[Math.ceil(workflowDurations.length * 0.95) - 1] : null

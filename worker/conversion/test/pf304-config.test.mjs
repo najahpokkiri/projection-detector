@@ -5,6 +5,7 @@ import test from 'node:test'
 
 const root = new URL('../../..', import.meta.url)
 const configUrl = new URL('../wrangler.staging.jsonc', import.meta.url)
+const apiConfigUrl = new URL('../../api/wrangler.staging.jsonc', import.meta.url)
 const dockerUrl = new URL('../container/Dockerfile.staging', import.meta.url)
 
 test('PF-304 staging config is isolated, private, and conversion-only', async () => {
@@ -26,6 +27,11 @@ test('PF-304 staging config is isolated, private, and conversion-only', async ()
   assert.equal(config.containers[0].image, './container/Dockerfile.staging')
   assert.equal(config.containers[0].instance_type, 'basic')
   assert.equal(config.containers[0].max_instances, 1)
+  const apiConfig = JSON.parse(await readFile(apiConfigUrl, 'utf8'))
+  assert.deepEqual(apiConfig.ratelimits, [
+    { name: 'CONVERSION_CREATE_RATE_LIMIT', namespace_id: '30401', simple: { limit: 20, period: 60 } },
+    { name: 'CONVERSION_ACTION_RATE_LIMIT', namespace_id: '30402', simple: { limit: 120, period: 60 } },
+  ])
 })
 
 test('PF-304 staging image alone enables deterministic timeout and resource fixtures', async () => {

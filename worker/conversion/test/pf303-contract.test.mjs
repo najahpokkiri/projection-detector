@@ -8,7 +8,7 @@ const matrixUrl = new URL('../../../fixtures/projectionfinder/e2e-matrix.v1.json
 const capabilityUrl = new URL('../../../contracts/projectionfinder/capability-matrix.v1.json', import.meta.url)
 const manifestUrl = new URL('../../../fixtures/projectionfinder/manifest.v1.json', import.meta.url)
 const { validateMatrix, validateCurrentMatrix } = await import(new URL('../../../scripts/pf303-contract-validator.mjs', import.meta.url))
-const { dryPlan, executeStaging, failureTablePass, runLifecycle, stagingTarget } = await import(new URL('../../../scripts/pf303-staging-suite.mjs', import.meta.url))
+const { dryPlan, executeStaging, failureTablePass, runLifecycle, settleLifecycleBatch, stagingTarget } = await import(new URL('../../../scripts/pf303-staging-suite.mjs', import.meta.url))
 const { validateReport } = await import(new URL('../../../scripts/pf303-report-validator.mjs', import.meta.url))
 
 const readJson = async (url) => JSON.parse(await readFile(url, 'utf8'))
@@ -99,4 +99,12 @@ test('PF-303 registers a private cleanup identity immediately after create even 
   }
   await assert.rejects(runLifecycle('https://api.staging.projectionfinder.com', { requestTimeoutMs: 1_000, pollTimeoutMs: 1_000 }, { fetchFn, onCreated: async (identity) => { seen.push(identity) } }), /signed upload failed/)
   assert.deepEqual(seen, [{ jobId: '11111111-1111-4111-8111-111111111111', ownerCapability: 'a'.repeat(64), inputArtifactId: '22222222-2222-4222-8222-222222222222' }])
+})
+
+test('PF-303 awaits every concurrent lifecycle before surfacing a load failure', async () => {
+  const completed = []
+  const first = Promise.reject(new Error('load create failed'))
+  const second = new Promise((resolve) => setTimeout(() => { completed.push('late sibling'); resolve('ok') }, 10))
+  await assert.rejects(settleLifecycleBatch([first, second]), /load create failed/)
+  assert.deepEqual(completed, ['late sibling'])
 })
