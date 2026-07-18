@@ -44,3 +44,33 @@ Remaining acceptance evidence:
 1. Demonstrate a genuine cold start that succeeds within the fixed PF-203 bounds, or revise the accepted PF-203 contract through its governing authority.
 2. Complete the ten-run PF-303 cold/warm/load matrix and the five real injected-failure rows; unobserved cancellation/tamper races remain non-passing.
 3. Capture finite cold/warm Workflow timing and cost dimensions including the USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.
+
+## Checkpoint handoff
+
+Checkpoint date: 2026-07-18 UTC. This is a stop point, not authorization to retry, deploy, poll, review, or begin PF-305.
+
+### Git and worktree authority
+
+- Actual current `HEAD`: `7c2860df7450c219ecee4b82b884a44b61a24998` (`feat: harden PF-304 staging evidence`).
+- Actual current `origin/main`: `7c2860df7450c219ecee4b82b884a44b61a24998`.
+- Authority-requested base values: `HEAD` `776c268` (`feat: add PF-304 isolated staging topology`) and `origin/main` `42130bf` (`feat: add PF-303 staging integration suite`). They remain the requested historical checkpoint values; they are not the current repository tips because `7c2860d` was already committed and pushed before this handoff.
+- Dirty paths intentionally preserved and excluded from this checkpoint commit: modified `docs/PROJECTIONFINDER_FULL_ORCHESTRATION_GOAL_2026-07-15.md`; untracked `.opencode/`; untracked `docs/planning/`.
+
+### Status by environment
+
+| Scope | Status | Evidence / boundary |
+| --- | --- | --- |
+| Implemented | PF-304 isolated topology and the Cloudflare platform cancellation options are implemented. | The private staging Worker uses one `basic` Container and passes the fixed PF-203 2,000 ms instance/port readiness options to `startAndWaitForPorts`; the inspection fetch remains bounded at 5,000 ms. |
+| Local | Passing focused checks exist for PF-203/PF-303/PF-304 configuration, contract, and adapter behavior. | Local results do not prove a platform cold start and cannot replace staging acceptance. |
+| Staging | Provisioned and live at the isolated origin; warm direct lifecycle passed; cold acceptance failed. | Worker version `25b9b832-ffb8-4c33-b864-1a6f1c37bda4`; Container app `a03b76e5-e729-40cd-a018-010345ba11ea`; configured image digest starts `sha256:9ebcbf19f8691f`. The warm lifecycle produced receipt/hash/one-time download and zero D1/R2 residue. |
+| Live / production | Not accepted and unchanged. | No public production conversion flag, capacity setting, route, D1, R2, or deployment is part of PF-304 evidence. |
+
+### Exact blocker and accepted frontier
+
+The cold-start blocker is exact: with the fixed PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This is a non-passing result. There is no timeout increase and no prewarm workaround. The warm-path result and zero-residue cleanup remain evidence only for the warm direct lifecycle, not cold acceptance.
+
+PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. The only ready work is to close PF-304 with governing-authority-approved cold-start evidence, complete its required matrix/failure/cost/rollback evidence, or obtain an explicit revision of the fixed PF-203 contract.
+
+### Continuation authority
+
+Any later continuation must start from this checkpoint, [the master implementation plan](/root/projection-detector/docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md), and a new explicit user instruction. It must resume at PF-304 evidence closure only, preserve the fixed PF-203 2,000 ms bound, keep the staging topology isolated, leave the listed dirty paths untouched unless separately authorized, and must not begin PF-305 based on this checkpoint.
