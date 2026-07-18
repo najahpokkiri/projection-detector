@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest'
+import { parseShapefile } from '@/services/parsers/shapefileParser'
+import { ConversionWorkerError, LocalConversionClient, type ConversionWorkerLike } from './conversionClient'
+import { executeConversion } from './conversion.worker'
+import { type LocalConversionWorkerResponse } from './protocol'
+
+const points: GeoJSON.FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { name: 'London', rank: 1 },
+      geometry: { type: 'Point', coordinates: [-0.1278, 51.5074] },
+    },
+    {
+      type: 'Feature',
+      properties: { name: 'Paris', rank: 2 },
+      geometry: { type: 'Point', coordinates: [2.3522, 48.8566] },
+    },
+  ],
+}
+
+function bytes(text: string): ArrayBuffer {
+  const encoded = new TextEncoder().encode(text)
+  const output = new ArrayBuffer(encoded.byteLength)
+  new Uint8Array(output).set(encoded)
+  return output
+}
+
+function jsonBytes(value: unknown): ArrayBuffer {
+  return bytes(JSON.stringify(value))
+}
+
+describe('PF-500 local conversion worker protocol', () => {
+  it('round trips GeoJSON points through a real Shapefile ZIP', async () => {
+    const encoded = await executeConversion({
+      type: 'convert',
+      id: 'zip-round-trip',
+      operation: 'geojson-to-shapefile',
+      input: jsonBytes(points),
+    })
+
+    expect(encoded.mimeType).toBe('application/zip')
+    expect(encoded.summary).toMatchObject({ format: 'geojson', featureCount: 2, crsStatus: 'FOUND', epsg: 4326 })
+    const parsed = await parseShapefile(encoded.data)
+    expect(parsed.features?.features).toHaveLength(2)
+    expect(parsed.features?.features[0].properties).toMatchObject({ name: 'London', rank: 1 })
+    expect((parsed.features?.features[0].geometry as GeoJSON.Point).coordinates).toEqual([
+      -0.1278,
+      51.5074,
+    ])
+  })
+
+  it('preserves homogeneous polygon and line geometries in Shapefile records', async () => {
+    const polygon: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { kind: 'polygon' },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [0, 0],
+                [2, 0],
+                [2, 2],
+                [0, 2],
+                [0, 0],
+              ],
+            ],
+          },
+        },
+      ],
+    }
+    const polygonZip = await executeConversion({
+      type: 'convert',
+      id: 'polygon-zip',
+      operation: 'geojson-to-shapefile',
+      input: jsonBytes(polygon),
+    })
+    const parsedPolygon = await parseShapefile(polygonZip.data)
+    expect(parsedPolygon.features?.features[0].geometry.type).toBe('Polygon')
+    expect(parsedPolygon.features?.features[0].properties).toMatchObject({ kind: 'polygon' })
+    expect(parsedPolygon.crs.status).toBe('FOUND')
+    expect(parsedPolygon.crs.epsg).toBe(4326)
+    expect((parsedPolygon.features?.features[0].geometry as GeoJSON.Polygon).coordinates[0]).toEqual([
+      [0, 0],
+      [2, 0],
+      [2, 2],
+      [0, 2],
+      [0, 0],
+    ])
+
+    const line: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { kind: 'line' },
+          geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1], [2, 0]] },
+        },
+      ],
+    }
+    const lineZip = await executeConversion({
+      type: 'convert',
+      id: 'line-zip',
+      operation: 'geojson-to-shapefile',
+      input: jsonBytes(line),
+    })
+    const parsedLine = await parseShapefile(lineZip.data)
+    expect(parsedLine.features?.features[0].geometry.type).toBe('LineString')
+    expect(parsedLine.features?.features[0].properties).toMatchObject({ kind: 'line' })
+    expect((parsedLine.features?.features[0].geometry as GeoJSON.LineString).coordinates).toEqual([
+      [0, 0],
+      [1, 1],
+      [2, 0],
+    ])
+
+    const multiPolygon: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { kind: 'multi-polygon' },
+          geometry: {
+            type: 'MultiPolygon',
+            coordinates: [
+              [[[10, 10], [11, 10], [11, 11], [10, 11], [10, 10]]],
+              [[[20, 20], [21, 20], [21, 21], [20, 21], [20, 20]]],
+            ],
+          },
+        },
+      ],
+    }
+    const multiPolygonZip = await executeConversion({
+      type: 'convert',
+      id: 'multi-polygon-zip',
+      operation: 'geojson-to-shapefile',
+      input: jsonBytes(multiPolygon),
+    })
+    const parsedMultiPolygon = await parseShapefile(multiPolygonZip.data)
+    expect(parsedMultiPolygon.features?.features[0].properties).toMatchObject({ kind: 'multi-polygon' })
+    expect(parsedMultiPolygon.features?.features[0].geometry.type).toMatch(/Polygon/)
+  })
+
+  it('converts CSV coordinates to GeoJSON and back without changing coordinates', async () => {
+    const csv = bytes('name,lat,lon\r\nLondon,51.5074,-0.1278\r\nParis,48.8566,2.3522\r\n')
+    const geojson = await executeConversion({
+      type: 'convert',
+      id: 'csv-to-json',
+      operation: 'csv-to-geojson',
+      input: csv,
+    })
+    const parsed = JSON.parse(new TextDecoder().decode(geojson.data)) as GeoJSON.FeatureCollection
+    expect(parsed.features).toHaveLength(2)
+    expect((parsed.features[0].geometry as GeoJSON.Point).coordinates).toEqual([-0.1278, 51.5074])
+
+    const back = await executeConversion({
+      type: 'convert',
+      id: 'json-to-csv',
+      operation: 'geojson-to-csv',
+      input: geojson.data,
+    })
+    expect(new TextDecoder().decode(back.data)).toContain('name,lat,lon')
+    expect(new TextDecoder().decode(back.data)).toContain('London,51.5074,-0.1278')
+  })
+
+  it('returns bounded structured errors without exposing parser details', async () => {
+    await expect(
+      executeConversion({
+        type: 'convert',
+        id: 'bad-json',
+        operation: 'geojson-to-csv',
+        input: bytes('{ not json and secret-file-name.geojson }'),
+      })
+    ).rejects.toMatchObject({ code: 'PF500_INVALID_INPUT' })
+
+    const invalid = await executeConversion({
+      type: 'convert',
+      id: 'bad-json-2',
+      operation: 'geojson-to-csv',
+      input: bytes('{ not json }'),
+    }).catch((error: unknown) => error)
+    expect(String((invalid as Error).stack ?? '')).not.toContain('secret-file-name')
+  })
+
+  it('honours cooperative cancellation before parsing', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      executeConversion(
+        {
+          type: 'convert',
+          id: 'cancelled',
+          operation: 'geojson-to-csv',
+          input: jsonBytes(points),
+        },
+        controller.signal
+      )
+    ).rejects.toMatchObject({ code: 'PF500_CANCELLED' })
+  })
+})
+
+class FakeWorker implements ConversionWorkerLike {
+  readonly transfers: Transferable[][] = []
+  private readonly messageListeners = new Set<(event: MessageEvent) => void>()
+  private readonly errorListeners = new Set<(event: ErrorEvent) => void>()
+  private cancelled = false
+
+  postMessage(message: unknown, transfer?: Transferable[]): void {
+    if (transfer) this.transfers.push(transfer)
+    const request = message as { type: string; id: string; operation?: 'csv-to-geojson'; input?: ArrayBuffer }
+    if (request.type === 'cancel') {
+      this.cancelled = true
+      queueMicrotask(() =>
+        this.emit({
+          type: 'result',
+          id: request.id,
+          ok: false,
+          error: { code: 'PF500_CANCELLED', message: 'Conversion cancelled', operation: request.operation },
+        } satisfies LocalConversionWorkerResponse)
+      )
+      return
+    }
+    queueMicrotask(() => {
+      if (this.cancelled) return
+      this.emit({
+        type: 'result',
+        id: request.id,
+        ok: true,
+        result: {
+          operation: request.operation ?? 'csv-to-geojson',
+          data: request.input ?? new ArrayBuffer(0),
+          mimeType: 'application/geo+json',
+          fileName: 'conversion.geojson',
+          summary: { format: 'csv', featureCount: 0, crsStatus: 'UNKNOWN' },
+          inputBytes: request.input?.byteLength ?? 0,
+          outputBytes: request.input?.byteLength ?? 0,
+        },
+      } satisfies LocalConversionWorkerResponse)
+    })
+  }
+
+  addEventListener(type: 'message' | 'error', listener: (event: MessageEvent | ErrorEvent) => void): void {
+    if (type === 'message') this.messageListeners.add(listener as (event: MessageEvent) => void)
+    else this.errorListeners.add(listener as (event: ErrorEvent) => void)
+  }
+
+  removeEventListener(type: 'message' | 'error', listener: (event: MessageEvent | ErrorEvent) => void): void {
+    if (type === 'message') this.messageListeners.delete(listener as (event: MessageEvent) => void)
+    else this.errorListeners.delete(listener as (event: ErrorEvent) => void)
+  }
+
+  terminate(): void {
+    this.cancelled = true
+  }
+
+  private emit(response: LocalConversionWorkerResponse): void {
+    const event = { data: response } as MessageEvent
+    this.messageListeners.forEach((listener) => listener(event))
+  }
+}
+
+describe('LocalConversionClient', () => {
+  it('transfers input buffers and resolves worker responses', async () => {
+    const fake = new FakeWorker()
+    const client = new LocalConversionClient({ workerFactory: () => fake })
+    const input = bytes('lat,lon\n1,2\n')
+    const task = client.convert('csv-to-geojson', input)
+    const result = await task.promise
+    expect(result.mimeType).toBe('application/geo+json')
+    expect(fake.transfers).toHaveLength(1)
+    expect(fake.transfers[0][0]).toBe(input)
+    client.terminate()
+  })
+
+  it('propagates structured cancellation errors', async () => {
+    const fake = new FakeWorker()
+    const client = new LocalConversionClient({ workerFactory: () => fake })
+    const task = client.convert('csv-to-geojson', bytes('lat,lon\n1,2\n'))
+    task.cancel()
+    await expect(task.promise).rejects.toBeInstanceOf(ConversionWorkerError)
+    await expect(task.promise).rejects.toMatchObject({ code: 'PF500_CANCELLED' })
+    client.terminate()
+  })
+})
