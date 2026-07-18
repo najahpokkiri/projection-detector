@@ -41,6 +41,9 @@ interface Pending {
   reject: (error: unknown) => void
   onMessage: (event: MessageEvent | WorkerErrorEvent) => void
   onError: (event: MessageEvent | WorkerErrorEvent) => void
+  signal?: AbortSignal
+  onAbort?: () => void
+  operation?: LocalConversionOperation
 }
 
 /** A small client facade that keeps all parsing and conversion inside the Worker. */
@@ -48,6 +51,7 @@ export class LocalConversionClient {
   private readonly worker: ConversionWorkerLike
   private readonly pending = new Map<string, Pending>()
   private sequence = 0
+  private terminated = false
 
   constructor(options: LocalConversionClientOptions = {}) {
     this.worker = options.workerFactory?.() ?? createDefaultWorker()
@@ -58,6 +62,8 @@ export class LocalConversionClient {
     input: ArrayBuffer,
     options: { fileName?: string; signal?: AbortSignal } = {}
   ): LocalConversionTask {
+    if (this.terminated) return cancelledTask<LocalConversionResult>()
+
     const id = `pf500-${++this.sequence}`
     const request: LocalConversionRequest = {
       type: 'convert',
@@ -91,18 +97,29 @@ export class LocalConversionClient {
         )
       )
     }
-    this.pending.set(id, { resolve: resolveTask, reject: rejectTask, onMessage, onError })
     this.worker.addEventListener('message', onMessage)
     this.worker.addEventListener('error', onError)
 
-    if (options.signal) {
-      if (!options.signal.aborted) {
-        options.signal.addEventListener('abort', () => this.cancel(id), { once: true })
-      }
+    let onAbort: (() => void) | undefined
+    if (options.signal && !options.signal.aborted) {
+      onAbort = () => this.cancel(id)
+      options.signal.addEventListener('abort', onAbort, { once: true })
     }
+    this.pending.set(id, {
+      resolve: resolveTask,
+      reject: rejectTask,
+      onMessage,
+      onError,
+      signal: options.signal,
+      onAbort,
+      operation,
+    })
     // The input ArrayBuffer is explicitly transferred and therefore detached from the caller.
-    this.worker.postMessage(request, [input])
-    if (options.signal?.aborted) this.cancel(id)
+    if (options.signal?.aborted) {
+      this.cancel(id)
+    } else {
+      this.worker.postMessage(request, [input])
+    }
 
     return {
       promise,
@@ -117,6 +134,8 @@ export class LocalConversionClient {
     input: ArrayBuffer,
     options: { fileName?: string; signal?: AbortSignal } = {}
   ): LocalParseTask {
+    if (this.terminated) return cancelledTask<ParseResult>()
+
     const id = `pf500-${++this.sequence}`
     const request: LocalParseRequest = {
       type: 'parse', id, format, input,
@@ -136,28 +155,48 @@ export class LocalConversionClient {
       this.removePending(id)
       rejectTask(new ConversionWorkerError(conversionError('PF500_CONVERSION_FAILED', 'Local conversion worker failed')))
     }
-    this.pending.set(id, { resolve: resolveTask as unknown as (result: LocalConversionResult) => void, reject: rejectTask, onMessage, onError })
+    let onAbort: (() => void) | undefined
+    if (options.signal && !options.signal.aborted) {
+      onAbort = () => this.cancel(id)
+      options.signal.addEventListener('abort', onAbort, { once: true })
+    }
+    this.pending.set(id, {
+      resolve: resolveTask as unknown as (result: LocalConversionResult) => void,
+      reject: rejectTask,
+      onMessage,
+      onError,
+      signal: options.signal,
+      onAbort,
+    })
     this.worker.addEventListener('message', onMessage)
     this.worker.addEventListener('error', onError)
-    if (options.signal && !options.signal.aborted) options.signal.addEventListener('abort', () => this.cancel(id), { once: true })
-    this.worker.postMessage(request, [input])
-    if (options.signal?.aborted) this.cancel(id)
+    if (options.signal?.aborted) {
+      this.cancel(id)
+    } else {
+      this.worker.postMessage(request, [input])
+    }
     return { promise, cancel: () => this.cancel(id) }
   }
 
   terminate(): void {
-    this.worker.terminate()
-    for (const [id, pending] of this.pending) {
-      pending.reject(
-        new ConversionWorkerError(conversionError('PF500_CANCELLED', 'Conversion cancelled'))
-      )
+    if (this.terminated) return
+    this.terminated = true
+    const pending = [...this.pending.entries()]
+    for (const [id, task] of pending) {
       this.removePending(id)
+      task.reject(
+        new ConversionWorkerError(conversionError('PF500_CANCELLED', 'Conversion cancelled', task.operation))
+      )
     }
+    this.worker.terminate()
   }
 
   private cancel(id: string): void {
     if (!this.pending.has(id)) return
-    this.worker.postMessage({ type: 'cancel', id })
+    // Conversion and parsing are synchronous inside the Worker. A queued cancel
+    // message cannot be observed until that work returns, so cancellation must
+    // hard-terminate the Worker and settle every task that shared it.
+    this.terminate()
   }
 
   private removePending(id: string): void {
@@ -165,8 +204,16 @@ export class LocalConversionClient {
     if (!pending) return
     this.worker.removeEventListener?.('message', pending.onMessage)
     this.worker.removeEventListener?.('error', pending.onError)
+    if (pending.signal && pending.onAbort) pending.signal.removeEventListener('abort', pending.onAbort)
     this.pending.delete(id)
   }
+}
+
+function cancelledTask<T>(): { promise: Promise<T>; cancel(): void } {
+  const promise = Promise.reject<T>(
+    new ConversionWorkerError(conversionError('PF500_CANCELLED', 'Conversion cancelled'))
+  )
+  return { promise, cancel: () => undefined }
 }
 
 export class ConversionWorkerError extends Error {

@@ -196,7 +196,7 @@ describe('PF-500 local conversion worker protocol', () => {
     expect(String((invalid as Error).stack ?? '')).not.toContain('secret-file-name')
   })
 
-  it('honours cooperative cancellation before parsing', async () => {
+  it('rejects pre-aborted operations before parsing', async () => {
     const controller = new AbortController()
     controller.abort()
     await expect(
@@ -215,11 +215,14 @@ describe('PF-500 local conversion worker protocol', () => {
 
 class FakeWorker implements ConversionWorkerLike {
   readonly transfers: Transferable[][] = []
+  readonly messages: unknown[] = []
+  terminateCalls = 0
   private readonly messageListeners = new Set<(event: MessageEvent) => void>()
   private readonly errorListeners = new Set<(event: ErrorEvent) => void>()
   private cancelled = false
 
   postMessage(message: unknown, transfer?: Transferable[]): void {
+    this.messages.push(message)
     if (transfer) this.transfers.push(transfer)
     const request = message as { type: string; id: string; operation?: 'csv-to-geojson'; input?: ArrayBuffer }
     if (request.type === 'cancel') {
@@ -264,7 +267,12 @@ class FakeWorker implements ConversionWorkerLike {
   }
 
   terminate(): void {
+    this.terminateCalls += 1
     this.cancelled = true
+  }
+
+  listenerCount(type: 'message' | 'error'): number {
+    return type === 'message' ? this.messageListeners.size : this.errorListeners.size
   }
 
   private emit(response: LocalConversionWorkerResponse): void {
@@ -293,6 +301,25 @@ describe('LocalConversionClient', () => {
     task.cancel()
     await expect(task.promise).rejects.toBeInstanceOf(ConversionWorkerError)
     await expect(task.promise).rejects.toMatchObject({ code: 'PF500_CANCELLED' })
+    expect(fake.terminateCalls).toBe(1)
+    expect(fake.messages.some((message) => (message as { type?: string }).type === 'cancel')).toBe(false)
+    expect(fake.listenerCount('message')).toBe(0)
+    expect(fake.listenerCount('error')).toBe(0)
     client.terminate()
+  })
+
+  it('hard-terminates the worker and settles every task sharing it', async () => {
+    const fake = new FakeWorker()
+    const client = new LocalConversionClient({ workerFactory: () => fake })
+    const first = client.convert('csv-to-geojson', bytes('lat,lon\n1,2\n'))
+    const second = client.parse('csv', bytes('lat,lon\n1,2\n'))
+
+    first.cancel()
+
+    await expect(first.promise).rejects.toMatchObject({ code: 'PF500_CANCELLED' })
+    await expect(second.promise).rejects.toMatchObject({ code: 'PF500_CANCELLED' })
+    expect(fake.terminateCalls).toBe(1)
+    expect(fake.listenerCount('message')).toBe(0)
+    expect(fake.listenerCount('error')).toBe(0)
   })
 })
