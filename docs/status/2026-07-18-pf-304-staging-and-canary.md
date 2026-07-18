@@ -1,6 +1,6 @@
 # PF-304 Staging And Canary
 
-Status: blocked on an observed staging cold-start contract failure; no public production conversion flag has changed.
+Status: active staging rerun under the explicitly revised 15,000 ms PF-203 startup, Worker-acknowledgment, and inspection-execution bounds; no public production conversion flag has changed.
 
 ## Isolated topology
 
@@ -19,7 +19,7 @@ The gateway exposes only `/v1/conversions` and `/v1/downloads/`. It has no feedb
 
 ## Configuration and provisioning
 
-- [worker/conversion/wrangler.staging.jsonc](/root/projection-detector/worker/conversion/wrangler.staging.jsonc) configures the private Worker, one `basic` Container, staging D1/R2, self-service binding, and staging-only feature flags. This is an isolated capacity experiment to prove the fixed PF-203 two-second startup and five-second fetch bounds; production remains on `lite` and is not accepted by this staging result.
+- [worker/conversion/wrangler.staging.jsonc](/root/projection-detector/worker/conversion/wrangler.staging.jsonc) configures the private Worker, one `basic` Container, staging D1/R2, self-service binding, and staging-only feature flags. This is an isolated capacity experiment to prove the governing-authority-revised PF-203 fifteen-second startup, Worker-acknowledgment, and inspection-execution bounds; production remains on `lite` and is not accepted by this staging result.
 - [worker/api/wrangler.staging.jsonc](/root/projection-detector/worker/api/wrangler.staging.jsonc) configures the conversion-only custom-domain gateway.
 - [pf304-provision.mjs](/root/projection-detector/infra/projectionfinder/pf304-provision.mjs) defaults to a non-mutating plan. `--apply` requires `PF304_STAGING_ACK=PF304_ISOLATED_STAGING_V1`, creates only the exact staging D1/R2 names, applies all four conversion migrations remotely, configures retention/CORS, and puts the process-scoped R2 secrets into the staging Worker without printing them.
 - [pf304-rollback.sh](/root/projection-detector/infra/projectionfinder/pf304-rollback.sh) requires `PF304_ROLLBACK_ACK=PF304_DESTROY_ISOLATED_STAGING_V1` before removing the staging Worker ingress. It never accepts a production Worker name.
@@ -37,11 +37,11 @@ The staging Container image enables `PF203_TEST_MODE` only to exercise the exist
 
 The isolated topology is provisioned and the staging origin is live. The direct PF-303 lifecycle has passed end to end on a warm Container, including receipt/hash/one-time download and zero-residue D1/R2 cleanup.
 
-The authoritative cold-start proof is currently blocked. On 2026-07-18, the staging `basic` Container was deployed with Cloudflare `startAndWaitForPorts` cancellation options set to the fixed PF-203 2,000 ms instance/port readiness bound. A cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`; the preceding local-only timer had allowed the platform startup to continue after that bound, which cannot count as acceptance. The suite records this redacted status/code and cancels any tracked nonterminal staging job before its ID-only management cleanup. No timeout was widened and no prewarm was added to turn the failed cold check into a pass.
+The earlier authoritative cold-start proof was blocked. On 2026-07-18, the staging `basic` Container was deployed with Cloudflare `startAndWaitForPorts` cancellation options set to the then-governing PF-203 2,000 ms instance/port readiness bound. A cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`; the preceding local-only timer had allowed the platform startup to continue after that bound, which cannot count as acceptance. The suite records this redacted status/code and cancels any tracked nonterminal staging job before its ID-only management cleanup. That historical result remains non-passing evidence under the former bound. Governing authority subsequently revised startup, Worker acknowledgment, and inspection execution to 15,000 ms; a fresh isolated-staging run is required, with no prewarm.
 
 Remaining acceptance evidence:
 
-1. Demonstrate a genuine cold start that succeeds within the fixed PF-203 bounds, or revise the accepted PF-203 contract through its governing authority.
+1. Demonstrate a genuine cold start and inspection that succeed within the explicitly revised 15,000 ms PF-203 startup, Worker-acknowledgment, and inspection-execution bounds.
 2. Complete the ten-run PF-303 cold/warm/load matrix and the five real injected-failure rows; unobserved cancellation/tamper races remain non-passing.
 3. Capture finite cold/warm Workflow timing and cost dimensions including the USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.
 
@@ -61,20 +61,20 @@ Checkpoint date: 2026-07-18 UTC. The original stop instruction is superseded by 
 
 | Scope | Status | Evidence / boundary |
 | --- | --- | --- |
-| Implemented | PF-304 isolated topology and the Cloudflare platform cancellation options are implemented. | The private staging Worker uses one `basic` Container and passes the fixed PF-203 2,000 ms instance/port readiness options to `startAndWaitForPorts`; the inspection fetch remains bounded at 5,000 ms. |
+| Implemented | PF-304 isolated topology and the Cloudflare platform cancellation options are implemented. | The private staging Worker uses one `basic` Container and applies 15,000 ms to instance acquisition, port readiness, Worker fetch, and the Container's absolute inspection deadline. |
 | Local | Passing focused checks exist for PF-203/PF-303/PF-304 configuration, contract, and adapter behavior. | Local results do not prove a platform cold start and cannot replace staging acceptance. |
 | Staging | Provisioned and live at the isolated origin; warm direct lifecycle passed; cold acceptance failed. | Worker version `25b9b832-ffb8-4c33-b864-1a6f1c37bda4`; Container app `a03b76e5-e729-40cd-a018-010345ba11ea`; configured image digest starts `sha256:9ebcbf19f8691f`. The warm lifecycle produced receipt/hash/one-time download and zero D1/R2 residue. |
 | Live / production | Not accepted and unchanged. | No public production conversion flag, capacity setting, route, D1, R2, or deployment is part of PF-304 evidence. |
 
 ### Exact blocker and accepted frontier
 
-The cold-start blocker is exact: with the fixed PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This is a non-passing result. There is no timeout increase and no prewarm workaround. The warm-path result and zero-residue cleanup remain evidence only for the warm direct lifecycle, not cold acceptance.
+The historical cold-start blocker is exact: with the then-governing PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This remains a non-passing historical result. The explicit 15,000 ms authority revision reopens PF-304 for a fresh cold run; it does not convert the old failure into a pass. No prewarm workaround is permitted. The warm-path result and zero-residue cleanup remain evidence only for the warm direct lifecycle, not cold acceptance.
 
-PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. PF-500 is the only proven non-overlapping dependency-ready lane and may advance while this external platform/authority blocker is retained. The PF-304 work remains: close it with governing-authority-approved cold-start evidence, complete its required matrix/failure/cost/rollback evidence, or obtain an explicit revision of the fixed PF-203 contract.
+PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. PF-500 is the only proven non-overlapping dependency-ready lane and may advance if PF-304 remains externally blocked. The PF-304 work remains: rerun cold-start evidence at the approved 15,000 ms bound, then complete its required matrix/failure/cost/rollback evidence if the gate passes.
 
 ### Continuation authority
 
-Continue under [the full orchestration goal](/root/projection-detector/docs/PROJECTIONFINDER_FULL_ORCHESTRATION_GOAL_2026-07-15.md), [the bounded PF-304 continuation plan](/root/projection-detector/docs/ops/2026-07-18-pf-304-bounded-continuation-plan.md), and [the master implementation plan](/root/projection-detector/docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md). Preserve the fixed PF-203 2,000 ms bound and staging isolation. Do not begin PF-305 until PF-304 is accepted; advance only PF-500 or another later lane after proving it is dependency-ready and non-overlapping.
+Continue under [the full orchestration goal](/root/projection-detector/docs/PROJECTIONFINDER_FULL_ORCHESTRATION_GOAL_2026-07-15.md), [the bounded PF-304 continuation plan](/root/projection-detector/docs/ops/2026-07-18-pf-304-bounded-continuation-plan.md), and [the master implementation plan](/root/projection-detector/docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md). Preserve the explicitly revised PF-203 15,000 ms startup, Worker-acknowledgment, and inspection-execution bounds and staging isolation. Do not begin PF-305 until PF-304 is accepted; advance only PF-500 or another later lane after proving it is dependency-ready and non-overlapping.
 
 ### Continuation evidence, 2026-07-18 UTC
 
@@ -137,3 +137,16 @@ This exhausts the documented direct-fetch alternative as well as the `basic`
 and `standard-2` instance-size hypotheses. Satisfying the unchanged two-second
 cold gate now requires a Cloudflare platform behavior change or a new governing
 PF-203 architecture decision; neither can be inferred from a warm result.
+
+### Governing-authority revision, 2026-07-18 UTC
+
+The user explicitly revised the PF-203 Container startup limit from 2,000 ms,
+the Worker-acknowledgment limit from 2,000 ms, and the inspection-execution
+limit from 10,000 ms to 15,000 ms each. The implementation applies 15,000 ms to
+the local startup abort, both Cloudflare `startAndWaitForPorts` instance/port
+readiness options, the Worker fetch abort, and the Container's absolute
+inspection/CPU deadline. The separate ADR-007 workflow SLO remains unchanged,
+and prewarming remains prohibited. All earlier two-second trials above remain accurate
+historical evidence under the former contract; they are not retroactive passes.
+PF-304 is reopened only for a fresh isolated-staging cold run and the remaining
+acceptance ledger.

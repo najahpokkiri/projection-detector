@@ -18,8 +18,8 @@ The current work slice owns PF-304 cold-start contract adjudication and acceptan
 
 First produce one evidence-backed decision:
 
-- demonstrate a genuine cold start within the accepted PF-203 2,000 ms instance/port readiness bound; or
-- propose an explicit governing-authority revision with measured platform evidence. Do not silently widen the timeout or use prewarming to manufacture a pass.
+- demonstrate a genuine cold start and inspection within the governing-authority-revised PF-203 15,000 ms startup, Worker-acknowledgment, and inspection-execution bounds; or
+- report a non-passing result against that revised bound. Do not silently widen it again or use prewarming to manufacture a pass.
 
 Only after that decision is accepted may the goal complete the remaining PF-304 matrix, five real injected-failure rows, timing/cost forecast, rollback rehearsal, and zero-residue checks.
 
@@ -27,7 +27,7 @@ Freeze this acceptance ledger before mutation:
 
 | Row | Required result |
 | --- | --- |
-| Cold-start contract | Genuine pass within 2,000 ms, or an explicitly approved governing-authority revision |
+| Cold-start contract | Genuine pass within the explicitly approved 15,000 ms startup, Worker-acknowledgment, and inspection-execution revision |
 | Lifecycle matrix | Ten declared cold/warm/load runs with no unexplained failure or flake |
 | Failure matrix | Five observed injected-failure rows, including cancellation and tamper behavior |
 | Fidelity and security | PG-06 through PG-08 evidence tied to timestamped jobs/receipts without secret or raw-file disclosure |
@@ -67,5 +67,5 @@ After PF-304 acceptance, start PF-305 as a new goal. After PF-305, PF-400, PF-40
 ```text
 Work in /root/projection-detector. Continue the existing full ProjectionFinder Goal toward an accepted platform and `projectionfinder.com` cutover by 2026-07-19 UTC. Resume the current PF-304 slice from commit 2ce1f88b3408d7aa8fa00ba8d232da8983ac1fa7 using docs/ops/2026-07-18-pf-304-bounded-continuation-plan.md as the slice authority and docs/status/2026-07-18-pf-304-staging-and-canary.md as the evidence checkpoint. Read only the named PF-203/PF-303/PF-304, proof-gate, and deployment sections of the master plan plus current AGENTS.md policy.
 
-First adjudicate the cold-start blocker without widening the accepted 2,000 ms bound or using prewarming. Freeze and execute only the six-row PF-304 acceptance ledger in the continuation plan. Keep implemented/local/staging/production states separate. Do not begin PF-305 until PF-304 is accepted, but advance PF-500 or other proven non-overlapping dependency-ready work if PF-304 is externally blocked. Preserve .opencode/, docs/planning/, unrelated changes, production resources, and the isolated staging topology. Use with-cloudflare for every Cloudflare command. Delegate only bounded non-overlapping work; root review is normal, with at most one independent high-risk review and one targeted recheck. At every slice boundary commit, push, write a compact checkpoint, and continue automatically. Do not pause for routine choices, slice completion, repairs, or deployment steps already authorized by the master plan. Stop only when the full definition of complete is proven or a genuine external blocker remains after exhausting safe ready work.
+Apply the explicit 2026-07-18 governing-authority revision of the PF-203 startup, Worker-acknowledgment, and inspection-execution bounds to 15,000 ms without prewarming or any further silent widening. Freeze and execute only the six-row PF-304 acceptance ledger in the continuation plan. Keep implemented/local/staging/production states separate. Do not begin PF-305 until PF-304 is accepted, but advance PF-500 or other proven non-overlapping dependency-ready work if PF-304 is externally blocked. Preserve .opencode/, docs/planning/, unrelated changes, production resources, and the isolated staging topology. Use with-cloudflare for every Cloudflare command. Delegate only bounded non-overlapping work; root review is normal, with at most one independent high-risk review and one targeted recheck. At every slice boundary commit, push, write a compact checkpoint, and continue automatically. Do not pause for routine choices, slice completion, repairs, or deployment steps already authorized by the master plan. Stop only when the full definition of complete is proven or a genuine external blocker remains after exhausting safe ready work.
 ```

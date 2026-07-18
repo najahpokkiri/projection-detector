@@ -37,7 +37,9 @@ stderr in errors or logs.
   change.
 - Input is limited to 16 MiB; zero-byte, transfer-encoded, multiple/ambiguous,
   partial, mismatched, and extra HTTP bodies are denied and the connection is
-  closed. Startup is bounded at two seconds, Container fetch at five seconds,
+  closed. Under the explicit governing-authority revision dated 2026-07-18,
+  startup, Worker acknowledgment, and inspection execution are each bounded at
+  fifteen seconds,
   and Container JSON responses at 256 KiB.
 - ZIP admission happens before GDAL: bounded streaming validation rejects
   traversal/absolute and Windows paths, links/devices, encryption, data

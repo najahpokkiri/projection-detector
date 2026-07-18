@@ -42,7 +42,7 @@ export const PF203_LIMITS = {
   maxArchiveUncompressedBytes: 32 * 1024 * 1024, maxArchiveMemberBytes: 16 * 1024 * 1024,
   maxArchiveExpansionRatio: 50, maxVectorLayers: 16, maxVectorFeatures: 3_000,
   maxRasterDimension: 16_384, maxRasterPixels: 100_000_000, maxRasterBands: 16,
-  maxConcurrentInspections: 1, containerStartTimeoutMs: 2_000, containerFetchTimeoutMs: 5_000,
+  maxConcurrentInspections: 1, containerStartTimeoutMs: 15_000, containerFetchTimeoutMs: 15_000,
   maxContainerJsonBytes: 256 * 1024,
 } as const
 

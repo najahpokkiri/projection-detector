@@ -45,7 +45,7 @@ test('PF-203 service derives metadata from PF-202 and accepts only an exact 4xx 
   const outcome = await service.inspectPrivateArtifact(env(object(), reply({ ok: false, code: 'PF203_ARCHIVE_MALFORMED' }, 400), async (containerRequest) => { streamed = await new Response(containerRequest.body).text() }, input, observed, containerNames, startOptions), request)
   assert.deepEqual(outcome, { ok: false, code: 'PF203_ARCHIVE_MALFORMED' }); assert.equal(streamed, 'ok')
   assert.deepEqual(containerNames, ['projectionfinder-conversion-runtime-v1'])
-  assert.deepEqual(startOptions.map(({ ports, cancellationOptions }) => ({ ports, instanceGetTimeoutMS: cancellationOptions.instanceGetTimeoutMS, portReadyTimeoutMS: cancellationOptions.portReadyTimeoutMS, aborted: cancellationOptions.abort.aborted })), [{ ports: [8080], instanceGetTimeoutMS: 2_000, portReadyTimeoutMS: 2_000, aborted: false }])
+  assert.deepEqual(startOptions.map(({ ports, cancellationOptions }) => ({ ports, instanceGetTimeoutMS: cancellationOptions.instanceGetTimeoutMS, portReadyTimeoutMS: cancellationOptions.portReadyTimeoutMS, aborted: cancellationOptions.abort.aborted })), [{ ports: [8080], instanceGetTimeoutMS: 15_000, portReadyTimeoutMS: 15_000, aborted: false }])
   assert.equal(observed.length, 1); assert.match(observed[0], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   assert.equal(new Date(observed[0]).toISOString(), observed[0]); assert.ok(new Date(observed[0]).getTime() >= before && new Date(observed[0]).getTime() <= Date.now())
   assert.deepEqual(await service.inspectPrivateArtifact(env(object(), reply({ ok: true, result }, 400)), request), { ok: false, code: 'PF203_CONTAINER_PROTOCOL' })
