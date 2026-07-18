@@ -1,0 +1,80 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-conversion-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-16",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "PUBLIC_INGRESS_ENABLED": "0",
+    "SERVER_SUBMISSIONS_ENABLED": "1",
+    "PF302_SERVER_ENABLED": "1",
+    "SMOKE_PROTOCOL_VERSION": "pf-201-v1",
+    "INSPECTION_GEOJSON_ENABLED": "1",
+    "INSPECTION_SHAPEFILE_ZIP_ENABLED": "0",
+    "INSPECTION_GEOTIFF_ENABLED": "1",
+    "PF204_ASSIGN_CRS_ENABLED": "0",
+    "PF204_REPAIR_ENABLED": "0",
+    "PF204_REPROJECT_ENABLED": "1",
+    "PF204_CONVERT_ENABLED": "1",
+    "PF204_PACKAGE_ENABLED": "0",
+    "PF205_FINALIZATION_ENABLED": "1",
+    "PF205_IMAGE_DIGEST": "sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59",
+    "R2_BUCKET_NAME": "projectionfinder-conversion-staging-private",
+    "PF300_PUBLIC_API_ORIGIN": "https://api.staging.projectionfinder.com",
+    "PF301_CANCEL_ENABLED": "1",
+    "PF301_RETRY_ENABLED": "1"
+  },
+  "d1_databases": [
+    {
+      "binding": "CONVERSION_JOBS",
+      "database_name": "projectionfinder-conversion-staging-jobs",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CONVERSION_PRIVATE",
+      "bucket_name": "projectionfinder-conversion-staging-private"
+    }
+  ],
+  "services": [
+    {
+      "binding": "CONVERSION_SERVICE",
+      "service": "projectionfinder-conversion-staging"
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "CONVERSION_WORKFLOW",
+      "name": "projectionfinder-conversion-staging-v1",
+      "class_name": "ProjectionFinderConversionWorkflow"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "ProjectionFinderConversionContainer",
+      "image": "./container/Dockerfile.staging",
+      "instance_type": "lite",
+      "max_instances": 1,
+      "rollout_active_grace_period": 0
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CONVERSION_CONTAINER",
+        "class_name": "ProjectionFinderConversionContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "pf304-v1-staging-container",
+      "new_sqlite_classes": ["ProjectionFinderConversionContainer"]
+    }
+  ]
+}

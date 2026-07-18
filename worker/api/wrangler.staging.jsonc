@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "projectionfinder-api-staging",
+  "main": "src/staging.ts",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "api.staging.projectionfinder.com",
+      "custom_domain": true
+    }
+  ],
+  "services": [
+    {
+      "binding": "CONVERSION_SERVICE",
+      "service": "projectionfinder-conversion-staging"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "CONVERSION_CREATE_RATE_LIMIT",
+      "namespace_id": "30401",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "CONVERSION_ACTION_RATE_LIMIT",
+      "namespace_id": "30402",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://projectionfinder.com,https://www.projectionfinder.com,http://localhost:5173,http://localhost:4173",
+    "PF302_SERVER_ENABLED": "1",
+    "PF300_CREATE_ENABLED": "1",
+    "PF300_UPLOAD_COMPLETE_ENABLED": "1",
+    "PF300_INSPECTION_ENABLED": "1",
+    "PF300_SUBMIT_ENABLED": "1",
+    "PF300_STATUS_ENABLED": "1",
+    "PF300_RECEIPT_ENABLED": "1",
+    "PF300_DOWNLOAD_ENABLED": "1",
+    "PF301_CANCEL_ENABLED": "1",
+    "PF301_RETRY_ENABLED": "1"
+  }
+}
