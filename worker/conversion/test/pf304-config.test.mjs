@@ -24,6 +24,7 @@ test('PF-304 staging config is isolated, private, and conversion-only', async ()
   assert.deepEqual(config.r2_buckets, [{ binding: 'CONVERSION_PRIVATE', bucket_name: 'projectionfinder-conversion-staging-private' }])
   assert.deepEqual(config.services, [{ binding: 'CONVERSION_SERVICE', service: 'projectionfinder-conversion-staging' }])
   assert.equal(config.containers[0].image, './container/Dockerfile.staging')
+  assert.equal(config.containers[0].instance_type, 'basic')
   assert.equal(config.containers[0].max_instances, 1)
 })
 

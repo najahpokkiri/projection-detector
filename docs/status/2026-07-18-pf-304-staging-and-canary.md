@@ -1,6 +1,6 @@
 # PF-304 Staging And Canary
 
-Status: implementation in progress; no public production conversion flag has changed.
+Status: blocked on an observed staging cold-start contract failure; no public production conversion flag has changed.
 
 ## Isolated topology
 
@@ -19,7 +19,7 @@ The gateway exposes only `/v1/conversions` and `/v1/downloads/`. It has no feedb
 
 ## Configuration and provisioning
 
-- [worker/conversion/wrangler.staging.jsonc](/root/projection-detector/worker/conversion/wrangler.staging.jsonc) configures the private Worker, one lite Container, staging D1/R2, self-service binding, and staging-only feature flags.
+- [worker/conversion/wrangler.staging.jsonc](/root/projection-detector/worker/conversion/wrangler.staging.jsonc) configures the private Worker, one `basic` Container, staging D1/R2, self-service binding, and staging-only feature flags. This is an isolated capacity experiment to prove the fixed PF-203 two-second startup and five-second fetch bounds; production remains on `lite` and is not accepted by this staging result.
 - [worker/api/wrangler.staging.jsonc](/root/projection-detector/worker/api/wrangler.staging.jsonc) configures the conversion-only custom-domain gateway.
 - [pf304-provision.mjs](/root/projection-detector/infra/projectionfinder/pf304-provision.mjs) defaults to a non-mutating plan. `--apply` requires `PF304_STAGING_ACK=PF304_ISOLATED_STAGING_V1`, creates only the exact staging D1/R2 names, applies all four conversion migrations remotely, configures retention/CORS, and puts the process-scoped R2 secrets into the staging Worker without printing them.
 - [pf304-rollback.sh](/root/projection-detector/infra/projectionfinder/pf304-rollback.sh) requires `PF304_ROLLBACK_ACK=PF304_DESTROY_ISOLATED_STAGING_V1` before removing the staging Worker ingress. It never accepts a production Worker name.
@@ -35,7 +35,12 @@ The staging Container image enables `PF203_TEST_MODE` only to exercise the exist
 
 ## Live evidence still required
 
-1. Provision the isolated D1/R2 resources and deploy the private conversion Worker, then the public gateway.
-2. Confirm the custom domain resolves to the staging gateway and production route/configuration remains unchanged.
-3. Execute PF-303 against the exact approved staging origin with the PF-304 privileged adapter; preserve a redacted timestamped report with correlation/receipt evidence.
-4. Verify D1/R2 cleanup readback, cost dimensions and USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.
+The isolated topology is provisioned and the staging origin is live. The direct PF-303 lifecycle has passed end to end on a warm Container, including receipt/hash/one-time download and zero-residue D1/R2 cleanup.
+
+The authoritative cold-start proof is currently blocked. On 2026-07-18, the staging `basic` Container was deployed with Cloudflare `startAndWaitForPorts` cancellation options set to the fixed PF-203 2,000 ms instance/port readiness bound. A cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`; the preceding local-only timer had allowed the platform startup to continue after that bound, which cannot count as acceptance. The suite records this redacted status/code and cancels any tracked nonterminal staging job before its ID-only management cleanup. No timeout was widened and no prewarm was added to turn the failed cold check into a pass.
+
+Remaining acceptance evidence:
+
+1. Demonstrate a genuine cold start that succeeds within the fixed PF-203 bounds, or revise the accepted PF-203 contract through its governing authority.
+2. Complete the ten-run PF-303 cold/warm/load matrix and the five real injected-failure rows; unobserved cancellation/tamper races remain non-passing.
+3. Capture finite cold/warm Workflow timing and cost dimensions including the USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.

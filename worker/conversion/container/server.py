@@ -478,10 +478,9 @@ def sql_identifier(name):
     return '"' + name.replace('"', '""') + '"'
 def query_features(path, driver, layer, workdir, deadline):
     common = ["ogrinfo", "-ro", "-json", "-features", "-geom=NO", "-if", driver, "-dialect", "SQLITE"]; quoted = sql_identifier(layer)
-    types = run_gdal(common + ["-sql", f"SELECT ST_GeometryType(geometry) AS geometry_type FROM {quoted} GROUP BY ST_GeometryType(geometry)", path], workdir, "types", deadline)
-    valid = run_gdal(common + ["-sql", f"SELECT COUNT(*) AS invalid_count FROM {quoted} WHERE ST_IsValid(geometry) = 0", path], workdir, "validity", deadline)
+    summary = run_gdal(common + ["-sql", f"SELECT ST_GeometryType(geometry) AS geometry_type, SUM(CASE WHEN ST_IsValid(geometry) = 0 THEN 1 ELSE 0 END) AS invalid_count FROM {quoted} GROUP BY ST_GeometryType(geometry)", path], workdir, "features", deadline)
     try:
-        features = types["layers"][0]["features"]; invalid = valid["layers"][0]["features"][0]["properties"]["invalid_count"]; geometry = sorted({x["properties"]["geometry_type"] for x in features if isinstance(x.get("properties", {}).get("geometry_type"), str)})
+        features = summary["layers"][0]["features"]; invalid = sum(x["properties"]["invalid_count"] for x in features); geometry = sorted({x["properties"]["geometry_type"] for x in features if isinstance(x.get("properties", {}).get("geometry_type"), str)})
     except (KeyError, IndexError, TypeError): raise InspectionError("PF203_GDAL_REJECTED")
     if not isinstance(invalid, int) or invalid < 0 or not geometry: raise InspectionError("PF203_GDAL_REJECTED")
     return geometry, invalid == 0
@@ -932,7 +931,13 @@ def execute(request, metadata, deadline):
             elif operation == "reproject":
                 pf204_reprojection_preflight(step["sourceCrs"], step["targetCrs"], deadline)
                 argv = ["ogr2ogr", "-f", "GPKG", "-s_srs", step["sourceCrs"], "-t_srs", step["targetCrs"], output, input_source]
-            else: argv = ["ogr2ogr", "-f", step["driver"], output, input_source]
+            else:
+                # GeoJSON source IDs are represented as an `id` field by OGR's
+                # intermediate drivers.  Restore that field to the RFC 7946
+                # feature ID slot on the final GeoJSON output.
+                argv = ["ogr2ogr", "-f", step["driver"]]
+                if step["driver"] == "GeoJSON": argv += ["-lco", "ID_FIELD=id"]
+                argv += [output, input_source]
             pf204_run(argv, deadline)
             after_driver = "GeoJSON" if output.endswith(".geojson") else "GPKG"
             after_facts = pf204_geojson_facts(output, after_driver, workdir, deadline, f"after-{index}")

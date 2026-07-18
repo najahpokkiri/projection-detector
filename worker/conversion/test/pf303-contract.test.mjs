@@ -52,6 +52,20 @@ test('PF-303 execution without the PF-304 cleanup adapter is incomplete and sche
   await assert.rejects(validateReport(falsePass), /report invalid/)
 })
 
+test('PF-303 publishes a schema-valid redacted report when the first lifecycle fails', async () => {
+  const origin = 'https://api.staging.projectionfinder.com'
+  const adapter = {
+    async cleanup() {},
+    async readback() { return { orphanObjects: 0, duplicateArtifacts: 0, unresolvedJobs: 0 } },
+    async verifyFailureTable() { return [] },
+    async measureCost() { return { D1Rows: 0, R2ObjectHours: 0, monthlyUsdForecast: 0 } },
+  }
+  const report = await executeStaging(origin, undefined, { approvedOrigin: origin, fetchFn: async () => new Response(null, { status: 503 }), cleanupAdapter: adapter })
+  assert.equal(report.status, 'failed')
+  assert.equal(report.evidence[0]?.kind, 'lifecycle-failure')
+  assert.equal(await validateReport(report), true)
+})
+
 test('PF-303 rejects forged passed reports and adapter evidence without exact zero-residue failure rows', async () => {
   const ids = ['container-timeout', 'duplicate-submit', 'late-success-after-cancel', 'resource-denial', 'tampered-output']
   const row = (id) => ({ id, passed: true, readback: { orphanObjects: 0, duplicateArtifacts: 0, unresolvedJobs: 0 } })

@@ -1,7 +1,8 @@
 import { PF203_CODES, PF203_LIMITS, type InspectionCapabilities, type InspectionInput, type InspectionOutcome, type InspectionRequest, parseContainerInspection, validateInspectionInput, validateInspectionRequest } from './protocol'
 import { ConversionJobRepository } from '../repository/job-repository'
 
-type ContainerNamespace = { getByName(name: string): { startAndWaitForPorts(): Promise<void>; fetch(request: Request): Promise<Response> } }
+type ContainerStartOptions = { ports: number[]; cancellationOptions: { abort: AbortSignal; instanceGetTimeoutMS: number; portReadyTimeoutMS: number } }
+type ContainerNamespace = { getByName(name: string): { startAndWaitForPorts(options?: ContainerStartOptions): Promise<void>; fetch(request: Request): Promise<Response> } }
 type PrivateObject = { body: ReadableStream<Uint8Array>; size: number; httpMetadata?: { contentType?: string } }
 type PrivateBucket = { get(key: string): Promise<PrivateObject | null> }
 export type InspectionEnvironment = {
@@ -25,7 +26,6 @@ export function acquireContainerWork(): (() => void) | null {
     if (!released) { released = true; containerWorkState.active -= 1 }
   }
 }
-const timeout = <T>(promise: Promise<T>, milliseconds: number): Promise<T> => Promise.race([promise, new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error('PF203_TIMEOUT')), milliseconds))])
 const singleton = (headers: Headers, name: string): string | null => {
   const value = headers.get(name)
   return value !== null && value.length > 0 && !value.includes(',') ? value : null
@@ -75,25 +75,51 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
     // execution so an idle named instance cannot block inspection scheduling.
     const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
     failureStage = 'start'
-    await timeout(container.startAndWaitForPorts(), PF203_LIMITS.containerStartTimeoutMs)
-    failureStage = 'fetch'
-    const response = await container.fetch(new Request('http://projectionfinder-conversion/inspect', {
-      method: 'POST', headers: {
-        'content-type': 'application/octet-stream', 'content-length': String(input.bytes),
-        'x-pf203-job-id': input.jobId, 'x-pf203-artifact-id': input.artifactId, 'x-pf203-mime-type': input.mimeType,
-        'x-pf203-bytes': String(input.bytes), 'x-pf203-sha256': input.sha256, 'x-pf203-driver': admission.driver,
-      }, body: object.body, signal: AbortSignal.timeout(PF203_LIMITS.containerFetchTimeoutMs), duplex: 'half',
-    } as RequestInit & { duplex: 'half' }))
-    failureStage = 'response'
-    if (response.status >= 500) return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
-    if (response.status < 200 || (response.status >= 300 && response.status < 400)) return { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
-    let payload: unknown
-    try { payload = await boundedJson(response) } catch { return { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL } }
-    const outcome = parseContainerInspection(payload, input)
-    if (response.status >= 200 && response.status < 300) return outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
-    return response.status >= 400 && response.status < 500 && !outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
-  } catch {
-    console.error('pf203_container_unavailable', { stage: failureStage })
+    const startAbort = new AbortController()
+    const startTimer = setTimeout(() => startAbort.abort(), PF203_LIMITS.containerStartTimeoutMs)
+    try {
+      await container.startAndWaitForPorts({
+        ports: [8080],
+        cancellationOptions: {
+          abort: startAbort.signal,
+          instanceGetTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
+          portReadyTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
+        },
+      })
+    } finally { clearTimeout(startTimer) }
+    const fetchAbort = new AbortController()
+    const fetchTimer = setTimeout(() => fetchAbort.abort(), PF203_LIMITS.containerFetchTimeoutMs)
+    try {
+      failureStage = 'fetch'
+      const response = await container.fetch(new Request('http://projectionfinder-conversion/inspect', {
+        method: 'POST', headers: {
+          'content-type': 'application/octet-stream', 'content-length': String(input.bytes),
+          'x-pf203-job-id': input.jobId, 'x-pf203-artifact-id': input.artifactId, 'x-pf203-mime-type': input.mimeType,
+          'x-pf203-bytes': String(input.bytes), 'x-pf203-sha256': input.sha256, 'x-pf203-driver': admission.driver,
+        }, body: object.body, signal: fetchAbort.signal, duplex: 'half',
+      } as RequestInit & { duplex: 'half' }))
+      failureStage = 'response'
+      if (response.status >= 500) return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
+      if (response.status < 200 || (response.status >= 300 && response.status < 400)) return { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
+      let payload: unknown
+      try { payload = await boundedJson(response) } catch (error) {
+        console.warn('pf203_container_protocol', {
+          reason: error instanceof Error ? error.message.slice(0, 80) : 'non-error-throwable',
+          contentLength: response.headers.get('content-length')?.slice(0, 32) ?? null,
+          contentType: response.headers.get('content-type')?.slice(0, 80) ?? null,
+        })
+        return { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
+      }
+      const outcome = parseContainerInspection(payload, input)
+      if (response.status >= 200 && response.status < 300) return outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
+      if (!outcome.ok) console.warn('pf203_container_denial', { code: outcome.code })
+      return response.status >= 400 && response.status < 500 && !outcome.ok ? outcome : { ok: false, code: PF203_CODES.CONTAINER_PROTOCOL }
+    } finally { clearTimeout(fetchTimer) }
+  } catch (error) {
+    console.error('pf203_container_unavailable', {
+      stage: failureStage,
+      reason: error instanceof Error ? error.message.slice(0, 240) : 'non-error-throwable',
+    })
     return { ok: false, code: PF203_CODES.CONTAINER_UNAVAILABLE }
   } finally { release() }
 }

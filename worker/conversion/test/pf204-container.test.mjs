@@ -63,14 +63,15 @@ test('PF-204 F1 assignment/repair/convert and F2 reprojection preserve reference
   for (const [args, name] of [
     [['-f', 'GPKG', '-a_srs', 'EPSG:4326', f1Assign, fileURLToPath(new URL('fixtures/projectionfinder/vectors/wgs84-mixed-unicode.geojson', root))], 'assign'],
     [['-f', 'GPKG', '-makevalid', f1Repair, f1Assign], 'repair'],
-    [['-f', 'GeoJSON', f1Reference, f1Repair], 'convert'],
+    [['-f', 'GeoJSON', '-lco', 'ID_FIELD=id', f1Reference, f1Repair], 'convert'],
   ]) { const result = spawnSync('ogr2ogr', args, { encoding: 'utf8' }); assert.equal(result.status, 0, `${name}: ${result.stderr}`) }
   assert.deepEqual(featureSignature(geojson(f1.bytes)), featureSignature(geojson(await readFile(f1Reference))))
+  assert.deepEqual(geojson(f1.bytes).features.map((feature) => feature.id), ['pt-1', 'line-1', 'poly-1'])
   assert.deepEqual(gdalInfo(f1Path).layers[0].fields.map(({ name, type, subType }) => ({ name, type, subType: subType ?? null })), gdalInfo(f1Reference).layers[0].fields.map(({ name, type, subType }) => ({ name, type, subType: subType ?? null })))
   assert.equal(gdalInfo(f1Path).layers[0].geometryFields[0].coordinateSystem.projjson.id.code, 4326)
   const f2 = await execute(input, [{ operation: 'reproject', sourceCrs: 'EPSG:4326', targetCrs: 'EPSG:3857' }, { operation: 'convert', driver: 'GeoJSON' }])
   assert.equal(f2.response.status, 200); const f2Path = join(stage, 'f2.geojson'); const referencePath = join(stage, 'reference.geojson'); await writeFile(f2Path, f2.bytes)
-  const reference = spawnSync('ogr2ogr', ['-f', 'GeoJSON', '-s_srs', 'EPSG:4326', '-t_srs', 'EPSG:3857', referencePath, fileURLToPath(new URL('fixtures/projectionfinder/vectors/wgs84-mixed-unicode.geojson', root))], { encoding: 'utf8' })
+  const reference = spawnSync('ogr2ogr', ['-f', 'GeoJSON', '-lco', 'ID_FIELD=id', '-s_srs', 'EPSG:4326', '-t_srs', 'EPSG:3857', referencePath, fileURLToPath(new URL('fixtures/projectionfinder/vectors/wgs84-mixed-unicode.geojson', root))], { encoding: 'utf8' })
   assert.equal(reference.status, 0, reference.stderr)
   const actualF2 = coordinatePairs(geojson(f2.bytes)); const referenceF2 = coordinatePairs(geojson(await readFile(referencePath)))
   assert.equal(actualF2.length, referenceF2.length); assert.ok(actualF2.every((pair, index) => Math.hypot(pair[0] - referenceF2[index][0], pair[1] - referenceF2[index][1]) <= 0.001))

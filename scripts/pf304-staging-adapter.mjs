@@ -9,6 +9,7 @@ const STAGING_ORIGIN = 'https://api.staging.projectionfinder.com'
 const USER_ORIGIN = 'https://projectionfinder.com'
 const CLEANUP_ACK = 'PF304_STAGING_CLEANUP_V1'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const OWNER_CAPABILITY = /^[a-f0-9]{64}$/
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const markerTiff = (marker) => {
@@ -23,6 +24,7 @@ function targets(values) {
   return result
 }
 function redactTargets(values) { return targets(values).map(({ jobId }) => jobId) }
+function ownedTargets(values) { return targets(values).filter((item) => typeof item.ownerCapability === 'string' && OWNER_CAPABILITY.test(item.ownerCapability)) }
 function managementCall(action, jobIds) {
   return new Promise((resolve, reject) => {
     const child = spawn(wrapper, [process.execPath, management.pathname], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -42,6 +44,16 @@ async function apiJson(origin, path, init) {
   const response = await fetch(`${origin}${path}`, { ...init, headers: { origin: USER_ORIGIN, ...(init.headers ?? {}) } })
   const body = await response.json().catch(() => null)
   return { response, body }
+}
+async function cancelTrackedJobs(origin, cleanupTargets) {
+  for (const { jobId, ownerCapability } of ownedTargets(cleanupTargets)) {
+    const response = await fetch(`${origin}/v1/conversions/${jobId}/cancel`, {
+      method: 'POST',
+      headers: { origin: USER_ORIGIN, authorization: `Bearer ${ownerCapability}` },
+    })
+    // A terminal job returns 409; an owned nonterminal job must be cancelled.
+    if (response.status !== 202 && response.status !== 409) throw new Error('PF304_CANCEL_TRACKED_JOB_FAILED')
+  }
 }
 async function timeoutFailure(origin, failureTargets) {
   const bytes = markerTiff('PF203_TEST_DELAY')
@@ -67,6 +79,7 @@ export function createPf303CleanupAdapter({ origin }) {
   return {
     async cleanup({ cleanupTargets }) {
       if (process.env.PF304_CLEANUP_ACK !== CLEANUP_ACK) throw new Error(`PF304 cleanup requires PF304_CLEANUP_ACK=${CLEANUP_ACK}`)
+      await cancelTrackedJobs(origin, cleanupTargets)
       const readback = await managementCall('cleanup', redactTargets(allTargets(cleanupTargets)))
       if (Object.values(readback).some((value) => value !== 0)) throw new Error('PF304_CLEANUP_RESIDUE')
     },

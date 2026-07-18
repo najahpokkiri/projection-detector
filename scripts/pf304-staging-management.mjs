@@ -142,7 +142,14 @@ async function cost(jobIds) {
   if (!jobIds.length) return { D1Rows: 0, R2ObjectHours: 0, monthlyUsdForecast: 0 }
   const values = placeholders(jobIds)
   const tables = ['conversion_jobs', 'conversion_job_attempts', 'conversion_artifacts', 'conversion_cleanup_obligations', 'conversion_cleanup_claims', 'conversion_job_transitions', 'conversion_upload_expectations', 'conversion_download_issuances', 'conversion_execution_plans', 'conversion_attempt_failures']
-  const rows = await d1({ batch: tables.map((table) => ({ sql: `SELECT count(*) AS count FROM ${table} WHERE ${table === 'conversion_cleanup_claims' ? 'obligation_id IN (SELECT id FROM conversion_cleanup_obligations WHERE job_id IN (' : 'job_id IN ('}${values})${table === 'conversion_cleanup_claims' ? '))' : ''}`, params: jobIds })) })
+  const rows = await d1({ batch: tables.map((table) => {
+    const scope = table === 'conversion_jobs'
+      ? `id IN (${values})`
+      : table === 'conversion_cleanup_claims'
+        ? `obligation_id IN (SELECT id FROM conversion_cleanup_obligations WHERE job_id IN (${values}))`
+        : `job_id IN (${values})`
+    return { sql: `SELECT count(*) AS count FROM ${table} WHERE ${scope}`, params: jobIds }
+  }) })
   const now = Date.now()
   const objects = await scopedObjects(jobIds)
   const objectHours = objects.reduce((total, item) => total + Math.max(0, now - Date.parse(item.last_modified ?? '')) / 3_600_000, 0)
@@ -153,7 +160,9 @@ async function cost(jobIds) {
 }
 
 async function main() {
-  const input = JSON.parse(await readFile(0, 'utf8'))
+  let source = ''
+  for await (const chunk of process.stdin) source += chunk
+  const input = JSON.parse(source)
   const jobIds = validateJobIds(input.jobIds ?? [])
   const action = input.action
   let result

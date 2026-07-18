@@ -32,7 +32,7 @@
     {
       "binding": "CONVERSION_JOBS",
       "database_name": "projectionfinder-conversion-staging-jobs",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "1c5ff013-9255-4dae-ad71-3a3c9c349e2c"
     }
   ],
   "r2_buckets": [
@@ -58,7 +58,7 @@
     {
       "class_name": "ProjectionFinderConversionContainer",
       "image": "./container/Dockerfile.staging",
-      "instance_type": "lite",
+      "instance_type": "basic",
       "max_instances": 1,
       "rollout_active_grace_period": 0
     }
@@ -74,7 +74,9 @@
   "migrations": [
     {
       "tag": "pf304-v1-staging-container",
-      "new_sqlite_classes": ["ProjectionFinderConversionContainer"]
+      "new_sqlite_classes": [
+        "ProjectionFinderConversionContainer"
+      ]
     }
   ]
 }

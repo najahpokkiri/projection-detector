@@ -34,3 +34,11 @@ test('PF-304 adapter keeps unobserved cancellation and tamper races non-passing'
   assert.match(source, /'tampered-output'.+passed: false/s)
   assert.match(source, /PF203_TEST_DELAY/)
 })
+
+test('PF-304 cleanup cancels only tracked stage jobs before redacted management cleanup', async () => {
+  const source = await readFile(adapterUrl, 'utf8')
+  assert.match(source, /const OWNER_CAPABILITY = \/\^\[a-f0-9\]\{64\}\$\//)
+  assert.match(source, /async function cancelTrackedJobs[\s\S]*authorization: `Bearer \$\{ownerCapability\}`/)
+  assert.match(source, /await cancelTrackedJobs\(origin, cleanupTargets\)\n      const readback = await managementCall\('cleanup', redactTargets\(allTargets\(cleanupTargets\)\)\)/)
+  assert.doesNotMatch(source, /managementCall\([^\n]+ownerCapability/)
+})

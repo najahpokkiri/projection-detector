@@ -85,7 +85,7 @@ function workflowMetric(job) {
  * A complete PF-300 lifecycle with intentionally redacted evidence only.
  * It does not emit signed URLs, capabilities, raw response bodies, or file bytes.
  */
-export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreated = () => {} } = {}) {
+export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreated = () => {}, onDownloaded = () => {} } = {}) {
   const bytes = new Uint8Array(await readFile(FIXTURE_URL))
   const inputGeoJson = JSON.parse(new TextDecoder().decode(bytes))
   const expected = { bytes: bytes.byteLength, sha256: hash(bytes), contentType: 'application/geo+json' }
@@ -103,11 +103,13 @@ export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreate
   assert(uploaded.status >= 200 && uploaded.status < 300, 'signed upload failed')
   const completedResponse = await api(`/v1/conversions/${jobId}/upload-complete`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ artifactId: inputId, bytes: expected.bytes, sha256: expected.sha256 }) })
   const completed = await json(completedResponse, 'complete')
-  assert(completedResponse.status === 202 && completed?.state === 'READY', 'complete failed')
+  const completeCode = typeof completed?.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(completed.code) ? completed.code : 'unknown'
+  assert(completedResponse.status === 202 && completed?.state === 'READY', `complete failed (${completedResponse.status}:${completeCode})`)
   stateEvidence(completed, 'complete', states)
   const inspectionResponse = await api(`/v1/conversions/${jobId}/inspection`, { method: 'GET', headers: auth })
   const inspection = await json(inspectionResponse, 'inspect')
-  assert(inspectionResponse.status === 200 && inspection?.jobId === jobId, 'inspect failed')
+  const inspectionCode = typeof inspection?.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(inspection.code) ? inspection.code : 'unknown'
+  assert(inspectionResponse.status === 200 && inspection?.jobId === jobId, `inspect failed (${inspectionResponse.status}:${inspectionCode})`)
   const confirmedSourceCrs = inspection?.crs?.authority ?? inspection?.crs?.candidates?.find((candidate) => typeof candidate?.authority === 'string')?.authority
   assert(typeof confirmedSourceCrs === 'string', 'inspect did not provide a source CRS')
   const readyResponse = await api(`/v1/conversions/${jobId}`, { method: 'GET', headers: auth })
@@ -115,7 +117,7 @@ export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreate
   assert(readyResponse.status === 200 && ready?.state === 'NEEDS_CONFIRMATION' && Number.isInteger(ready?.revision), 'ready state failed')
   stateEvidence(ready, 'ready', states)
   const idempotencyKey = `pf303-${randomUUID()}`
-  const submission = { version: '1.0', jobId, inputArtifactId: inputId, confirmedSourceCrs, targetCrs: 'EPSG:3857', operations: [{ kind: 'reproject', options: {}, confirmed: true }], output: { format: 'geojson', options: {}, package: null, compression: null }, runtime: 'server', cloudConsent: true, clientRevision: ready.revision, idempotencyKey }
+  const submission = { version: '1.0', jobId, inputArtifactId: inputId, confirmedSourceCrs, targetCrs: 'EPSG:3857', operations: [{ kind: 'reproject', options: {}, confirmed: true }, { kind: 'convert', options: { driver: 'GeoJSON' }, confirmed: true }], output: { format: 'geojson', options: {}, package: null, compression: null }, runtime: 'server', cloudConsent: true, clientRevision: ready.revision, idempotencyKey }
   const submitInit = { method: 'POST', headers: { ...auth, 'content-type': 'application/json', 'idempotency-key': idempotencyKey }, body: JSON.stringify(submission) }
   const submittedResponse = await api(`/v1/conversions/${jobId}/submit`, submitInit)
   const submitted = await json(submittedResponse, 'submit')
@@ -152,6 +154,7 @@ export async function runLifecycle(origin, controls, { fetchFn = fetch, onCreate
   assert(consumed.status === 200 && hash(outputBytes) === output.sha256, 'download hash join failed')
   let outputGeoJson
   try { outputGeoJson = JSON.parse(new TextDecoder().decode(outputBytes)) } catch { throw new Error('download was not GeoJSON') }
+  await onDownloaded({ input: inputGeoJson, output: outputGeoJson })
   assertGeoJsonFidelity(inputGeoJson, outputGeoJson)
   const replayDownload = await request(fetchFn, issued.url, { method: 'GET' }, controls.requestTimeoutMs)
   assert(replayDownload.status === 404, 'download replay was not denied')
@@ -226,7 +229,10 @@ export async function executeStaging(origin, controls = DEFAULT_CONTROLS, { fetc
     else if (report.status !== 'incomplete') report.status = 'failed'
   } catch (error) {
     report.classification.deterministicFailures += 1
-    report.results.push(result('lifecycle', 'failed', error instanceof Error ? error.message.slice(0, 160) : 'unknown failure'))
+    const detail = error instanceof Error ? error.message.slice(0, 160) : 'unknown failure'
+    report.results.push(result('lifecycle', 'failed', detail))
+    // A failed staging execution still needs a schema-valid, redacted report.
+    report.evidence.push({ kind: 'lifecycle-failure', detail })
     if (report.status !== 'incomplete') report.status = 'failed'
   } finally {
     try {

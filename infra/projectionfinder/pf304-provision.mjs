@@ -24,7 +24,8 @@ function run(args, options = {}) {
 }
 
 function command(args, options = {}) {
-  const result = spawnSync(wrapper, [wrangler, ...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options })
+  const { input, ...spawnOptions } = options
+  const result = spawnSync(wrapper, [wrangler, ...args], { cwd: root, encoding: 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], ...spawnOptions })
   if (result.status !== 0) throw new Error(`PF304_WRANGLER_FAILED ${args.slice(0, 3).join(' ')}`)
   return result.stdout
 }
