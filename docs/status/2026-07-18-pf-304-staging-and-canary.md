@@ -35,15 +35,14 @@ The staging Container image enables `PF203_TEST_MODE` only to exercise the exist
 
 ## Live evidence still required
 
-The isolated topology is provisioned and the staging origin is live. The direct PF-303 lifecycle has passed end to end on a warm Container, including receipt/hash/one-time download and zero-residue D1/R2 cleanup.
+The isolated topology is provisioned and the staging origin is live. Fresh cold and warm PF-303 lifecycles now pass end to end under the revised 15,000 ms limits, including receipt/hash/one-time download and zero-residue D1/R2 cleanup. The eight-job concurrent load phase remains non-passing for the separate resource-admission reason recorded below.
 
-The earlier authoritative cold-start proof was blocked. On 2026-07-18, the staging `basic` Container was deployed with Cloudflare `startAndWaitForPorts` cancellation options set to the then-governing PF-203 2,000 ms instance/port readiness bound. A cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`; the preceding local-only timer had allowed the platform startup to continue after that bound, which cannot count as acceptance. The suite records this redacted status/code and cancels any tracked nonterminal staging job before its ID-only management cleanup. That historical result remains non-passing evidence under the former bound. Governing authority subsequently revised startup, Worker acknowledgment, and inspection execution to 15,000 ms; a fresh isolated-staging run is required, with no prewarm.
+The earlier authoritative cold-start proof was blocked. On 2026-07-18, the staging `basic` Container was deployed with Cloudflare `startAndWaitForPorts` cancellation options set to the then-governing PF-203 2,000 ms instance/port readiness bound. A cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`; the preceding local-only timer had allowed the platform startup to continue after that bound, which cannot count as acceptance. The suite records this redacted status/code and cancels any tracked nonterminal staging job before its ID-only management cleanup. That historical result remains non-passing evidence under the former bound. Governing authority subsequently revised startup, Worker acknowledgment, and inspection execution to 15,000 ms; the required fresh no-prewarm cold run has now passed as recorded below.
 
 Remaining acceptance evidence:
 
-1. Demonstrate a genuine cold start and inspection that succeed within the explicitly revised 15,000 ms PF-203 startup, Worker-acknowledgment, and inspection-execution bounds.
-2. Complete the ten-run PF-303 cold/warm/load matrix and the five real injected-failure rows; unobserved cancellation/tamper races remain non-passing.
-3. Capture finite cold/warm Workflow timing and cost dimensions including the USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.
+1. Complete the ten-run PF-303 cold/warm/load matrix and the five real injected-failure rows; unobserved cancellation/tamper races remain non-passing.
+2. Capture finite cold/warm Workflow timing and cost dimensions including the USD 500/month forecast, then rehearse the guarded rollback and confirm zero staging orphan data plus unchanged production behavior.
 
 ## Checkpoint handoff
 
@@ -63,14 +62,14 @@ Checkpoint date: 2026-07-18 UTC. The original stop instruction is superseded by 
 | --- | --- | --- |
 | Implemented | PF-304 isolated topology and the Cloudflare platform cancellation options are implemented. | The private staging Worker uses one `basic` Container and applies 15,000 ms to instance acquisition, port readiness, Worker fetch, and the Container's absolute inspection deadline. |
 | Local | Passing focused checks exist for PF-203/PF-303/PF-304 configuration, contract, and adapter behavior. | Local results do not prove a platform cold start and cannot replace staging acceptance. |
-| Staging | Provisioned and live at the isolated origin; warm direct lifecycle passed; cold acceptance failed. | Worker version `25b9b832-ffb8-4c33-b864-1a6f1c37bda4`; Container app `a03b76e5-e729-40cd-a018-010345ba11ea`; configured image digest starts `sha256:9ebcbf19f8691f`. The warm lifecycle produced receipt/hash/one-time download and zero D1/R2 residue. |
+| Staging | Provisioned and live at the isolated origin; fresh cold and warm direct lifecycles pass at 15 seconds, while concurrent load remains blocked. | Current versions and the exact resource-admission blocker are recorded in the fresh-evidence section below. |
 | Live / production | Not accepted and unchanged. | No public production conversion flag, capacity setting, route, D1, R2, or deployment is part of PF-304 evidence. |
 
 ### Exact blocker and accepted frontier
 
-The historical cold-start blocker is exact: with the then-governing PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This remains a non-passing historical result. The explicit 15,000 ms authority revision reopens PF-304 for a fresh cold run; it does not convert the old failure into a pass. No prewarm workaround is permitted. The warm-path result and zero-residue cleanup remain evidence only for the warm direct lifecycle, not cold acceptance.
+The historical cold-start blocker is exact: with the then-governing PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This remains a non-passing historical result. The explicit 15,000 ms authority revision did not convert the old failure into a pass; a fresh no-prewarm cold lifecycle now supplies the passing evidence under the revised contract.
 
-PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. PF-500 is the only proven non-overlapping dependency-ready lane and may advance if PF-304 remains externally blocked. The PF-304 work remains: rerun cold-start evidence at the approved 15,000 ms bound, then complete its required matrix/failure/cost/rollback evidence if the gate passes.
+PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. PF-500 is the only proven non-overlapping dependency-ready lane and may advance if PF-304 remains externally blocked. The PF-304 work remains the concurrent matrix, failure, timing, cost, and rollback evidence recorded below.
 
 ### Continuation authority
 
@@ -150,3 +149,41 @@ and prewarming remains prohibited. All earlier two-second trials above remain ac
 historical evidence under the former contract; they are not retroactive passes.
 PF-304 is reopened only for a fresh isolated-staging cold run and the remaining
 acceptance ledger.
+
+### Fresh 15-second staging evidence, 2026-07-18 UTC
+
+The fresh isolated topology applies 15,000 ms to all four user-revised PF-203
+ceilings: instance acquisition, port readiness, Worker acknowledgment/fetch,
+and Container inspection execution. No prewarm or production change was used.
+
+- Conversion Worker version: `7ed0ae5c-c21f-4cd0-be0e-7c0704b05edc`.
+- API gateway version: `babcfeea-f89e-4cb8-8272-e4d28406dc38`.
+- Container application: `a03f7013-5ba2-4ea2-9836-66956cec23f9`.
+- Staging D1: `6e36ef2a-9baf-408b-a535-beddc9a386d5`.
+- Cold lifecycle: passed end to end; measured Container runtime was 4,630 ms
+  in the traced run.
+- Warm lifecycle: passed end to end; measured Container runtime was 4,461 ms
+  in the traced run.
+- Cleanup after every failed matrix attempt: zero orphan objects, zero
+  duplicate artifacts, and zero unresolved jobs.
+
+The first post-revision load attempt exposed a staging-only admission mismatch:
+one lifecycle consumes five create-class rate-limit admissions, so the previous
+20-per-60-second staging binding could not admit ten required lifecycles. The
+staging binding is now 80 per 60 seconds, with a focused exact-config test;
+production remains at its accepted 10-per-60-second value.
+
+After that correction, the 429 disappeared and the next boundary became exact:
+the eight concurrent load lifecycles return `503 INSPECTION_UNAVAILABLE` during
+inspection. PF-203 deliberately admits only one active Container work item
+(`maxConcurrentInspections: 1`); rejected concurrent work is
+`PF203_RESOURCE_LIMIT`, which the public inspection route currently maps to the
+503 envelope and a terminal failed job. This resource guard conflicts with the
+PF-303 requirement that all eight concurrent full lifecycles complete. It is a
+separate capacity/backpressure acceptance blocker, not a failure of any revised
+15,000 ms deadline.
+
+PF-304 therefore remains unaccepted. Workflow start/end timing is still absent
+from the API projection, and the live cancellation/tamper failure rows remain
+unwitnessed. Production conversion flags, routes, bindings, capacity, D1, R2,
+and deployments remain unchanged.
