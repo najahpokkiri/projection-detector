@@ -13,6 +13,8 @@ const smoke = await readFile(new URL('../../../infra/projectionfinder/smoke.mjs'
 
 test('PF-201 Worker has no public ingress and disabled server flags', () => {
   assert.equal(config.name, 'projectionfinder-conversion')
+  assert.equal(config.compatibility_date, '2026-07-16')
+  assert.deepEqual(config.compatibility_flags, ['enable_request_signal'])
   assert.equal(config.workers_dev, false)
   assert.equal(config.routes, undefined)
   assert.equal(config.vars.PUBLIC_INGRESS_ENABLED, '0')

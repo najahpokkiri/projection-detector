@@ -3,6 +3,7 @@
   "name": "projectionfinder-conversion-staging",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-16",
+  "compatibility_flags": ["enable_request_signal"],
   "workers_dev": false,
   "observability": {
     "enabled": true,
