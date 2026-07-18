@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProjectionFinder PF-303 staging suite report",
+  "type": "object",
+  "required": ["schemaVersion", "suite", "mode", "status", "target", "controls", "loadPlan", "costDimensions", "classification", "cleanup", "evidence", "results"],
+  "properties": {
+    "schemaVersion": { "const": "projectionfinder-pf303-report/v1" },
+    "suite": { "const": "PF-303" },
+    "mode": { "enum": ["dry-plan", "staging-execute"] },
+    "status": { "enum": ["planned", "passed", "failed", "incomplete"] },
+    "target": { "type": "string", "pattern": "^(dry-plan|https://[^/?#]+)$" },
+    "controls": {
+      "type": "object", "required": ["concurrency", "requestTimeoutMs", "pollTimeoutMs", "productionRejected"], "additionalProperties": false,
+      "properties": { "concurrency": { "const": 8 }, "requestTimeoutMs": { "type": "integer", "minimum": 2000, "maximum": 60000 }, "pollTimeoutMs": { "type": "integer", "minimum": 10000, "maximum": 300000 }, "productionRejected": { "const": true } }
+    },
+    "loadPlan": {
+      "type": "object", "required": ["concurrentJobs", "requiredCompletions", "p95WorkflowStartToEndMs", "authority"], "additionalProperties": false,
+      "properties": { "concurrentJobs": { "const": 8 }, "requiredCompletions": { "const": 8 }, "p95WorkflowStartToEndMs": { "const": 2000 }, "authority": { "const": "ADR-007" } }
+    },
+    "costDimensions": { "type": "array", "minItems": 7, "items": { "type": "string", "minLength": 1 } },
+    "classification": {
+      "type": "object", "required": ["retries", "flakes", "deterministicFailures"], "additionalProperties": false,
+      "properties": { "retries": { "type": "integer", "minimum": 0 }, "flakes": { "type": "integer", "minimum": 0 }, "deterministicFailures": { "type": "integer", "minimum": 0 } }
+    },
+    "cleanup": { "type": ["null", "object"] },
+    "evidence": { "type": "array", "items": { "type": "object" } },
+    "results": {
+      "type": "array", "minItems": 1, "items": {
+        "type": "object", "required": ["id", "status", "detail", "metrics"], "additionalProperties": false,
+        "properties": { "id": { "type": "string", "minLength": 1 }, "status": { "enum": ["planned", "passed", "failed", "incomplete", "observed-only"] }, "detail": { "type": "string", "maxLength": 200 }, "metrics": { "type": "object" } }
+      }
+    }
+  },
+  "allOf": [{
+    "if": { "properties": { "mode": { "const": "staging-execute" } } },
+    "then": {
+      "properties": {
+        "cleanup": {
+          "type": "object", "required": ["invoked", "readback"], "additionalProperties": false,
+          "properties": {
+            "invoked": { "type": "boolean" },
+            "readback": { "type": ["null", "object"], "required": ["orphanObjects", "duplicateArtifacts", "unresolvedJobs"], "additionalProperties": false,
+              "properties": { "orphanObjects": { "type": "integer", "minimum": 0 }, "duplicateArtifacts": { "type": "integer", "minimum": 0 }, "unresolvedJobs": { "type": "integer", "minimum": 0 } } }
+          }
+        },
+        "evidence": { "minItems": 1 }
+      }
+    }
+  }, {
+    "if": { "properties": { "status": { "const": "passed" } } },
+    "then": {
+      "properties": {
+        "cleanup": {
+          "properties": {
+            "invoked": { "const": true },
+            "readback": {
+              "properties": {
+                "orphanObjects": { "const": 0 },
+                "duplicateArtifacts": { "const": 0 },
+                "unresolvedJobs": { "const": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }],
+  "additionalProperties": false
+}

@@ -27,7 +27,9 @@
     "worker:type-check": "npm --prefix worker/api run typecheck",
     "conversion:test": "npm --prefix worker/conversion test",
     "conversion:type-check": "npm --prefix worker/conversion run typecheck",
-    "validate": "npm run format:check && npm run lint && npm run type-check && npm run worker:type-check && npm run conversion:type-check && npm run contract:check && npm run fixture:verify && npm run fixture:test && npm run test:run && npm run worker:test && npm run conversion:test",
+    "test:pf303": "npm --prefix worker/conversion run test:pf303 && node scripts/pf303-contract-validator.mjs && node scripts/pf303-staging-suite.mjs",
+    "staging:pf303": "node scripts/pf303-staging-suite.mjs --execute",
+    "validate": "npm run format:check && npm run lint && npm run type-check && npm run worker:type-check && npm run conversion:type-check && npm run contract:check && npm run fixture:verify && npm run fixture:test && npm run test:run && npm run worker:test && npm run test:pf303 && npm run conversion:test",
     "deploy": "npm run validate && git push origin main",
     "prepare": "husky || true"
   },
