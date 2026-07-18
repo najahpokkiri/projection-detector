@@ -143,8 +143,8 @@ PF-203 architecture decision; neither can be inferred from a warm result.
 The user explicitly revised the PF-203 Container startup limit from 2,000 ms,
 the Worker-acknowledgment limit from 2,000 ms, and the inspection-execution
 limit from 10,000 ms to 15,000 ms each. The implementation applies 15,000 ms to
-the local startup abort, both Cloudflare `startAndWaitForPorts` instance/port
-readiness options, the Worker fetch abort, and the Container's absolute
+both Cloudflare `startAndWaitForPorts` instance/port readiness options, the
+Worker fetch abort, and the Container's absolute
 inspection/CPU deadline. The separate ADR-007 workflow SLO remains unchanged,
 and prewarming remains prohibited. All earlier two-second trials above remain accurate
 historical evidence under the former contract; they are not retroactive passes.

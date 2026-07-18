@@ -1,7 +1,7 @@
 import { PF203_CODES, PF203_LIMITS, type InspectionCapabilities, type InspectionInput, type InspectionOutcome, type InspectionRequest, parseContainerInspection, validateInspectionInput, validateInspectionRequest } from './protocol'
 import { ConversionJobRepository } from '../repository/job-repository'
 
-type ContainerStartOptions = { ports: number[]; cancellationOptions: { abort: AbortSignal; instanceGetTimeoutMS: number; portReadyTimeoutMS: number } }
+type ContainerStartOptions = { ports: number[]; cancellationOptions: { instanceGetTimeoutMS: number; portReadyTimeoutMS: number } }
 type ContainerNamespace = { getByName(name: string): { startAndWaitForPorts(options?: ContainerStartOptions): Promise<void>; fetch(request: Request): Promise<Response> } }
 type PrivateObject = { body: ReadableStream<Uint8Array>; size: number; httpMetadata?: { contentType?: string } }
 type PrivateBucket = { get(key: string): Promise<PrivateObject | null> }
@@ -75,18 +75,13 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
     // execution so an idle named instance cannot block inspection scheduling.
     const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
     failureStage = 'start'
-    const startAbort = new AbortController()
-    const startTimer = setTimeout(() => startAbort.abort(), PF203_LIMITS.containerStartTimeoutMs)
-    try {
-      await container.startAndWaitForPorts({
-        ports: [8080],
-        cancellationOptions: {
-          abort: startAbort.signal,
-          instanceGetTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
-          portReadyTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
-        },
-      })
-    } finally { clearTimeout(startTimer) }
+    await container.startAndWaitForPorts({
+      ports: [8080],
+      cancellationOptions: {
+        instanceGetTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
+        portReadyTimeoutMS: PF203_LIMITS.containerStartTimeoutMs,
+      },
+    })
     const fetchAbort = new AbortController()
     const fetchTimer = setTimeout(() => fetchAbort.abort(), PF203_LIMITS.containerFetchTimeoutMs)
     try {

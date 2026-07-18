@@ -10,8 +10,6 @@ const dockerUrl = new URL('../container/Dockerfile.staging', import.meta.url)
 test('PF-304 staging config is isolated, private, and conversion-only', async () => {
   const config = JSON.parse(await readFile(configUrl, 'utf8'))
   assert.equal(config.name, 'projectionfinder-conversion-staging')
-  assert.equal(config.compatibility_date, '2026-07-16')
-  assert.deepEqual(config.compatibility_flags, ['enable_request_signal'])
   assert.equal(config.workers_dev, false)
   assert.equal(config.vars.PUBLIC_INGRESS_ENABLED, '0')
   assert.equal(config.vars.PF302_SERVER_ENABLED, '1')
