@@ -20,7 +20,7 @@
     {
       "name": "CONVERSION_CREATE_RATE_LIMIT",
       "namespace_id": "30401",
-      "simple": { "limit": 20, "period": 60 }
+      "simple": { "limit": 80, "period": 60 }
     },
     {
       "name": "CONVERSION_ACTION_RATE_LIMIT",

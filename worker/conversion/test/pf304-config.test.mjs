@@ -29,7 +29,7 @@ test('PF-304 staging config is isolated, private, and conversion-only', async ()
   assert.equal(config.containers[0].max_instances, 1)
   const apiConfig = JSON.parse(await readFile(apiConfigUrl, 'utf8'))
   assert.deepEqual(apiConfig.ratelimits, [
-    { name: 'CONVERSION_CREATE_RATE_LIMIT', namespace_id: '30401', simple: { limit: 20, period: 60 } },
+    { name: 'CONVERSION_CREATE_RATE_LIMIT', namespace_id: '30401', simple: { limit: 80, period: 60 } },
     { name: 'CONVERSION_ACTION_RATE_LIMIT', namespace_id: '30402', simple: { limit: 120, period: 60 } },
   ])
 })
