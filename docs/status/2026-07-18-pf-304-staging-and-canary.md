@@ -47,15 +47,15 @@ Remaining acceptance evidence:
 
 ## Checkpoint handoff
 
-Checkpoint date: 2026-07-18 UTC. This is a stop point, not authorization to retry, deploy, poll, review, or begin PF-305.
+Checkpoint date: 2026-07-18 UTC. The original stop instruction is superseded by the persistent-goal authority at `0d866ff95408bb06f9fdfb7863b72dddcb1ddc93`; this remains a PF-304 boundary, not a PF-305 authorization.
 
 ### Git and worktree authority
 
 - Durable handoff commit: `628a403f521f92aa0197daba2cd764181a8b6e38` (`docs: checkpoint PF-304 staging blocker`). This is the repository tip from which a new continuation must start.
-- Actual current `HEAD`: `7c2860df7450c219ecee4b82b884a44b61a24998` (`feat: harden PF-304 staging evidence`).
-- Actual current `origin/main`: `7c2860df7450c219ecee4b82b884a44b61a24998`.
+- Current pre-continuation-checkpoint `HEAD` and `origin/main`: `0d866ff95408bb06f9fdfb7863b72dddcb1ddc93` (`docs: keep ProjectionFinder goal active across slices`).
+- Historical PF-304 implementation tip: `7c2860df7450c219ecee4b82b884a44b61a24998` (`feat: harden PF-304 staging evidence`).
 - Authority-requested base values: `HEAD` `776c268` (`feat: add PF-304 isolated staging topology`) and `origin/main` `42130bf` (`feat: add PF-303 staging integration suite`). They remain the requested historical checkpoint values; they are not the current repository tips because `7c2860d` was already committed and pushed before this handoff.
-- Dirty paths intentionally preserved and excluded from this checkpoint commit: modified `docs/PROJECTIONFINDER_FULL_ORCHESTRATION_GOAL_2026-07-15.md`; untracked `.opencode/`; untracked `docs/planning/`.
+- Dirty paths intentionally preserved and excluded from this checkpoint commit: untracked `.opencode/`; untracked `docs/planning/`.
 
 ### Status by environment
 
@@ -70,8 +70,16 @@ Checkpoint date: 2026-07-18 UTC. This is a stop point, not authorization to retr
 
 The cold-start blocker is exact: with the fixed PF-203 2,000 ms Cloudflare `startAndWaitForPorts` instance/port readiness bound enforced on the staging `basic` Container, cold PF-303 inspection returned `503 INSPECTION_UNAVAILABLE`. This is a non-passing result. There is no timeout increase and no prewarm workaround. The warm-path result and zero-residue cleanup remain evidence only for the warm direct lifecycle, not cold acceptance.
 
-PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. The only ready work is to close PF-304 with governing-authority-approved cold-start evidence, complete its required matrix/failure/cost/rollback evidence, or obtain an explicit revision of the fixed PF-203 contract.
+PF-304 is the active unaccepted frontier. PF-203 through the already-accepted PF-303 staging work form the accepted predecessor frontier; PF-305 and later tasks are not ready to begin. PF-500 is the only proven non-overlapping dependency-ready lane and may advance while this external platform/authority blocker is retained. The PF-304 work remains: close it with governing-authority-approved cold-start evidence, complete its required matrix/failure/cost/rollback evidence, or obtain an explicit revision of the fixed PF-203 contract.
 
 ### Continuation authority
 
-Any later continuation must start from this checkpoint, [the master implementation plan](/root/projection-detector/docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md), and a new explicit user instruction. It must resume at PF-304 evidence closure only, preserve the fixed PF-203 2,000 ms bound, keep the staging topology isolated, leave the listed dirty paths untouched unless separately authorized, and must not begin PF-305 based on this checkpoint.
+Continue under [the full orchestration goal](/root/projection-detector/docs/PROJECTIONFINDER_FULL_ORCHESTRATION_GOAL_2026-07-15.md), [the bounded PF-304 continuation plan](/root/projection-detector/docs/ops/2026-07-18-pf-304-bounded-continuation-plan.md), and [the master implementation plan](/root/projection-detector/docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md). Preserve the fixed PF-203 2,000 ms bound and staging isolation. Do not begin PF-305 until PF-304 is accepted; advance only PF-500 or another later lane after proving it is dependency-ready and non-overlapping.
+
+### Continuation evidence, 2026-07-18 UTC
+
+- **Implemented:** the isolated private staging topology, `basic` single-Container configuration, and Cloudflare `startAndWaitForPorts` cancellation options remain implemented; no capacity, timeout, or public-production change was made in this continuation check.
+- **Local:** `node --test worker/conversion/test/pf203-service.test.mjs worker/conversion/test/pf304-config.test.mjs worker/conversion/test/pf304-staging-adapter.test.mjs` passed 10/10 on 2026-07-18.
+- **Staging:** read-only deployment inventory reports active 100% Worker version `25b9b832-ffb8-4c33-b864-1a6f1c37bda4`. It is the deployment associated with the recorded warm lifecycle pass and the cold `503 INSPECTION_UNAVAILABLE` failure; no new cold run was falsely represented as evidence.
+- **Live / production:** unchanged and unaccepted. No production resource, route, capacity, or feature flag was touched.
+- **Ledger disposition:** the cold-start row remains blocked on external platform/authority evidence. The other five PF-304 rows remain unexecuted, because a warm result cannot satisfy the cold gate. PF-500 is now the active independent lane; PF-305 remains blocked.
