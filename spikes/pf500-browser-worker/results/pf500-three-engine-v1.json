@@ -1,0 +1,4405 @@
+{
+  "schemaVersion": "projectionfinder-pf500-browser-worker/v1",
+  "generatedAt": "2026-07-18T18:30:52.133Z",
+  "command": "node spikes/pf500-browser-worker/run.mjs --engine=all --repeat=3 --out /root/projection-detector/spikes/pf500-browser-worker/results/pf500-three-engine-v1.json",
+  "runtime": {
+    "node": "v22.22.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "methodology": {
+    "actualOperation": "The real src/workers/conversion.worker.ts module Worker executes every implemented paired conversion direction using PF-005 source or a direct conversion derivative.",
+    "transfer": "Each request input ArrayBuffer and successful response data ArrayBuffer are posted with transfer lists. Reported byte counts are the buffers at those boundaries.",
+    "responsiveness": "requestAnimationFrame intervals are measured on the page while each dedicated Worker runs. Frame samples can be empty for an operation completing before the first frame.",
+    "cancellation": "A deterministic 3,000-point input is sent to a dedicated Worker and that Worker is hard-terminated after 1 ms. This is a cancellation control, not a cooperative parser cancellation claim.",
+    "limits": "Feature and coordinate ceilings are exercised exactly at 3,000. The 1 MiB input, 2 MiB output, and 128-property values are enforced safety guards; byte ceilings are above the largest observed valid case and are not near-ceiling measurement claims.",
+    "memory": "performance.measureUserAgentSpecificMemory() is recorded only when exposed. Browser RSS has no standard page API and remains null; null is not a pass condition."
+  },
+  "engines": [
+    {
+      "browser": "chromium",
+      "status": "completed",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failures": 0
+    },
+    {
+      "browser": "firefox",
+      "status": "completed",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failures": 0
+    },
+    {
+      "browser": "webkit",
+      "status": "completed",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "failures": 0
+    }
+  ],
+  "summaries": [
+    {
+      "browser": "chromium",
+      "id": "pf005-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 120,
+        "max": 120
+      },
+      "outputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "elapsedMs": {
+        "median": 47.2,
+        "p95": 95.7
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 99,
+        "max": 99
+      },
+      "elapsedMs": {
+        "median": 36.8,
+        "p95": 51.5
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "elapsedMs": {
+        "median": 39.8,
+        "p95": 59.5
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "outputTransferBytes": {
+        "median": 446,
+        "max": 446
+      },
+      "elapsedMs": {
+        "median": 37.9,
+        "p95": 60.6
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 96797,
+        "max": 96797
+      },
+      "outputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "elapsedMs": {
+        "median": 56.4,
+        "p95": 74.4
+      },
+      "maxFrameIntervalMs": 16.8,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 82758,
+        "max": 82758
+      },
+      "elapsedMs": {
+        "median": 50.2,
+        "p95": 64.5
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "elapsedMs": {
+        "median": 135.3,
+        "p95": 148.3
+      },
+      "maxFrameIntervalMs": 16.7,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "outputTransferBytes": {
+        "median": 368720,
+        "max": 368720
+      },
+      "elapsedMs": {
+        "median": 76.8,
+        "p95": 91.9
+      },
+      "maxFrameIntervalMs": 16.8,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-hard-cancel",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "cancelled"
+      ],
+      "inputTransferBytes": {
+        "median": 397781,
+        "max": 397781
+      },
+      "outputTransferBytes": {
+        "median": 0,
+        "max": 0
+      },
+      "elapsedMs": {
+        "median": null,
+        "p95": null
+      },
+      "maxFrameIntervalMs": 0,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": 1.5,
+        "p95": 1.5
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 120,
+        "max": 120
+      },
+      "outputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "elapsedMs": {
+        "median": 95,
+        "p95": 103
+      },
+      "maxFrameIntervalMs": 17.2,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 99,
+        "max": 99
+      },
+      "elapsedMs": {
+        "median": 78,
+        "p95": 83
+      },
+      "maxFrameIntervalMs": 17.16,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "elapsedMs": {
+        "median": 70,
+        "p95": 93
+      },
+      "maxFrameIntervalMs": 17.18,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "outputTransferBytes": {
+        "median": 446,
+        "max": 446
+      },
+      "elapsedMs": {
+        "median": 83,
+        "p95": 84
+      },
+      "maxFrameIntervalMs": 17.36,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 96797,
+        "max": 96797
+      },
+      "outputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "elapsedMs": {
+        "median": 79,
+        "p95": 83
+      },
+      "maxFrameIntervalMs": 17.2,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 82758,
+        "max": 82758
+      },
+      "elapsedMs": {
+        "median": 101,
+        "p95": 120
+      },
+      "maxFrameIntervalMs": 17.22,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "elapsedMs": {
+        "median": 154,
+        "p95": 188
+      },
+      "maxFrameIntervalMs": 17.22,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "outputTransferBytes": {
+        "median": 368720,
+        "max": 368720
+      },
+      "elapsedMs": {
+        "median": 140,
+        "p95": 153
+      },
+      "maxFrameIntervalMs": 17.32,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-hard-cancel",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "cancelled"
+      ],
+      "inputTransferBytes": {
+        "median": 397781,
+        "max": 397781
+      },
+      "outputTransferBytes": {
+        "median": 0,
+        "max": 0
+      },
+      "elapsedMs": {
+        "median": null,
+        "p95": null
+      },
+      "maxFrameIntervalMs": 0,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": 1,
+        "p95": 2
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 120,
+        "max": 120
+      },
+      "outputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "elapsedMs": {
+        "median": 45,
+        "p95": 60
+      },
+      "maxFrameIntervalMs": 24,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 99,
+        "max": 99
+      },
+      "elapsedMs": {
+        "median": 42,
+        "p95": 53
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 400,
+        "max": 400
+      },
+      "outputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "elapsedMs": {
+        "median": 50,
+        "p95": 63
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 2637,
+        "max": 2637
+      },
+      "outputTransferBytes": {
+        "median": 446,
+        "max": 446
+      },
+      "elapsedMs": {
+        "median": 61,
+        "p95": 81
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-csv-to-geojson",
+      "operation": "csv-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 96797,
+        "max": 96797
+      },
+      "outputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "elapsedMs": {
+        "median": 66,
+        "p95": 75
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-csv",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 82758,
+        "max": 82758
+      },
+      "elapsedMs": {
+        "median": 61,
+        "p95": 67
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "operation": "geojson-to-shapefile",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 358781,
+        "max": 358781
+      },
+      "outputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "elapsedMs": {
+        "median": 136,
+        "p95": 139
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "operation": "shapefile-to-geojson",
+      "runCount": 3,
+      "outcomes": [
+        "ok"
+      ],
+      "inputTransferBytes": {
+        "median": 927916,
+        "max": 927916
+      },
+      "outputTransferBytes": {
+        "median": 368720,
+        "max": 368720
+      },
+      "elapsedMs": {
+        "median": 90,
+        "p95": 114
+      },
+      "maxFrameIntervalMs": 17,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": null,
+        "p95": null
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-hard-cancel",
+      "operation": "geojson-to-csv",
+      "runCount": 3,
+      "outcomes": [
+        "cancelled"
+      ],
+      "inputTransferBytes": {
+        "median": 397781,
+        "max": 397781
+      },
+      "outputTransferBytes": {
+        "median": 0,
+        "max": 0
+      },
+      "elapsedMs": {
+        "median": null,
+        "p95": null
+      },
+      "maxFrameIntervalMs": 0,
+      "framesOver50ms": 0,
+      "hardCancellationMs": {
+        "median": 2,
+        "p95": 2
+      },
+      "memoryBytes": null,
+      "rssBytes": null
+    }
+  ],
+  "results": [
+    {
+      "browser": "chromium",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 95.7,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 51.5,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 59.5,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 60.6,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 74.4,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 16.8,
+        "p95FrameIntervalMs": 16.8,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 48.2,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 135.3,
+      "frame": {
+        "samples": 8,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 5,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 91.9,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 4,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1.5,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 47.2,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 36.8,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 32.4,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 36.2,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.6,
+        "p95FrameIntervalMs": 16.6,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 56.4,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 50.2,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 124.4,
+      "frame": {
+        "samples": 7,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 76.8,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 16.8,
+        "p95FrameIntervalMs": 16.8,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1.3,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 32.4,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 34,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 39.8,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.6,
+        "p95FrameIntervalMs": 16.6,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 37.9,
+      "frame": {
+        "samples": 2,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 53.6,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 64.5,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 148.3,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 76.1,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 16.7,
+        "p95FrameIntervalMs": 16.7,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "chromium",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1.5,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 95,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 17.2,
+        "p95FrameIntervalMs": 17.2,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 59,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17.12,
+        "p95FrameIntervalMs": 17.12,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 70,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17.12,
+        "p95FrameIntervalMs": 17.12,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 84,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.2,
+        "p95FrameIntervalMs": 17.2,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 79,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.16,
+        "p95FrameIntervalMs": 17.16,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 76,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.12,
+        "p95FrameIntervalMs": 17.12,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 152,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17.18,
+        "p95FrameIntervalMs": 17.18,
+        "framesOver16_7ms": 4,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 153,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17.18,
+        "p95FrameIntervalMs": 17.18,
+        "framesOver16_7ms": 4,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 69,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17.1,
+        "p95FrameIntervalMs": 17.1,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 83,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.16,
+        "p95FrameIntervalMs": 17.16,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 61,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 17.14,
+        "p95FrameIntervalMs": 17.14,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 75,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.36,
+        "p95FrameIntervalMs": 17.36,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 83,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.14,
+        "p95FrameIntervalMs": 17.14,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 120,
+      "frame": {
+        "samples": 7,
+        "maxFrameIntervalMs": 17.14,
+        "p95FrameIntervalMs": 17.14,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 188,
+      "frame": {
+        "samples": 12,
+        "maxFrameIntervalMs": 17.22,
+        "p95FrameIntervalMs": 17.22,
+        "framesOver16_7ms": 5,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 129,
+      "frame": {
+        "samples": 8,
+        "maxFrameIntervalMs": 17.2,
+        "p95FrameIntervalMs": 17.2,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 103,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 17.14,
+        "p95FrameIntervalMs": 17.14,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 78,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.16,
+        "p95FrameIntervalMs": 17.16,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 93,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 17.18,
+        "p95FrameIntervalMs": 17.18,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 83,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.14,
+        "p95FrameIntervalMs": 17.14,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 79,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17.2,
+        "p95FrameIntervalMs": 17.2,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 101,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 17.22,
+        "p95FrameIntervalMs": 17.22,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 154,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17.2,
+        "p95FrameIntervalMs": 17.2,
+        "framesOver16_7ms": 4,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 140,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17.32,
+        "p95FrameIntervalMs": 17.32,
+        "framesOver16_7ms": 3,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "firefox",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 2,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 60,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 24,
+        "p95FrameIntervalMs": 24,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 53,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 50,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 61,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 66,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 61,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 136,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 114,
+      "frame": {
+        "samples": 7,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 1,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 1,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 44,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 42,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 63,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 81,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 75,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 56,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 134,
+      "frame": {
+        "samples": 8,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 90,
+      "frame": {
+        "samples": 6,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 2,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 2,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-csv-to-geojson",
+      "source": "vectors/mixed-null-unicode.csv",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 400,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 120,
+        "outputBytes": 400,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 45,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 120,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-csv",
+      "source": "derived from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 99,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 400,
+        "outputBytes": 99,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 40,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-geojson-to-shapefile",
+      "source": "derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 2637,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 400,
+        "outputBytes": 2637,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 46,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 400,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf005-shapefile-to-geojson",
+      "source": "derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 446,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 2637,
+        "outputBytes": 446,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3,
+          "bbox": [
+            -179.9,
+            10,
+            12.5,
+            41.9
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 53,
+      "frame": {
+        "samples": 3,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 2637,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-csv-to-geojson",
+      "source": "deterministic 3,000-point boundary control",
+      "operation": "csv-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 358781,
+      "result": {
+        "operation": "csv-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 96797,
+        "outputBytes": 358781,
+        "summary": {
+          "format": "csv",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 62,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 16,
+        "p95FrameIntervalMs": 16,
+        "framesOver16_7ms": 0,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 96797,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-csv",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 82758,
+      "result": {
+        "operation": "geojson-to-csv",
+        "mimeType": "text/csv",
+        "inputBytes": 358781,
+        "outputBytes": 82758,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 67,
+      "frame": {
+        "samples": 4,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-geojson-to-shapefile",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "geojson-to-shapefile",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 927916,
+      "result": {
+        "operation": "geojson-to-shapefile",
+        "mimeType": "application/zip",
+        "inputBytes": 358781,
+        "outputBytes": 927916,
+        "summary": {
+          "format": "geojson",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            0.99,
+            0.495
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 139,
+      "frame": {
+        "samples": 9,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 2,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 358781,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-envelope-shapefile-to-geojson",
+      "source": "derived deterministic 3,000-point boundary control",
+      "operation": "shapefile-to-geojson",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "ok",
+      "outputTransferBytes": 368720,
+      "result": {
+        "operation": "shapefile-to-geojson",
+        "mimeType": "application/geo+json",
+        "inputBytes": 927916,
+        "outputBytes": 368720,
+        "summary": {
+          "format": "shapefile",
+          "featureCount": 3000,
+          "bbox": [
+            0,
+            0,
+            29.99,
+            14.995
+          ],
+          "crsStatus": "FOUND",
+          "epsg": 4326
+        }
+      },
+      "elapsedMs": 77,
+      "frame": {
+        "samples": 5,
+        "maxFrameIntervalMs": 17,
+        "p95FrameIntervalMs": 17,
+        "framesOver16_7ms": 1,
+        "framesOver50ms": 0
+      },
+      "inputTransferBytes": 927916,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    },
+    {
+      "browser": "webkit",
+      "id": "pf500-hard-cancel",
+      "source": "deterministic 3,000-point control within measured envelope",
+      "operation": "geojson-to-csv",
+      "runIndex": 3,
+      "limits": {
+        "maxInputBytes": 1048576,
+        "maxOutputBytes": 2097152,
+        "maxFeatures": 3000,
+        "maxCoordinates": 3000,
+        "maxProperties": 128
+      },
+      "outcome": "cancelled",
+      "cancellationMode": "hard-worker-terminate",
+      "cancelAfterMs": 1,
+      "elapsedToTerminationMs": 2,
+      "inputTransferBytes": 397781,
+      "outputTransferBytes": 0,
+      "messageBeforeTermination": false,
+      "pageError": null,
+      "workerTerminated": true,
+      "memoryBytes": null,
+      "rssBytes": null
+    }
+  ],
+  "recommendations": {
+    "geojson-to-shapefile": {
+      "inputGuardBytes": 1048576,
+      "outputGuardBytes": 2097152,
+      "featuresMeasured": 3000,
+      "coordinatesMeasured": 3000,
+      "propertiesGuard": 128,
+      "status": "F1 conversion evidence only; byte values are guard ceilings, no F2 reprojection claim"
+    },
+    "shapefile-to-geojson": {
+      "inputGuardBytes": 1048576,
+      "outputGuardBytes": 2097152,
+      "featuresMeasured": 3000,
+      "coordinatesMeasured": 3000,
+      "propertiesGuard": 128,
+      "status": "F1 conversion evidence only; byte values are guard ceilings, no F2 reprojection claim"
+    },
+    "csv-to-geojson": {
+      "inputGuardBytes": 1048576,
+      "outputGuardBytes": 2097152,
+      "featuresMeasured": 3000,
+      "coordinatesMeasured": 3000,
+      "propertiesGuard": 128,
+      "status": "F1 conversion evidence only; byte values are guard ceilings, no F2 reprojection claim"
+    },
+    "geojson-to-csv": {
+      "inputGuardBytes": 1048576,
+      "outputGuardBytes": 2097152,
+      "featuresMeasured": 3000,
+      "coordinatesMeasured": 3000,
+      "propertiesGuard": 128,
+      "status": "F1 conversion evidence only; byte values are guard ceilings, no F2 reprojection claim"
+    }
+  },
+  "limitations": [
+    "CSV output and Shapefile-to-GeoJSON are restricted to explicit EPSG:4326 sources; projected inputs fail closed because the display parser normalizes decoded Shapefile geometry.",
+    "No direction is exposed or accepted for F2 reprojection by this proof.",
+    "Headless timing is machine-dependent. Thresholds are safety ceilings derived from the guarded measured envelope, not latency guarantees.",
+    "Memory/RSS values may remain null and are not used as a passing assertion."
+  ]
+}

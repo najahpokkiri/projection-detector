@@ -34,8 +34,27 @@ export async function executeConversion(
   checkCancelled(signal)
   const features = parsed.features
   if (!features) throw conversionError('PF500_INVALID_INPUT', 'Input contains no feature collection', request.operation)
+  requireUnambiguousCrs(parsed.crs, request.operation)
   if (features.features.length > PF500_LIMITS.maxFeatures) {
     throw conversionError('PF500_FEATURE_LIMIT', 'Feature count exceeds local conversion limit', request.operation, PF500_LIMITS.maxFeatures)
+  }
+  const coordinateCount = countCoordinates(features)
+  if (coordinateCount > PF500_LIMITS.maxCoordinates) {
+    throw conversionError(
+      'PF500_COORDINATE_LIMIT',
+      'Coordinate count exceeds local conversion limit',
+      request.operation,
+      PF500_LIMITS.maxCoordinates
+    )
+  }
+  const propertyCount = countProperties(features)
+  if (propertyCount > PF500_LIMITS.maxProperties) {
+    throw conversionError(
+      'PF500_PROPERTY_LIMIT',
+      'Property count exceeds local conversion limit',
+      request.operation,
+      PF500_LIMITS.maxProperties
+    )
   }
 
   let data: ArrayBuffer
@@ -152,6 +171,74 @@ function encodeText(text: string): ArrayBuffer {
 
 function checkCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw conversionError('PF500_CANCELLED', 'Conversion cancelled')
+}
+
+function requireUnambiguousCrs(
+  crs: { status: string; epsg?: number; wkt?: string; axisOrder?: string; axisOrderWarning?: boolean },
+  operation: LocalConversionRequest['operation']
+): void {
+  // Conversion only serializes coordinates. It does not reproject, infer a
+  // missing CRS, or swap axes, so any uncertainty must be declined instead of
+  // being made to look like a successful F2 operation.
+  if (
+    crs.status !== 'FOUND' ||
+    !Number.isInteger(crs.epsg) ||
+    !crs.wkt ||
+    crs.axisOrder === 'lat,lon' ||
+    crs.axisOrderWarning
+  ) {
+    throw conversionError(
+      'PF500_CRS_AMBIGUOUS',
+      'Conversion requires explicit, unambiguous source CRS metadata and axis order',
+      operation
+    )
+  }
+
+  // The CSV serializer always emits lon/lat columns, and the current
+  // Shapefile parser is deliberately a display parser: it normalizes decoded
+  // features to WGS84. Until an operation-specific raw/reprojection path
+  // exists, accepting a projected source in either direction would silently
+  // relabel coordinates or pair normalized coordinates with the source CRS.
+  if (
+    crs.epsg !== 4326 &&
+    (operation === 'geojson-to-csv' || operation === 'shapefile-to-geojson')
+  ) {
+    throw conversionError(
+      'PF500_CRS_AMBIGUOUS',
+      'This conversion direction is limited to EPSG:4326 until explicit reprojection is available',
+      operation
+    )
+  }
+}
+
+function countCoordinates(collection: GeoJSON.FeatureCollection): number {
+  let total = 0
+  const visit = (value: unknown): void => {
+    if (!Array.isArray(value)) return
+    if (value.length >= 2 && value.every((entry) => typeof entry === 'number')) {
+      total += 1
+      return
+    }
+    for (const entry of value) visit(entry)
+  }
+  const visitGeometry = (geometry: GeoJSON.Geometry | null): void => {
+    if (!geometry) return
+    if (geometry.type === 'GeometryCollection') {
+      for (const child of geometry.geometries) visitGeometry(child)
+      return
+    }
+    visit(geometry.coordinates)
+  }
+  for (const feature of collection.features) visitGeometry(feature.geometry)
+  return total
+}
+
+function countProperties(collection: GeoJSON.FeatureCollection): number {
+  const keys = new Set<string>()
+  for (const feature of collection.features) {
+    for (const key of Object.keys(feature.properties ?? {})) keys.add(key)
+  }
+  return keys.size
 }
 
 function postResponse(response: LocalConversionWorkerResponse | LocalParseWorkerResponse): void {

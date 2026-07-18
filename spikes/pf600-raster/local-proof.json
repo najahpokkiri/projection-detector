@@ -1,0 +1,330 @@
+{
+  "generatedAt": "2026-07-18T18:30:40.071Z",
+  "image": "projectionfinder-gdal-raster:pf600-local",
+  "base": "ghcr.io/osgeo/gdal:ubuntu-small-3.13.1@sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59",
+  "checks": [
+    {
+      "name": "bomb container admission denied",
+      "pass": true,
+      "evidence": "PF600_DIMENSIONS_DENIED"
+    },
+    {
+      "name": "malformed container admission denied",
+      "pass": true,
+      "evidence": "PF600_TIFF_MALFORMED"
+    },
+    {
+      "name": "truncated container admission denied",
+      "pass": true,
+      "evidence": "PF600_TIFF_MALFORMED"
+    },
+    {
+      "name": "tooManyBands container admission denied",
+      "pass": true,
+      "evidence": "PF600_TIFF_METADATA_DENIED"
+    },
+    {
+      "name": "declaredSamples container admission denied",
+      "pass": true,
+      "evidence": "PF600_DECLARED_SAMPLES_DENIED"
+    },
+    {
+      "name": "oversize container admission denied",
+      "pass": true,
+      "evidence": "PF600_INPUT_BYTES_DENIED"
+    },
+    {
+      "name": "continuous multiband UInt16",
+      "pass": true,
+      "evidence": "{\"dimensions\":[8,8],\"bands\":[{\"type\":\"UInt16\",\"colorInterpretation\":\"Red\",\"nodata\":null,\"mask\":null},{\"type\":\"UInt16\",\"colorInterpretation\":\"Green\",\"nodata\":null,\"mask\":null},{\"type\":\"UInt16\",\"colorInterpretation\":\"Blue\",\"nodata\":null,\"mask\":null}],\"geotransform\":[0,1,0,0,0,-1],\"hasCrs\":true,\"tiled\":null,\"compression\":\"NONE\"}"
+    },
+    {
+      "name": "categorical palette/nodata",
+      "pass": true,
+      "evidence": "{\"dimensions\":[6,6],\"bands\":[{\"type\":\"Byte\",\"colorInterpretation\":\"Palette\",\"nodata\":0,\"mask\":null}],\"geotransform\":[0,1,0,0,0,-1],\"hasCrs\":true,\"tiled\":null,\"compression\":\"NONE\"}"
+    },
+    {
+      "name": "alpha mask band",
+      "pass": true,
+      "evidence": "{\"dimensions\":[4,3],\"bands\":[{\"type\":\"Byte\",\"colorInterpretation\":\"Red\",\"nodata\":null,\"mask\":[\"PER_DATASET\",\"ALPHA\"]},{\"type\":\"Byte\",\"colorInterpretation\":\"Green\",\"nodata\":null,\"mask\":[\"PER_DATASET\",\"ALPHA\"]},{\"type\":\"Byte\",\"colorInterpretation\":\"Blue\",\"nodata\":null,\"mask\":[\"PER_DATASET\",\"ALPHA\"]},{\"type\":\"Byte\",\"colorInterpretation\":\"Alpha\",\"nodata\":null,\"mask\":null}],\"geotransform\":[0,1,0,0,0,-1],\"hasCrs\":true,\"tiled\":null,\"compression\":\"NONE\"}"
+    },
+    {
+      "name": "float elevation/nodata",
+      "pass": true,
+      "evidence": "{\"dimensions\":[5,5],\"bands\":[{\"type\":\"Float32\",\"colorInterpretation\":\"Gray\",\"nodata\":-9999,\"mask\":null}],\"geotransform\":[0,1,0,0,0,-1],\"hasCrs\":true,\"tiled\":null,\"compression\":\"NONE\"}"
+    },
+    {
+      "name": "no-CRS inspection remains no-CRS",
+      "pass": true,
+      "evidence": "{\"dimensions\":[2,2],\"bands\":[{\"type\":\"Byte\",\"colorInterpretation\":\"Gray\",\"nodata\":null,\"mask\":null}],\"geotransform\":[0,1,0,0,0,-1],\"hasCrs\":false,\"tiled\":null,\"compression\":\"NONE\"}"
+    },
+    {
+      "name": "deterministic inspection",
+      "pass": true,
+      "evidence": "normalized repeated inspection equality"
+    },
+    {
+      "name": "non-root",
+      "pass": true,
+      "evidence": "65532/65532"
+    },
+    {
+      "name": "read-only/no-network/cap-drop",
+      "pass": true,
+      "evidence": "65532:65532|true|none|[\"ALL\"]|[\"no-new-privileges:true\"]"
+    },
+    {
+      "name": "network denial",
+      "pass": true,
+      "evidence": "fixed external HTTPS probe denied"
+    },
+    {
+      "name": "argv allowlist",
+      "pass": true,
+      "evidence": "PF600_ARGV_DENIED"
+    },
+    {
+      "name": "GDAL version and GTiff inventory",
+      "pass": true,
+      "evidence": "GDAL 3.13.1 \"Iowa City\", released 2026/06/01; GTiff -raster- (rw+uvs): GeoTIFF (*.tif, *.tiff)"
+    },
+    {
+      "name": "cold/warm benchmark",
+      "pass": true,
+      "evidence": "{\"cold\":{\"status\":0,\"wallMs\":12909.710314000002,\"maxRss\":19188940.8,\"outputBytes\":20,\"files\":[\"benchmark.json\",\"container.cid\"]},\"warm\":{\"status\":0,\"wallMs\":12293.109864999999,\"maxRss\":20227031.04,\"outputBytes\":20,\"files\":[\"benchmark.json\",\"container.cid\"]}}"
+    },
+    {
+      "name": "RSS observation",
+      "pass": true,
+      "evidence": "20227031.04 B"
+    },
+    {
+      "name": "SIGTERM target started",
+      "pass": true,
+      "evidence": "41d4d63456942471f78a725514cbf8a8c06d2288616a92828e4f9de9fe90cce0"
+    },
+    {
+      "name": "cancel/SIGTERM leaves no final artifact",
+      "pass": true,
+      "evidence": "{\"status\":143,\"files\":[\"container.cid\"]}"
+    }
+  ],
+  "observations": {
+    "image": {
+      "baseDigest": "ghcr.io/osgeo/gdal@sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59|383327347",
+      "built": "sha256:25935c20df04f48b7c748539020341b125920923a1f569032b90117f7736a6bc|383344114"
+    },
+    "inspections": {
+      "continuous": {
+        "dimensions": [
+          8,
+          8
+        ],
+        "bands": [
+          {
+            "type": "UInt16",
+            "colorInterpretation": "Red",
+            "nodata": null,
+            "mask": null
+          },
+          {
+            "type": "UInt16",
+            "colorInterpretation": "Green",
+            "nodata": null,
+            "mask": null
+          },
+          {
+            "type": "UInt16",
+            "colorInterpretation": "Blue",
+            "nodata": null,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": true,
+        "tiled": null,
+        "compression": "NONE"
+      },
+      "categorical": {
+        "dimensions": [
+          6,
+          6
+        ],
+        "bands": [
+          {
+            "type": "Byte",
+            "colorInterpretation": "Palette",
+            "nodata": 0,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": true,
+        "tiled": null,
+        "compression": "NONE"
+      },
+      "paletteMask": {
+        "dimensions": [
+          4,
+          3
+        ],
+        "bands": [
+          {
+            "type": "Byte",
+            "colorInterpretation": "Palette",
+            "nodata": 255,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": true,
+        "tiled": null,
+        "compression": "NONE"
+      },
+      "alphaMask": {
+        "dimensions": [
+          4,
+          3
+        ],
+        "bands": [
+          {
+            "type": "Byte",
+            "colorInterpretation": "Red",
+            "nodata": null,
+            "mask": [
+              "PER_DATASET",
+              "ALPHA"
+            ]
+          },
+          {
+            "type": "Byte",
+            "colorInterpretation": "Green",
+            "nodata": null,
+            "mask": [
+              "PER_DATASET",
+              "ALPHA"
+            ]
+          },
+          {
+            "type": "Byte",
+            "colorInterpretation": "Blue",
+            "nodata": null,
+            "mask": [
+              "PER_DATASET",
+              "ALPHA"
+            ]
+          },
+          {
+            "type": "Byte",
+            "colorInterpretation": "Alpha",
+            "nodata": null,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": true,
+        "tiled": null,
+        "compression": "NONE"
+      },
+      "elevation": {
+        "dimensions": [
+          5,
+          5
+        ],
+        "bands": [
+          {
+            "type": "Float32",
+            "colorInterpretation": "Gray",
+            "nodata": -9999,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": true,
+        "tiled": null,
+        "compression": "NONE"
+      },
+      "noCrs": {
+        "dimensions": [
+          2,
+          2
+        ],
+        "bands": [
+          {
+            "type": "Byte",
+            "colorInterpretation": "Gray",
+            "nodata": null,
+            "mask": null
+          }
+        ],
+        "geotransform": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "hasCrs": false,
+        "tiled": null,
+        "compression": "NONE"
+      }
+    },
+    "cold": {
+      "status": 0,
+      "wallMs": 12909.710314000002,
+      "maxRss": 19188940.8,
+      "outputBytes": 20,
+      "files": [
+        "benchmark.json",
+        "container.cid"
+      ]
+    },
+    "warm": {
+      "status": 0,
+      "wallMs": 12293.109864999999,
+      "maxRss": 20227031.04,
+      "outputBytes": 20,
+      "files": [
+        "benchmark.json",
+        "container.cid"
+      ]
+    }
+  },
+  "blocker": null
+}

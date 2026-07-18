@@ -38,6 +38,20 @@ interface GeoTiffInspectionImage {
 }
 
 /**
+ * Inspection is deliberately header-only, but headers still control allocation
+ * and arithmetic in TIFF readers. Keep the envelope explicit and fail before
+ * asking for a bounding box, resolution, or any pixel data.
+ */
+export const GEO_TIFF_INSPECTION_LIMITS = {
+  maxInputBytes: 256 * 1024 * 1024,
+  maxWidth: 32_768,
+  maxHeight: 32_768,
+  maxPixels: 268_435_456,
+  maxBands: 16,
+  maxDeclaredSampleBytes: 512 * 1024 * 1024,
+} as const
+
+/**
  * Extracted GeoKey information
  */
 export interface GeoKeyInfo {
@@ -52,6 +66,12 @@ export interface GeoKeyInfo {
  */
 export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
   let tiff, image
+
+  if (buffer.byteLength > GEO_TIFF_INSPECTION_LIMITS.maxInputBytes) {
+    throw new Error(
+      `GeoTIFF inspection denied: input exceeds the ${GEO_TIFF_INSPECTION_LIMITS.maxInputBytes}-byte limit.`
+    )
+  }
 
   // Parse the GeoTIFF with user-friendly error handling
   try {
@@ -82,15 +102,17 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
     throw new Error(`Failed to read GeoTIFF image data: ${message}`)
   }
 
+  const fileDirectory = image.getFileDirectory() as GeoTiffFileDirectory
+  const width = image.getWidth()
+  const height = image.getHeight()
+  assertSafeRasterEnvelope(width, height, fileDirectory)
+
   // Extract GeoKeys
   const geoKeys = image.getGeoKeys() as GeoKeys
-  const fileDirectory = image.getFileDirectory()
 
   // Get bounding box and resolution
   const bbox = image.getBoundingBox() as [number, number, number, number]
   const resolution = image.getResolution() as [number, number]
-  const width = image.getWidth()
-  const height = image.getHeight()
 
   // Extract CRS information from GeoKeys
   const geoKeyInfo = extractGeoKeyInfo(geoKeys)
@@ -167,6 +189,59 @@ export async function parseGeoTiff(buffer: ArrayBuffer): Promise<ParseResult> {
     crs,
     bbox,
     metadata,
+  }
+}
+
+function assertSafeRasterEnvelope(
+  width: number,
+  height: number,
+  fileDirectory: GeoTiffFileDirectory
+): void {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
+    throw new Error('GeoTIFF inspection denied: invalid raster dimensions.')
+  }
+  if (width > GEO_TIFF_INSPECTION_LIMITS.maxWidth || height > GEO_TIFF_INSPECTION_LIMITS.maxHeight) {
+    throw new Error('GeoTIFF inspection denied: raster dimensions exceed the inspection limit.')
+  }
+
+  const pixels = width * height
+  if (!Number.isSafeInteger(pixels) || pixels > GEO_TIFF_INSPECTION_LIMITS.maxPixels) {
+    throw new Error('GeoTIFF inspection denied: raster pixel count exceeds the inspection limit.')
+  }
+
+  const rawBits = fileDirectory.BitsPerSample
+  const bits = numberArray(rawBits)
+  const rawBitsLength =
+    Array.isArray(rawBits)
+      ? rawBits.length
+      : ArrayBuffer.isView(rawBits) && !(rawBits instanceof DataView)
+        ? (rawBits as unknown as ArrayLike<unknown>).length
+        : rawBits === undefined || rawBits === null
+          ? 0
+          : null
+  if (rawBitsLength === null || bits.length !== rawBitsLength) {
+    throw new Error('GeoTIFF inspection denied: invalid sample precision metadata.')
+  }
+
+  const samplesPerPixel = finiteNumber(fileDirectory.SamplesPerPixel) ?? bits.length
+  if (!Number.isSafeInteger(samplesPerPixel) || samplesPerPixel < 1 || samplesPerPixel > GEO_TIFF_INSPECTION_LIMITS.maxBands) {
+    throw new Error('GeoTIFF inspection denied: band count exceeds the inspection limit.')
+  }
+  if (
+    bits.some((value) => !Number.isSafeInteger(value) || value < 1 || value > 64) ||
+    (bits.length !== 0 && bits.length !== 1 && bits.length !== samplesPerPixel)
+  ) {
+    throw new Error('GeoTIFF inspection denied: invalid sample precision metadata.')
+  }
+  const bitsPerPixel =
+    bits.length === 0
+      ? samplesPerPixel * 8
+      : bits.length === 1
+        ? bits[0] * samplesPerPixel
+        : bits.reduce((total, value) => total + value, 0)
+  const declaredSampleBytes = (pixels * bitsPerPixel) / 8
+  if (!Number.isSafeInteger(declaredSampleBytes) || declaredSampleBytes > GEO_TIFF_INSPECTION_LIMITS.maxDeclaredSampleBytes) {
+    throw new Error('GeoTIFF inspection denied: declared raster resources exceed the inspection limit.')
   }
 }
 

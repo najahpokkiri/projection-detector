@@ -83,3 +83,28 @@ Continue under [the full orchestration goal](/root/projection-detector/docs/PROJ
 - **Staging:** read-only deployment inventory reports active 100% Worker version `25b9b832-ffb8-4c33-b864-1a6f1c37bda4`. It is the deployment associated with the recorded warm lifecycle pass and the cold `503 INSPECTION_UNAVAILABLE` failure; no new cold run was falsely represented as evidence.
 - **Live / production:** unchanged and unaccepted. No production resource, route, capacity, or feature flag was touched.
 - **Ledger disposition:** the cold-start row remains blocked on external platform/authority evidence. The other five PF-304 rows remain unexecuted, because a warm result cannot satisfy the cold gate. PF-500 is now the active independent lane; PF-305 remains blocked.
+
+### Bounded instance-size adjudication, 2026-07-18 UTC
+
+A single isolated staging trial tested whether the already-authorized Cloudflare
+Container instance-size dimension could satisfy the unchanged PF-203 bound. The
+staging application was moved temporarily from `basic` to `standard-2`; no
+timeout, prewarm, route, production flag, or production resource changed.
+
+- Trial Worker version: `9a962000-93d0-416b-83cd-d6be0f8abf5f`.
+- Container application: `a03b76e5-e729-40cd-a018-010345ba11ea`, configured
+  image digest `sha256:9ebcbf19f8691f...`.
+- Result: non-passing. The PF-303 contract/failure matrix passed 13 cells with
+  five expected failures, but the cold lifecycle again returned
+  `503 INSPECTION_UNAVAILABLE` at inspection under the fixed 2,000 ms readiness
+  bound.
+- Cleanup: the staging adapter read back zero orphan objects, duplicate
+  artifacts, and unresolved jobs.
+- Rollback: staging is verified back on `basic` at Worker version
+  `dd482d66-187b-470c-9890-7d47bb34f30d`. The application readback reported
+  version 8, 0.25 vCPU, 1 GiB memory, 4 GB disk, one healthy instance, and no
+  active rollout.
+
+This closes the bounded larger-instance hypothesis without changing the
+contract: instance size did not make the fixed cold gate pass. PF-304 remains
+blocked on genuine platform/authority evidence, and PF-305 remains closed.

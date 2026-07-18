@@ -355,6 +355,69 @@ describe('GeoTIFF Parser', () => {
         'Invalid GeoTIFF structure. The file may be corrupted or use an unsupported format.'
       )
     })
+
+    it('denies raster-bomb dimensions before requesting spatial metadata', async () => {
+      const geotiff = await import('geotiff')
+      const getBoundingBox = vi.fn(() => [0, 0, 1, 1])
+      vi.mocked(geotiff.fromArrayBuffer).mockResolvedValue({
+        getImage: vi.fn().mockResolvedValue({
+          getBoundingBox,
+          getResolution: () => [1, -1],
+          getWidth: () => 32_769,
+          getHeight: () => 1,
+          getGeoKeys: () => ({}),
+          getFileDirectory: () => ({ ImageWidth: 32_769, ImageLength: 1, BitsPerSample: [8], SamplesPerPixel: 1 }),
+        }),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any)
+
+      await expect(parseGeoTiff(new ArrayBuffer(100))).rejects.toThrow(
+        'GeoTIFF inspection denied: raster dimensions exceed the inspection limit.'
+      )
+      expect(getBoundingBox).not.toHaveBeenCalled()
+    })
+
+    it('denies declared raster resources and excessive band counts', async () => {
+      await expect(
+        parseInspectionMock({
+          ImageWidth: 32_768,
+          ImageLength: 16_385,
+          BitsPerSample: [8],
+          SamplesPerPixel: 1,
+        })
+      ).rejects.toThrow('GeoTIFF inspection denied: raster pixel count exceeds the inspection limit.')
+
+      await expect(
+        parseInspectionMock({
+          ImageWidth: 16,
+          ImageLength: 16,
+          BitsPerSample: Array(17).fill(8),
+          SamplesPerPixel: 17,
+        })
+      ).rejects.toThrow('GeoTIFF inspection denied: band count exceeds the inspection limit.')
+    })
+
+    it('accounts for repeated sample precision and denies malformed declarations', async () => {
+      await expect(
+        parseInspectionMock({
+          ImageWidth: 20_000,
+          ImageLength: 10_000,
+          BitsPerSample: [8],
+          SamplesPerPixel: 3,
+        })
+      ).rejects.toThrow('GeoTIFF inspection denied: declared raster resources exceed the inspection limit.')
+
+      for (const BitsPerSample of [[0], [65], [8, 8], [8, Number.NaN, 8]]) {
+        await expect(
+          parseInspectionMock({
+            ImageWidth: 16,
+            ImageLength: 16,
+            BitsPerSample,
+            SamplesPerPixel: 3,
+          })
+        ).rejects.toThrow('GeoTIFF inspection denied: invalid sample precision metadata.')
+      }
+    })
   })
 
   describe('extractGeoKeyInfo', () => {

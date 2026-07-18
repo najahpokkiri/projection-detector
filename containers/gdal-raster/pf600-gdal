@@ -1,0 +1,57 @@
+#!/bin/sh
+# Fixed verbs and fixed paths are intentional: no uploaded string becomes a
+# shell command, GDAL option, path, driver, or output name.
+set -eu
+
+fail() { printf '%s\n' "$1" >&2; exit 64; }
+action="${1:-}"
+
+case "$action" in
+  identity)
+    [ "$#" -eq 1 ] || fail PF600_ARGV_DENIED
+    id -u; id -g
+    ;;
+  version)
+    [ "$#" -eq 1 ] || fail PF600_ARGV_DENIED
+    gdalinfo --version
+    ;;
+  drivers)
+    [ "$#" -eq 1 ] || fail PF600_ARGV_DENIED
+    # This image exposes only the GTiff inspection path to PF-600. The full
+    # inventory remains observable for supply-chain evidence, not callable.
+    gdalinfo --formats | grep 'GTiff'
+    ;;
+  inspect)
+    [ "$#" -eq 1 ] || fail PF600_ARGV_DENIED
+    [ -r /input/source.tif ] || fail PF600_INPUT_DENIED
+    # A fixed filename and format scope avoid arbitrary driver and path choice.
+    /opt/pf600/bin/pf600-admit /input/source.tif
+    gdalinfo -if GTiff -json -norat /input/source.tif
+    ;;
+  benchmark-inspect)
+    [ "$#" -eq 2 ] || fail PF600_ARGV_DENIED
+    case "$2" in *[!0-9]*|'') fail PF600_ARGV_DENIED;; esac
+    [ "$2" -ge 1 ] && [ "$2" -le 10000 ] || fail PF600_ARGV_DENIED
+    [ -r /input/source.tif ] || fail PF600_INPUT_DENIED
+    /opt/pf600/bin/pf600-admit /input/source.tif
+    tmp=/work/benchmark.json.tmp
+    out=/work/benchmark.json
+    trap 'rm -f "$tmp" "$out"; exit 143' INT TERM
+    rm -f "$tmp" "$out"
+    i=0
+    while [ "$i" -lt "$2" ]; do
+      gdalinfo -if GTiff -json -norat /input/source.tif >/dev/null
+      i=$((i + 1))
+    done
+    printf '{"inspections":%s}\n' "$2" > "$tmp"
+    mv "$tmp" "$out"
+    ;;
+  network-probe)
+    [ "$#" -eq 1 ] || fail PF600_ARGV_DENIED
+    if GDAL_HTTP_CONNECTTIMEOUT=2 GDAL_HTTP_TIMEOUT=2 gdalinfo /vsicurl/https://example.com/ >/dev/null 2>&1; then
+      fail PF600_NETWORK_UNEXPECTEDLY_AVAILABLE
+    fi
+    printf '%s\n' PF600_NETWORK_DENIED
+    ;;
+  *) fail PF600_ARGV_DENIED;;
+esac

@@ -8,7 +8,7 @@ import {
   type ConversionWorkerLike,
 } from './conversionClient'
 import { executeConversion, executeParse } from './conversion.worker'
-import { type LocalConversionWorkerResponse } from './protocol'
+import { PF500_LIMITS, type LocalConversionWorkerResponse } from './protocol'
 
 const points: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
@@ -44,6 +44,40 @@ async function corpusBytes(relativePath: string): Promise<ArrayBuffer> {
   const output = new ArrayBuffer(input.byteLength)
   new Uint8Array(output).set(input)
   return output
+}
+
+function zipEntryNames(buffer: ArrayBuffer): string[] {
+  const bytes = new Uint8Array(buffer)
+  const view = new DataView(buffer)
+  const names: string[] = []
+  let offset = 0
+  while (offset + 30 <= bytes.byteLength && view.getUint32(offset, true) === 0x04034b50) {
+    const nameLength = view.getUint16(offset + 26, true)
+    const extraLength = view.getUint16(offset + 28, true)
+    const compressedSize = view.getUint32(offset + 18, true)
+    names.push(new TextDecoder().decode(bytes.slice(offset + 30, offset + 30 + nameLength)))
+    offset += 30 + nameLength + extraLength + compressedSize
+  }
+  return names
+}
+
+function pointCollection(featureCount: number, coordinatesPerFeature = 1): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: Array.from({ length: featureCount }, (_, featureIndex) => ({
+      type: 'Feature',
+      properties: { featureIndex },
+      geometry: coordinatesPerFeature === 1
+        ? { type: 'Point', coordinates: [featureIndex / 100, featureIndex / 200] }
+        : {
+            type: 'LineString',
+            coordinates: Array.from({ length: coordinatesPerFeature }, (_, coordinateIndex) => [
+              coordinateIndex / 100,
+              coordinateIndex / 200,
+            ]),
+          },
+    })),
+  }
 }
 
 describe('PF-500 local conversion worker protocol', () => {
@@ -252,6 +286,117 @@ describe('PF-500 local conversion worker protocol', () => {
     })
     expect(new TextDecoder().decode(back.data)).toContain('name,lat,lon')
     expect(new TextDecoder().decode(back.data)).toContain('London,51.5074,-0.1278')
+  })
+
+  it('binds every supported direction to PF-005 field, encoding, CRS, geometry, count, and ZIP-sidecar invariants', async () => {
+    const csvInput = await corpusBytes('vectors/mixed-null-unicode.csv')
+    const csvToGeoJson = await executeConversion({
+      type: 'convert', id: 'pf005-csv-to-geojson', operation: 'csv-to-geojson', input: csvInput,
+    })
+    const geoJson = JSON.parse(new TextDecoder().decode(csvToGeoJson.data)) as GeoJSON.FeatureCollection
+    expect(csvToGeoJson.summary).toMatchObject({ format: 'csv', featureCount: 3, crsStatus: 'FOUND', epsg: 4326 })
+    expect(geoJson.features).toHaveLength(3)
+    expect(geoJson.features.map((feature) => feature.properties?.label)).toEqual(['Café', '東京', 'Δelta'])
+    expect(geoJson.features.map((feature) => feature.geometry?.type)).toEqual(['Point', 'Point', 'Point'])
+    expect((geoJson.features[2].geometry as GeoJSON.Point).coordinates).toEqual([-179.9, 10])
+
+    const geoJsonToCsv = await executeConversion({
+      type: 'convert', id: 'pf005-geojson-to-csv', operation: 'geojson-to-csv', input: csvToGeoJson.data,
+    })
+    const csvText = new TextDecoder().decode(geoJsonToCsv.data)
+    expect(geoJsonToCsv.summary).toMatchObject({ format: 'geojson', featureCount: 3, crsStatus: 'FOUND', epsg: 4326 })
+    expect(csvText).toContain('id,label,optional,lat,lon')
+    expect(csvText).toContain('1,Café,,41.8902,12.4924')
+    expect(csvText).toContain('2,東京,NULL,41.9,12.5')
+    expect(csvText).toContain('3,Δelta,,10,-179.9')
+
+    const geoJsonToShapefile = await executeConversion({
+      type: 'convert', id: 'pf005-geojson-to-shapefile', operation: 'geojson-to-shapefile', input: csvToGeoJson.data,
+    })
+    expect(geoJsonToShapefile.mimeType).toBe('application/zip')
+    expect(zipEntryNames(geoJsonToShapefile.data).sort()).toEqual(
+      ['data.cpg', 'data.dbf', 'data.prj', 'data.shp', 'data.shx']
+    )
+    const shapefile = await parseShapefile(geoJsonToShapefile.data)
+    expect(shapefile.crs).toMatchObject({ status: 'FOUND', epsg: 4326 })
+    expect(shapefile.features?.features).toHaveLength(3)
+    expect(shapefile.features?.features.map((feature) => feature.properties?.label)).toEqual(['Café', '東京', 'Δelta'])
+    expect(shapefile.features?.features.map((feature) => feature.geometry?.type)).toEqual(['Point', 'Point', 'Point'])
+
+    const shapefileToGeoJson = await executeConversion({
+      type: 'convert', id: 'pf005-shapefile-to-geojson', operation: 'shapefile-to-geojson', input: geoJsonToShapefile.data,
+    })
+    const returnedGeoJson = JSON.parse(new TextDecoder().decode(shapefileToGeoJson.data)) as GeoJSON.FeatureCollection
+    expect(shapefileToGeoJson.summary).toMatchObject({ format: 'shapefile', featureCount: 3, crsStatus: 'FOUND', epsg: 4326 })
+    expect(returnedGeoJson.features).toHaveLength(3)
+    expect(returnedGeoJson.features.map((feature) => feature.properties?.label)).toEqual(['Café', '東京', 'Δelta'])
+    expect(returnedGeoJson.features.map((feature) => feature.geometry?.type)).toEqual(['Point', 'Point', 'Point'])
+  })
+
+  it('fails closed for ambiguous CRS, non-finite data, oversize inputs, request spoofing, and measured count limits', async () => {
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-axis-order-denied', operation: 'geojson-to-csv',
+      input: await corpusBytes('vectors/axis-order-ambiguous.geojson'),
+    })).rejects.toMatchObject({ code: 'PF500_CRS_AMBIGUOUS' })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-unknown-crs-denied', operation: 'geojson-to-csv',
+      input: await corpusBytes('vectors/unknown-crs.geojson'),
+    })).rejects.toMatchObject({ code: 'PF500_CRS_AMBIGUOUS' })
+
+    const projectedGeoJson = await corpusBytes('vectors/epsg32633-utm.geojson')
+    await expect(executeConversion({
+      type: 'convert', id: 'pf500-projected-csv-denied', operation: 'geojson-to-csv',
+      input: projectedGeoJson,
+    })).rejects.toMatchObject({ code: 'PF500_CRS_AMBIGUOUS' })
+
+    const projectedShapefile = await executeConversion({
+      type: 'convert', id: 'pf500-projected-shapefile-source', operation: 'geojson-to-shapefile',
+      input: projectedGeoJson,
+    })
+    await expect(executeConversion({
+      type: 'convert', id: 'pf500-projected-shapefile-denied', operation: 'shapefile-to-geojson',
+      input: projectedShapefile.data,
+    })).rejects.toMatchObject({ code: 'PF500_CRS_AMBIGUOUS' })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-nonfinite-denied', operation: 'geojson-to-shapefile',
+      input: await corpusBytes('vectors/nonfinite-coordinate.geojson'),
+    })).rejects.toMatchObject({ code: 'PF500_INVALID_INPUT' })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-oversize-denied', operation: 'geojson-to-csv',
+      input: new ArrayBuffer(PF500_LIMITS.maxInputBytes + 1),
+    })).rejects.toMatchObject({ code: 'PF500_INPUT_TOO_LARGE', limit: PF500_LIMITS.maxInputBytes })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-feature-limit-denied', operation: 'geojson-to-csv', input: jsonBytes(pointCollection(PF500_LIMITS.maxFeatures + 1)),
+    })).rejects.toMatchObject({ code: 'PF500_FEATURE_LIMIT', limit: PF500_LIMITS.maxFeatures })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-coordinate-limit-denied', operation: 'geojson-to-csv', input: jsonBytes(pointCollection(1, PF500_LIMITS.maxCoordinates + 1)),
+    })).rejects.toMatchObject({ code: 'PF500_COORDINATE_LIMIT', limit: PF500_LIMITS.maxCoordinates })
+
+    const tooManyProperties = Object.fromEntries(
+      Array.from({ length: PF500_LIMITS.maxProperties + 1 }, (_, index) => [`field_${index}`, index])
+    )
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-property-limit-denied', operation: 'geojson-to-csv',
+      input: jsonBytes({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', properties: tooManyProperties, geometry: { type: 'Point', coordinates: [0, 0] } }],
+      }),
+    })).rejects.toMatchObject({ code: 'PF500_PROPERTY_LIMIT', limit: PF500_LIMITS.maxProperties })
+
+    const csvHeaders = [...Object.keys(tooManyProperties), 'lat', 'lon']
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-csv-property-limit-denied', operation: 'csv-to-geojson',
+      input: bytes(`${csvHeaders.join(',')}\n${[...Object.values(tooManyProperties), 0, 0].join(',')}\n`),
+    })).rejects.toMatchObject({ code: 'PF500_PROPERTY_LIMIT', limit: PF500_LIMITS.maxProperties })
+
+    await expect(executeConversion({
+      type: 'convert', id: 'pf005-unsupported-request-denied', operation: 'not-a-direction' as never, input: jsonBytes(points),
+    })).rejects.toMatchObject({ code: 'PF500_INVALID_REQUEST' })
   })
 
   it('returns bounded structured errors without exposing parser details', async () => {

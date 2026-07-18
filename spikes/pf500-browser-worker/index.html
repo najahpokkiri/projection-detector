@@ -1,0 +1,186 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PF-500 browser Worker evidence</title>
+<output id="status">ready</output>
+<script type="module">
+  const limits = { maxInputBytes: 1024 * 1024, maxOutputBytes: 2 * 1024 * 1024, maxFeatures: 3000, maxCoordinates: 3000, maxProperties: 128 }
+  const status = document.querySelector('#status')
+  const encoder = new TextEncoder()
+
+  function frameStats(intervals) {
+    const sorted = [...intervals].sort((a, b) => a - b)
+    const percentile = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] : null
+    return {
+      samples: intervals.length,
+      maxFrameIntervalMs: intervals.length ? Number(Math.max(...intervals).toFixed(3)) : null,
+      p95FrameIntervalMs: percentile(0.95) === null ? null : Number(percentile(0.95).toFixed(3)),
+      framesOver16_7ms: intervals.filter((value) => value > 16.7).length,
+      framesOver50ms: intervals.filter((value) => value > 50).length,
+    }
+  }
+
+  async function measureMemory() {
+    if (typeof performance.measureUserAgentSpecificMemory !== 'function') return null
+    try {
+      const measurement = await Promise.race([
+        performance.measureUserAgentSpecificMemory(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 250)),
+      ])
+      return typeof measurement?.bytes === 'number' ? measurement.bytes : null
+    } catch {
+      return null
+    }
+  }
+
+  function runRequest(operation, sourceBuffer) {
+    return new Promise((resolve) => {
+      const worker = new Worker('/src/workers/conversion.worker.ts', { type: 'module' })
+      const intervals = []
+      let previousFrame = performance.now()
+      let active = true
+      const started = performance.now()
+      const sampleFrame = (now) => {
+        if (!active) return
+        intervals.push(now - previousFrame)
+        previousFrame = now
+        requestAnimationFrame(sampleFrame)
+      }
+      requestAnimationFrame(sampleFrame)
+      const finish = (payload) => {
+        if (!active) return
+        active = false
+        worker.terminate()
+        resolve({
+          ...payload,
+          elapsedMs: Number((performance.now() - started).toFixed(3)),
+          frame: frameStats(intervals),
+          inputTransferBytes: sourceBuffer.byteLength,
+          workerTerminated: true,
+        })
+      }
+      worker.onerror = (event) => finish({ outcome: 'worker-error', error: event.message || 'worker error', outputTransferBytes: 0 })
+      worker.onmessage = ({ data }) => {
+        if (!data || data.type !== 'result') return
+        if (!data.ok) return finish({ outcome: 'error', error: data.error, outputTransferBytes: 0 })
+        finish({
+          outcome: 'ok',
+          outputTransferBytes: data.result.data.byteLength,
+          result: {
+            operation: data.result.operation,
+            mimeType: data.result.mimeType,
+            inputBytes: data.result.inputBytes,
+            outputBytes: data.result.outputBytes,
+            summary: data.result.summary,
+          },
+          output: data.result.data,
+        })
+      }
+      const input = sourceBuffer.slice(0)
+      worker.postMessage({ type: 'convert', id: `pf500-${operation}`, operation, input, metadata: { byteLength: input.byteLength } }, [input])
+    })
+  }
+
+  function cancellableInput() {
+    const features = Array.from({ length: limits.maxFeatures }, (_, index) => ({
+      type: 'Feature', properties: { id: index, label: `PF500 cancellation ${index}` },
+      geometry: { type: 'Point', coordinates: [index / 100, index / 200] },
+    }))
+    const buffer = encoder.encode(JSON.stringify({ type: 'FeatureCollection', features })).buffer
+    if (buffer.byteLength > limits.maxInputBytes) throw new Error('cancellation fixture exceeded measured input limit')
+    return buffer
+  }
+
+  function envelopeCsv() {
+    const rows = ['id,label,lat,lon']
+    for (let index = 0; index < limits.maxFeatures; index += 1) {
+      rows.push(`${index},PF500-${index},${(index / 200).toFixed(5)},${(index / 100).toFixed(5)}`)
+    }
+    const buffer = encoder.encode(`${rows.join('\n')}\n`).buffer
+    if (buffer.byteLength > limits.maxInputBytes) throw new Error('envelope CSV exceeded measured input limit')
+    return buffer
+  }
+
+  function requireEnvelope(result, operation) {
+    if (result.outcome !== 'ok' || result.result?.summary?.featureCount !== limits.maxFeatures) {
+      throw new Error(`${operation} did not complete the 3,000-feature envelope`)
+    }
+    return result
+  }
+
+  function runHardCancellation(sourceBuffer, cancelAfterMs = 1) {
+    return new Promise((resolve) => {
+      const worker = new Worker('/src/workers/conversion.worker.ts', { type: 'module' })
+      const started = performance.now()
+      let messageBeforeTermination = false
+      let pageError = null
+      worker.onmessage = () => { messageBeforeTermination = true }
+      worker.onerror = (event) => { pageError = event.message || 'worker error' }
+      const input = sourceBuffer.slice(0)
+      worker.postMessage({ type: 'convert', id: 'pf500-hard-cancel', operation: 'geojson-to-csv', input, metadata: { byteLength: input.byteLength } }, [input])
+      setTimeout(() => {
+        worker.terminate()
+        resolve({
+          outcome: !messageBeforeTermination && !pageError ? 'cancelled' : 'failed',
+          cancellationMode: 'hard-worker-terminate',
+          cancelAfterMs,
+          elapsedToTerminationMs: Number((performance.now() - started).toFixed(3)),
+          inputTransferBytes: sourceBuffer.byteLength,
+          outputTransferBytes: 0,
+          messageBeforeTermination,
+          pageError,
+          workerTerminated: true,
+        })
+      }, cancelAfterMs)
+    })
+  }
+
+  async function loadCorpus() {
+    const csvResponse = await fetch('/fixtures/projectionfinder/vectors/mixed-null-unicode.csv', { cache: 'no-store' })
+    if (!csvResponse.ok) throw new Error('PF-005 corpus fetch failed')
+    return { csv: await csvResponse.arrayBuffer() }
+  }
+
+  async function runBenchmark({ repeat = 3 } = {}) {
+    status.textContent = 'running'
+    const corpus = await loadCorpus()
+    const results = []
+    for (let runIndex = 1; runIndex <= repeat; runIndex += 1) {
+      const csvToGeoJson = await runRequest('csv-to-geojson', corpus.csv)
+      results.push({ id: 'pf005-csv-to-geojson', source: 'vectors/mixed-null-unicode.csv', operation: 'csv-to-geojson', runIndex, limits, ...csvToGeoJson, memoryBytes: await measureMemory(), rssBytes: null })
+      if (csvToGeoJson.outcome !== 'ok') throw new Error('csv-to-geojson did not complete')
+
+      const geoJsonToCsv = await runRequest('geojson-to-csv', csvToGeoJson.output)
+      results.push({ id: 'pf005-geojson-to-csv', source: 'derived from vectors/mixed-null-unicode.csv', operation: 'geojson-to-csv', runIndex, limits, ...geoJsonToCsv, memoryBytes: await measureMemory(), rssBytes: null })
+      if (geoJsonToCsv.outcome !== 'ok') throw new Error('geojson-to-csv did not complete')
+
+      const geoJsonToShapefile = await runRequest('geojson-to-shapefile', csvToGeoJson.output)
+      results.push({ id: 'pf005-geojson-to-shapefile', source: 'derived EPSG:4326 GeoJSON from vectors/mixed-null-unicode.csv', operation: 'geojson-to-shapefile', runIndex, limits, ...geoJsonToShapefile, memoryBytes: await measureMemory(), rssBytes: null })
+      if (geoJsonToShapefile.outcome !== 'ok') throw new Error('geojson-to-shapefile did not complete')
+
+      const shapefileToGeoJson = await runRequest('shapefile-to-geojson', geoJsonToShapefile.output)
+      results.push({ id: 'pf005-shapefile-to-geojson', source: 'derived EPSG:4326 Shapefile ZIP from vectors/mixed-null-unicode.csv', operation: 'shapefile-to-geojson', runIndex, limits, ...shapefileToGeoJson, memoryBytes: await measureMemory(), rssBytes: null })
+      if (shapefileToGeoJson.outcome !== 'ok') throw new Error('shapefile-to-geojson did not complete')
+
+      // These deterministic boundary controls use the same conversion chain as
+      // the corpus cases. They measure all four directions at the exact
+      // feature/coordinate ceiling without claiming that they are PF-005 files.
+      const envelopeCsvToGeoJson = requireEnvelope(await runRequest('csv-to-geojson', envelopeCsv()), 'csv-to-geojson')
+      results.push({ id: 'pf500-envelope-csv-to-geojson', source: 'deterministic 3,000-point boundary control', operation: 'csv-to-geojson', runIndex, limits, ...envelopeCsvToGeoJson, memoryBytes: await measureMemory(), rssBytes: null })
+      const envelopeGeoJsonToCsv = requireEnvelope(await runRequest('geojson-to-csv', envelopeCsvToGeoJson.output), 'geojson-to-csv')
+      results.push({ id: 'pf500-envelope-geojson-to-csv', source: 'derived deterministic 3,000-point boundary control', operation: 'geojson-to-csv', runIndex, limits, ...envelopeGeoJsonToCsv, memoryBytes: await measureMemory(), rssBytes: null })
+      const envelopeGeoJsonToShapefile = requireEnvelope(await runRequest('geojson-to-shapefile', envelopeCsvToGeoJson.output), 'geojson-to-shapefile')
+      results.push({ id: 'pf500-envelope-geojson-to-shapefile', source: 'derived deterministic 3,000-point boundary control', operation: 'geojson-to-shapefile', runIndex, limits, ...envelopeGeoJsonToShapefile, memoryBytes: await measureMemory(), rssBytes: null })
+      const envelopeShapefileToGeoJson = requireEnvelope(await runRequest('shapefile-to-geojson', envelopeGeoJsonToShapefile.output), 'shapefile-to-geojson')
+      results.push({ id: 'pf500-envelope-shapefile-to-geojson', source: 'derived deterministic 3,000-point boundary control', operation: 'shapefile-to-geojson', runIndex, limits, ...envelopeShapefileToGeoJson, memoryBytes: await measureMemory(), rssBytes: null })
+
+      const cancellation = await runHardCancellation(cancellableInput())
+      results.push({ id: 'pf500-hard-cancel', source: 'deterministic 3,000-point control within measured envelope', operation: 'geojson-to-csv', runIndex, limits, ...cancellation, memoryBytes: await measureMemory(), rssBytes: null })
+      if (cancellation.outcome !== 'cancelled') throw new Error('hard cancellation was not observed')
+    }
+    status.textContent = 'complete'
+    return { schemaVersion: 'projectionfinder-pf500-browser-worker/v1', results }
+  }
+
+  window.runBenchmark = runBenchmark
+</script>

@@ -297,7 +297,7 @@ function discoverDbfFields(properties: Array<Record<string, unknown> | null>): D
     }
   }
   if (keys.length > PF500_LIMITS.maxProperties) {
-    throw conversionError('PF500_FEATURE_LIMIT', 'Property count exceeds local conversion limit', undefined, PF500_LIMITS.maxProperties)
+    throw conversionError('PF500_PROPERTY_LIMIT', 'Property count exceeds local conversion limit', undefined, PF500_LIMITS.maxProperties)
   }
   const usedNames = new Set<string>()
   return keys.map((key, index) => {

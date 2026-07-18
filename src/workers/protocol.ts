@@ -10,10 +10,15 @@ export type LocalConversionOperation =
 export type LocalParseFormat = 'geojson' | 'csv' | 'shapefile'
 
 export const PF500_LIMITS = {
-  /** Keep the browser route bounded; larger files must use a separately gated path. */
-  maxInputBytes: 64 * 1024 * 1024,
-  maxOutputBytes: 128 * 1024 * 1024,
-  maxFeatures: 100_000,
+  /**
+   * Feature, coordinate, and property ceilings are exercised at their exact
+   * boundaries. Byte values are enforced safety guards above the largest
+   * observed valid cases, not claims of near-ceiling browser measurements.
+   */
+  maxInputBytes: 1 * 1024 * 1024,
+  maxOutputBytes: 2 * 1024 * 1024,
+  maxFeatures: 3_000,
+  maxCoordinates: 3_000,
   maxProperties: 128,
 } as const
 
@@ -22,6 +27,9 @@ export type LocalConversionErrorCode =
   | 'PF500_INPUT_TOO_LARGE'
   | 'PF500_OUTPUT_TOO_LARGE'
   | 'PF500_FEATURE_LIMIT'
+  | 'PF500_COORDINATE_LIMIT'
+  | 'PF500_PROPERTY_LIMIT'
+  | 'PF500_CRS_AMBIGUOUS'
   | 'PF500_UNSUPPORTED_GEOMETRY'
   | 'PF500_INVALID_INPUT'
   | 'PF500_CANCELLED'

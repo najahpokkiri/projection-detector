@@ -1,6 +1,6 @@
 # PF-500 Browser Worker Checkpoint
 
-Status: implemented and wired into eligible local upload parsing; not yet fully accepted.
+Status: bounded F1 browser-worker evidence passes; PF-500 remains unaccepted because F2/reprojection is not proven.
 
 ## Change
 
@@ -13,6 +13,33 @@ The `src/workers/` boundary now provides a real module Worker and typed client f
 - The existing `fileProcessor` now routes Shapefile ZIP, GeoJSON, and CSV parsing through the Worker. GeoTIFF, GeoPackage, and XLSX retain their established processors.
 
 ## Evidence
+
+### Bounded F1 acceptance run, 2026-07-18 UTC
+
+- The enforced local guard envelope is 1 MiB input, 2 MiB output, 3,000
+  features, 3,000 coordinates, and 128 distinct properties. Feature and
+  coordinate ceilings are exercised exactly; byte ceilings sit above the
+  largest observed valid cases and are not described as near-ceiling
+  measurements. Counts are checked before serialization, and declared byte
+  metadata must equal the transferred buffer.
+- The real module Worker completed all four paired F1 directions in Chromium,
+  Firefox, and WebKit, three repetitions each. The report contains 81 results,
+  27 browser/case summaries, no page or console errors, and no unexpected
+  operation failures.
+- The corpus path binds field/schema, UTF-8 and null handling, explicit CRS,
+  geometry type, count, and required Shapefile ZIP sidecars. Exact-envelope
+  controls exercise all four directions at 3,000 features/coordinates.
+- Hard Worker termination is measured as the cancellation boundary. Browser
+  memory and RSS remain `null` where unavailable and are not counted as a pass.
+- Projected GeoJSON-to-CSV and projected Shapefile-to-GeoJSON now fail closed.
+  CSV output always labels `lon,lat`, while the established Shapefile display
+  parser normalizes decoded geometry to WGS84; allowing either projected path
+  would silently mislabel coordinates or metadata. GeoJSON-to-Shapefile may
+  retain an explicit projected CRS, but that is F1 serialization evidence only.
+- Focused conversion and GeoTIFF parser verification passed 37/37 after these
+  guards. Type-check, lint, production build, and `git diff --check` passed.
+- Evidence artifact:
+  `spikes/pf500-browser-worker/results/pf500-three-engine-v1.json`.
 
 - `npx vitest run src/services/parsers/geopackageParser.test.ts src/workers/conversion.worker.test.ts src/services/fileProcessor.test.ts --reporter=verbose`: 35/35 passed, including the GeoPackage parser, Worker-side parse retention of CRS evidence, Shapefile round trips, CSV coordinate round trip, cancellation, redacted failures, transferable client transport, and existing file-type/size contracts.
 - `npm run type-check`: passed.
@@ -29,12 +56,17 @@ The `src/workers/` boundary now provides a real module Worker and typed client f
 | Scope | Status | Boundary |
 | --- | --- | --- |
 | Implemented | Local Worker protocol, conversion implementation, eligible upload parser delegation, and deterministic hard cancellation exist. | No server or Cloudflare resource was changed. |
-| Local | Focused worker/file-processing tests, GeoPackage parser tests, application compilation, and Chromium upload proof pass. | The worker is emitted as a dedicated production bundle; browser proof covers GeoJSON and CSV parsing, not the full supported-browser/performance matrix. |
+| Local | The dedicated production Worker bundle, focused tests, and the three-engine 81-result bounded F1 run pass. | No F2 reprojection direction is accepted; measured memory/RSS may be unavailable and is not inferred. |
 | Staging | Unchanged. | PF-304 remains separately blocked on its fixed cold-start contract. |
-| Live / production | Unchanged and unaccepted. | The local upload path is wired, but browser responsiveness and supported-browser evidence are still required before capability exposure. |
+| Live / production | Unchanged and unaccepted. | The local upload path is wired, but F2 fidelity and the final capability/routing decision are still required before exposure. |
 
 ## Continuation
 
 Checkpoint base: `HEAD = origin/main = e67f274c2077f9d4bdb34bb3d404fd553651f354` before this checkpoint. Protected untracked paths remain `.opencode/` and `docs/planning/`; `.playwright-cli/` is local browser-test residue and remains untracked.
 
-Next PF-500 work is to bind only accepted capability-matrix directions to F1/F2 corpus evidence and a measured per-format browser/memory routing threshold. Do not expose the currently planned paired-conversion directions solely because their local implementation works. Do not treat this checkpoint as PF-500 acceptance. PF-305 remains blocked on PF-304; PF-304 remains an external platform/authority block under the fixed 2,000 ms cold-start bound.
+The bounded F1 directions have evidence, but PF-500's master-plan acceptance
+also requires F2/reprojection fidelity and a final evidence-approved local
+routing envelope. Keep every capability-matrix cell hidden until that work is
+closed; do not relabel this run as full PF-500 acceptance. PF-305 remains
+blocked on PF-304, which remains an external platform/authority block under the
+fixed 2,000 ms cold-start bound.
