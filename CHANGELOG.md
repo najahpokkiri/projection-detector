@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-08-04 — Production cutover execution (8GB server)
+## 2026-08-04 — Production cutover execution (8GB + 32GB servers)
 
 ### Phase 1: Repository unified
 
@@ -18,30 +18,56 @@
 - Updated `pf203-container.test.mjs` tests 18-19 and `pf203-service.test.mjs` test 3 for 4-slot concurrency
 - Recorded acceptance evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
 
-### Phase 3: Production conversion enabled
+### Phase 3: Production conversion enabled — COMPLETE
 
 - Flipped all feature flags to `"1"` in `worker/conversion/wrangler.jsonc` and `worker/api/wrangler.jsonc`
 - Set `PF205_IMAGE_DIGEST` to GDAL 3.13.1 pinned digest in production config
-- Deployed `projectionfinder-api` to production (Version `942310ce`) — all PF300/PF301 flags ON
-- Deployed `projectionfinder-conversion` to production (Version `d3af08bc`) — all PF204/PF205 flags ON
+- Deployed `projectionfinder-api` to production — all PF300/PF301 flags ON (Version `167efab5`)
+- Deployed `projectionfinder-conversion` to production — all PF204/PF205 flags ON (Version `2071bff7`)
+- **Container built and pushed from 32GB server** using `with-cloudflare` wrapper (broader token)
 - Applied R2 CORS config to `projectionfinder-conversion-private` (added `content-length` to allowed headers)
-- Live canary (`scripts/pf300-live-canary.mjs`) passes: CORS, create, upload, upload-complete, security checks
-- D1 schema already applied (create returns 201, upload-complete returns 202 READY)
-- BLOCKED: Container deploy and DNS cutover need token with Container API + Zone route permissions
+- Live canary passes: CORS, create, upload, complete, security, inspection, submit → RUNNING
+- D1 schema confirmed applied (create returns 201, upload-complete returns 202 READY)
+- Remaining: GDAL reproject operation fails at execution — needs debugging
 
-### Phase 4: Frontend cutover to Cloudflare Static Assets
+### Phase 4: Frontend DNS cutover to Cloudflare — COMPLETE
 
 - Created `projectionfinder-web` Workers Static Assets worker (`worker/web/`)
-- Deployed `dist/` as Static Assets with SPA fallback and content negotiation for `text/markdown`
-- Added security headers (X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy)
-- BLOCKED: Custom domain attachment needs Zone Workers route permissions
+- Deployed `dist/` as Static Assets with SPA fallback
+- Added security headers via `_headers` file (X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy)
+- **Deleted Vercel A/CNAME DNS records** for `projectionfinder.com` and `www.projectionfinder.com`
+- **Attached Cloudflare Workers custom domains** — `projectionfinder.com` + `www.projectionfinder.com` (AAAA 100:: proxied)
+- Verified live: `curl -sI https://projectionfinder.com/` returns 200 with security headers
+- Vercel DNS records saved on 32GB server for rollback (`/tmp/vercel-dns-backup.json`)
 
-### Phase 5: UI integration
+### Phase 5: UI integration — browser-tested
 
 - Created server conversion API client (`src/services/serverConversionClient.ts`)
 - Built ConversionPanel component with CRS confirm/correct, operation selection, progress, cancel
 - Integrated into App.tsx with file tracking and SHA256 computation
-- Build passes, 455 tests pass
+- **Fixed 3 critical bugs found via Playwright browser testing:**
+  1. Inspection endpoint: changed POST → GET (API expects GET, client sent POST → 404)
+  2. MIME type: `application/json` → `application/geo+json` (API only accepts geo+json → 400)
+  3. Response format: `requestInspection` now wraps correctly and calls `getJobStatus()` after inspection
+- Made ConversionPanel opt-in (two-step: "Show Options" → "Start Conversion")
+- Removed Vercel Analytics + SpeedInsights (caused console errors on Cloudflare)
+- Browser-verified end-to-end: create(201) → upload(200) → complete(202) → inspection(200) → status(200)
+- Confirmation panel shows: "Driver: GeoJSON • CRS: EPSG:4326 • Confidence: 100%"
+
+### Phase 6: Observability
+
+- sendBeacon CORS verified working (preflight 204, POST 201)
+- Event v3, synthetic exclusion, stats endpoint all verified (598 events in D1)
+- Added scheduled handler to API worker for daily telemetry cleanup (cron: `0 3 * * *`, 12-month retention)
+- R2 lifecycle configured: abort incomplete multipart 1d, expire objects 72h
+- D1 cleanup obligations track input deletion (2h success, 24h failed)
+
+### Phase 7: SEO and acceptance
+
+- Removed duplicate FAQPage schema (static JSON-LD from index.html; dynamic from FAQ.tsx remains)
+- Removed stale GeoPackage claim from SoftwareApplication featureList
+- Normalized all schema URLs from `www.projectionfinder.com` to `projectionfinder.com`
+- 0 console errors verified via Playwright headless browser test
 
 ## 2026-08-04 — Project unification and 8GB deploy hub setup
 

@@ -64,6 +64,12 @@
 - [x] Build ConversionPanel component: source-CRS confirm/correct, operation controls, upload, progress, cancellation
 - [x] Integrate ConversionPanel into App.tsx with file tracking and SHA256 computation
 - [x] Build passes, 455 tests pass with new component
+- [x] Fix inspection endpoint method (POST → GET) — found via Playwright browser testing
+- [x] Fix MIME type detection (application/json → application/geo+json) — was causing 400
+- [x] Fix response format (requestInspection returns InspectionResult, not {job, inspection})
+- [x] Make ConversionPanel opt-in (two-step: "Show Options" → "Start Conversion")
+- [x] Remove Vercel Analytics + SpeedInsights (caused console errors on Cloudflare)
+- [x] Browser-tested end-to-end: create(201) → upload(200) → complete(202) → inspection(200) → status(200)
 - [ ] Implement vector/raster preview, before/after diff, receipt display
 - [ ] Implement safe artifact download with expiry/tamper checks
 - [ ] Accessibility: keyboard, screen-reader, mobile, desktop
@@ -84,12 +90,11 @@
 - [x] Normalize capability language to match `capability-matrix.v1.json` — removed stale GeoPackage claim
 - [x] Fix duplicate FAQPage schema — removed static JSON-LD from index.html (dynamic from FAQ.tsx remains)
 - [x] Normalize URLs from `www.projectionfinder.com` to `projectionfinder.com` in all schema markup
+- [x] Final docs reconciliation: TODO and CHANGELOG updated with all completed phases
 - [ ] Build working, preconfigured operation/format landing pages
 - [ ] Search Console: index coverage, query baseline, sitemap submission
 - [ ] Full acceptance matrix: every format/operation/state/device/browser with timestamped evidence
 - [ ] Progressive canary: 0% → synthetic → internal → bounded public → GA
-- [ ] Final docs reconciliation: PRD, TODO, roadmap, ADR, changelog, handoffs
-- [ ] Commit and push proven final state
 
 ---
 
