@@ -6,6 +6,17 @@
 
 const API_BASE = 'https://api.projectionfinder.com'
 
+const ACCEPTED_MIME_TYPES = new Set(['application/geo+json', 'application/zip', 'image/tiff', 'image/geotiff'])
+
+export function contentTypeForFile(file: { name: string; type: string }): string {
+  const name = file.name.toLowerCase()
+  if (name.endsWith('.geojson') || name.endsWith('.json')) return 'application/geo+json'
+  if (name.endsWith('.zip')) return 'application/zip'
+  if (name.endsWith('.tif') || name.endsWith('.tiff')) return 'image/tiff'
+  if (ACCEPTED_MIME_TYPES.has(file.type)) return file.type
+  return file.type || 'application/octet-stream'
+}
+
 export type ConversionStage =
   | 'upload' | 'inspect' | 'await_confirmation' | 'queued'
   | 'execute' | 'validate' | 'complete' | 'cancel' | 'cleanup' | 'finalize'
@@ -132,13 +143,13 @@ export async function completeUpload(jobId: string, ownerCapability: string, art
   return response.json()
 }
 
-export async function requestInspection(jobId: string, ownerCapability: string): Promise<{ job: ConversionJob; inspection?: InspectionResult }> {
+export async function requestInspection(jobId: string, ownerCapability: string): Promise<{ inspection: InspectionResult }> {
   const response = await apiFetch(`/v1/conversions/${jobId}/inspection`, {
-    method: 'POST',
+    method: 'GET',
   }, ownerCapability)
   const body = await response.json()
   if (!response.ok) throw new Error(`inspection failed: ${response.status}`)
-  return body
+  return { inspection: body as InspectionResult }
 }
 
 export async function confirmCrs(jobId: string, ownerCapability: string, crs: string): Promise<ConversionJob> {
@@ -150,10 +161,41 @@ export async function confirmCrs(jobId: string, ownerCapability: string, crs: st
   return response.json()
 }
 
-export async function submitConversion(jobId: string, ownerCapability: string, operations: ConversionOperation[]): Promise<ConversionJob> {
+export async function submitConversion(
+  jobId: string,
+  ownerCapability: string,
+  operations: ConversionOperation[],
+  confirmedSourceCrs: string,
+  targetCrs: string | null,
+  inputArtifactId: string,
+  clientRevision: number,
+): Promise<ConversionJob> {
+  const idempotencyKey = `pf-client-${crypto.randomUUID()}`
+  const ops = operations.map((op) => {
+    const kind = op.operation
+    const options: Record<string, unknown> = {}
+    if (op.operation === 'assign_crs') options.crs = op.crs
+    if (op.operation === 'reproject') { options.sourceCrs = op.sourceCrs; options.targetCrs = op.targetCrs }
+    if (op.operation === 'repair') options.strategy = 'make_valid'
+    if (op.operation === 'convert') options.driver = op.driver
+    return { kind, options, confirmed: true }
+  })
   const response = await apiFetch(`/v1/conversions/${jobId}/submit`, {
     method: 'POST',
-    body: JSON.stringify({ operations }),
+    headers: { 'idempotency-key': idempotencyKey },
+    body: JSON.stringify({
+      version: '1.0',
+      jobId,
+      inputArtifactId,
+      confirmedSourceCrs,
+      targetCrs: targetCrs ?? null,
+      operations: ops,
+      output: { format: 'geojson', options: {}, package: null, compression: null },
+      runtime: 'server',
+      cloudConsent: true,
+      clientRevision,
+      idempotencyKey,
+    }),
   }, ownerCapability)
   if (!response.ok) throw new Error(`submit failed: ${response.status}`)
   return response.json()

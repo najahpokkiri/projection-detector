@@ -4,10 +4,12 @@ import {
   uploadFile,
   completeUpload,
   requestInspection,
+  getJobStatus,
   submitConversion,
   pollJobStatus,
   cancelJob,
   downloadFile,
+  contentTypeForFile,
   type ConversionJob,
   type InspectionResult,
   type ConversionOperation,
@@ -32,6 +34,7 @@ export function ConversionPanel({ file, fileSha256, detectedCrs, onReset }: Conv
   const [targetCrs, setTargetCrs] = useState<string>('')
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showPanel, setShowPanel] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
   const startConversion = useCallback(async () => {
@@ -44,7 +47,7 @@ export function ConversionPanel({ file, fileSha256, detectedCrs, onReset }: Conv
       const created = await createConversion({
         bytes: file.size,
         sha256: fileSha256,
-        contentType: file.type || 'application/octet-stream',
+        contentType: contentTypeForFile(file),
       })
       setJob(created.job)
       setOwnerCapability(created.ownerCapability)
@@ -62,10 +65,13 @@ export function ConversionPanel({ file, fileSha256, detectedCrs, onReset }: Conv
       const inspectionResult = await requestInspection(created.job.id, created.ownerCapability)
       setInspection(inspectionResult.inspection ?? null)
 
-      if (inspectionResult.job.state === 'NEEDS_CONFIRMATION' && inspectionResult.inspection) {
+      const updatedJob = await getJobStatus(created.job.id, created.ownerCapability)
+      setJob(updatedJob)
+
+      if (updatedJob.state === 'NEEDS_CONFIRMATION' && inspectionResult.inspection) {
         setConfirmedCrs(inspectionResult.inspection.crs.authority ?? detectedCrs ?? '')
         setPhase('confirming')
-      } else if (inspectionResult.job.state === 'READY') {
+      } else if (updatedJob.state === 'READY') {
         setConfirmedCrs(detectedCrs ?? '')
         setPhase('confirming')
       }
@@ -88,7 +94,11 @@ export function ConversionPanel({ file, fileSha256, detectedCrs, onReset }: Conv
       if (selectedOperations.includes('convert')) operations.push({ operation: 'convert', driver: 'GeoJSON' })
       if (selectedOperations.includes('package')) operations.push({ operation: 'package' })
 
-      const submitted = await submitConversion(job.id, ownerCapability, operations)
+      const submitted = await submitConversion(
+        job.id, ownerCapability, operations,
+        confirmedCrs, targetCrs || null,
+        job.artifacts[0] ?? '', job.revision,
+      )
       setJob(submitted)
       setPhase('running')
 
@@ -135,6 +145,24 @@ export function ConversionPanel({ file, fileSha256, detectedCrs, onReset }: Conv
   if (!file || !fileSha256) return null
 
   const progressPercent = job?.progress.percent ?? 0
+
+  if (!showPanel) {
+    return (
+      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 className="font-display text-lg text-slate-800">Server Conversion</h3>
+        <p className="mt-2 text-sm text-slate-600">
+          Convert this file on the server using GDAL. The file is uploaded securely and deleted after processing.
+          This is an explicit opt-in cloud operation — your file leaves your browser.
+        </p>
+        <button
+          onClick={() => setShowPanel(true)}
+          className="mt-3 rounded-lg border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
+        >
+          Show Server Conversion Options
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

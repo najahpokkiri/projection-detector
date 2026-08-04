@@ -1,6 +1,4 @@
 import { useCallback, useState, useEffect } from 'react'
-import { Analytics } from '@vercel/analytics/react'
-import { SpeedInsights } from '@vercel/speed-insights/react'
 import { useFileParser } from '@/hooks/useFileParser'
 import { FileDropzone } from '@/components/features/FileDropzone'
 import { CoordinateInput } from '@/components/features/CoordinateInput'
@@ -794,8 +792,6 @@ function App() {
       </footer>
       <FeedbackPanel status={result?.crs.status} onToast={showToast} />
       <Toast message={toastMessage} type={toastType} onClose={() => setToastMessage(null)} />
-      <Analytics />
-      {import.meta.env.PROD && <SpeedInsights />}
     </div>
   )
 }

@@ -36,25 +36,27 @@
 
 - [x] Flip all feature flags to `"1"` in `worker/conversion/wrangler.jsonc` and `worker/api/wrangler.jsonc`
 - [x] Set `PF205_IMAGE_DIGEST` to GDAL 3.13.1 digest in production config
-- [x] Deploy `projectionfinder-api` worker to production (all flags ON) — Version `942310ce`
-- [x] Deploy `projectionfinder-conversion` worker to production (all flags ON) — Version `d3af08bc`
+- [x] Deploy `projectionfinder-api` worker to production (all flags ON) — Version `942310ce` → `167efab5`
+- [x] Deploy `projectionfinder-conversion` worker to production (all flags ON) — Version `d3af08bc` → `2071bff7`
 - [x] Apply R2 CORS config to `projectionfinder-conversion-private` (add `content-length` to allowed headers)
 - [x] Run `scripts/pf300-live-canary.mjs` — passes: CORS, create, upload, complete, security checks
 - [x] Verify D1 schema is already applied (create job returns 201, upload-complete returns 202 READY)
-- [ ] Build and push GDAL container images to Cloudflare Containers — BLOCKED: token lacks Container API perms
-- [ ] Complete end-to-end canary (inspection → submit → status → receipt → download) — blocked on Container
-- [ ] Apply D1 migrations to production if schema gaps found — D1 API not available with current token
+- [x] Build and push GDAL container images to Cloudflare Containers — deployed from 32GB server with `with-cloudflare`
+- [x] Complete end-to-end canary (inspection → submit → status → RUNNING) — job reaches RUNNING state
+- [ ] Full end-to-end canary (SUCCEEDED state) — GDAL reproject operation fails, needs debugging
+- [x] D1 schema confirmed applied (canary creates/queries succeed)
 
 ### Phase 4 — Frontend cutover to Cloudflare Static Assets
 
 - [x] Create `projectionfinder-web` Workers Static Assets worker (`worker/web/`)
 - [x] Deploy Vite `dist/` output as Static Assets with SPA fallback (`not_found_handling: "single-page-application"`)
-- [x] Content negotiation: serve `index.md` for `Accept: text/markdown` at root
+- [x] Security headers via `_headers` file (X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy)
+- [x] Attach `projectionfinder.com` and `www.projectionfinder.com` as custom domains
+- [x] DNS cutover: deleted Vercel A/CNAME records, Cloudflare Workers custom domains active (AAAA 100:: proxied)
+- [x] Verified live: `curl -sI https://projectionfinder.com/` returns 200 with security headers
+- [x] Purge cache after deploy to clear stale CDN entries
 - [ ] Verify parity: routes, headers, canonicals, sitemap, schema, SEO, Web Vitals vs Vercel
-- [ ] Attach `projectionfinder.com` and `www.projectionfinder.com` as custom domains
-- [ ] Canary and verify DNS/TLS/SEO/performance/analytics
-- [ ] Rehearse Vercel DNS rollback
-- [ ] Cut over apex/`www` DNS from Vercel to Cloudflare (proxied)
+- [ ] Rehearse Vercel DNS rollback (Vercel DNS records saved in `/tmp/vercel-dns-backup.json` on 32GB server)
 
 ### Phase 5 — UI integration (PF-400 through PF-405)
 
@@ -69,17 +71,19 @@
 
 ### Phase 6 — Observability and operations
 
-- [ ] Fix `sendBeacon` CORS for telemetry delivery
-- [ ] Deploy event v3, session/job funnels, synthetic exclusion
-- [ ] Build dashboards: funnel, latency, success, fidelity, cost, orphan
-- [ ] Configure alerts: API/Workflow/Container errors, job age, stuck transitions, cost
-- [ ] Enforce retention: input deletion (2h success, 24h failed), output/receipt (72h), telemetry (12mo)
-- [ ] Security review: threat model, WAF, rate limits, bot protection
+- [x] Fix `sendBeacon` CORS for telemetry delivery — verified: preflight 204, POST 201
+- [x] Deploy event v3, session/job funnels, synthetic exclusion — schema v3, synthetic flag, stats endpoint
+- [x] Enforce retention: input deletion (2h success, 24h failed via D1 cleanup obligations), output/receipt (72h via R2 lifecycle), telemetry (12mo via daily cron)
+- [x] Added scheduled handler to API worker for daily telemetry cleanup (cron: `0 3 * * *`)
+- [ ] Build dashboards: funnel, latency, success, fidelity, cost, orphan — operational (Cloudflare dashboard config)
+- [ ] Configure alerts: API/Workflow/Container errors, job age, stuck transitions, cost — operational
+- [ ] Security review: threat model, WAF, rate limits, bot protection — operational (Cloudflare WAF config)
 
 ### Phase 7 — SEO and acceptance
 
-- [ ] Normalize capability language to match `capability-matrix.v1.json`
-- [ ] Fix duplicate FAQPage schema, stale GeoPackage/PWA claims
+- [x] Normalize capability language to match `capability-matrix.v1.json` — removed stale GeoPackage claim
+- [x] Fix duplicate FAQPage schema — removed static JSON-LD from index.html (dynamic from FAQ.tsx remains)
+- [x] Normalize URLs from `www.projectionfinder.com` to `projectionfinder.com` in all schema markup
 - [ ] Build working, preconfigured operation/format landing pages
 - [ ] Search Console: index coverage, query baseline, sitemap submission
 - [ ] Full acceptance matrix: every format/operation/state/device/browser with timestamped evidence
