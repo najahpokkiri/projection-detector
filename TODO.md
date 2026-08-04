@@ -1,9 +1,81 @@
-# Projection Finder TODO
+## Production cutover — 2026-08-04 onwards
 
-**Plan date:** 2026-07-15  
-**Roadmap:** [`docs/ANALYTICS_GROWTH_ROADMAP_2026-07-15.md`](docs/ANALYTICS_GROWTH_ROADMAP_2026-07-15.md)
+> Full plan: [`docs/prompts/PRODUCTION_CUTOVER_GOAL.md`](docs/prompts/PRODUCTION_CUTOVER_GOAL.md)
+> Master plan: [`docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md`](docs/PROJECTIONFINDER_MASTER_IMPLEMENTATION_PLAN_2026-07-15.md)
 
-## Now — instrumentation and data quality (2026-07-15 to 2026-07-18)
+### Phase 1 — Unify and set up 8GB server as deploy hub
+
+- [x] Pull 59 commits from GitHub to local Mac (`eca4379`)
+- [x] Clone projection-detector to 8GB server (`/root/projection-detector`)
+- [x] Add GitHub deploy key for 8GB server (`projection-detector-deploy-8gb`)
+- [x] Install worker dependencies on 8GB (`npm install` in `worker/api/` and `worker/conversion/`)
+- [x] Verify Cloudflare auth on 8GB via `/root/.cloudflare/axis-here.env` (account `273beb...`)
+- [x] Create `deploy-env.sh` helper on 8GB server
+- [ ] Set up GitHub Actions workflow for auto-deploy on push to `main`
+- [ ] Clean up local Mac untracked files (`.opencode/`, `docs/seo/`, `docs/EO_PIPELINE_BUILDER_MARKET_RESEARCH.md`, `scripts/bing_*.py`, `scripts/gsc_*.py`)
+- [ ] Clean up 32GB server `/root/projection-detector` after all work is done
+
+### Phase 2 — Resolve PF-304 staging blocker
+
+- [ ] Amend PF-203: increase `maxConcurrentInspections` from 1 to 4
+- [ ] Update `worker/conversion/src/inspection/service.ts` with new concurrency limit
+- [ ] Re-run 10-run cold/warm/load matrix on staging (4 concurrent jobs)
+- [ ] Execute 5 injected-failure rows (cancel, tamper, network loss, storage failure, DB error)
+- [ ] Capture Workflow timing and cost dimensions
+- [ ] Rehearse rollback (verify zero orphan data, unchanged production)
+- [ ] Record all evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
+
+### Phase 3 — Enable production conversion
+
+- [ ] Apply D1 migrations to production (`projectionfinder-conversion-jobs`): migrations 0001–0004
+- [ ] Deploy `projectionfinder-conversion` worker with all feature flags set to `"1"`
+- [ ] Deploy `projectionfinder-api` worker with all feature flags set to `"1"`
+- [ ] Build and push GDAL vector container image to Cloudflare Containers
+- [ ] Build and push GDAL raster container image to Cloudflare Containers
+- [ ] Run `scripts/pf300-live-canary.mjs` against `api.projectionfinder.com`
+- [ ] Verify end-to-end: create job → upload → inspect → submit → status → receipt → download
+
+### Phase 4 — Frontend cutover to Cloudflare Static Assets
+
+- [ ] Create `projectionfinder-web` Workers Static Assets worker
+- [ ] Deploy Vite `dist/` output as Static Assets with SPA fallback
+- [ ] Verify parity: routes, headers, canonicals, sitemap, schema, SEO, Web Vitals vs Vercel
+- [ ] Attach `projectionfinder.com` and `www.projectionfinder.com` as custom domains
+- [ ] Canary and verify DNS/TLS/SEO/performance/analytics
+- [ ] Rehearse Vercel DNS rollback
+- [ ] Cut over apex/`www` DNS from Vercel to Cloudflare (proxied)
+
+### Phase 5 — UI integration (PF-400 through PF-405)
+
+- [ ] Build conversion UI: source-CRS confirm/correct, operation controls, upload, progress, cancellation
+- [ ] Implement vector/raster preview, before/after diff, receipt display
+- [ ] Implement safe artifact download with expiry/tamper checks
+- [ ] Accessibility: keyboard, screen-reader, mobile, desktop
+- [ ] E2E: Playwright journey matrix covering detect→download flow
+
+### Phase 6 — Observability and operations
+
+- [ ] Fix `sendBeacon` CORS for telemetry delivery
+- [ ] Deploy event v3, session/job funnels, synthetic exclusion
+- [ ] Build dashboards: funnel, latency, success, fidelity, cost, orphan
+- [ ] Configure alerts: API/Workflow/Container errors, job age, stuck transitions, cost
+- [ ] Enforce retention: input deletion (2h success, 24h failed), output/receipt (72h), telemetry (12mo)
+- [ ] Security review: threat model, WAF, rate limits, bot protection
+
+### Phase 7 — SEO and acceptance
+
+- [ ] Normalize capability language to match `capability-matrix.v1.json`
+- [ ] Fix duplicate FAQPage schema, stale GeoPackage/PWA claims
+- [ ] Build working, preconfigured operation/format landing pages
+- [ ] Search Console: index coverage, query baseline, sitemap submission
+- [ ] Full acceptance matrix: every format/operation/state/device/browser with timestamped evidence
+- [ ] Progressive canary: 0% → synthetic → internal → bounded public → GA
+- [ ] Final docs reconciliation: PRD, TODO, roadmap, ADR, changelog, handoffs
+- [ ] Commit and push proven final state
+
+---
+
+## Historical — instrumentation and data quality (2026-07-15 to 2026-07-18)
 
 - [x] Audit Cloudflare Worker metrics, logs, D1 events/feedback, KV, R2, AI Gateway, Web Analytics, Logpush, and zone controls.
 - [x] Enable persisted Worker invocation logs and traces at 100% sampling.

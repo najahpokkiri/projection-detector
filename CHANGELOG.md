@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-08-04 — Project unification and 8GB deploy hub setup
+
+### Investigation and status report
+
+- Investigated the full project state across local Mac, 32GB server, 8GB server, Cloudflare, Vercel, and GitHub.
+- Discovered local Mac was 59 commits behind GitHub `origin/main` (stalled at March 2026 SEO work, server had pushed the full ProjectionFinder programme PF-000 through PF-304).
+- Pulled all 59 commits to local Mac; now at `eca4379`.
+- Wrote full production cutover prompt to `docs/prompts/PRODUCTION_CUTOVER_GOAL.md`.
+
+### Decisions made
+
+- **Repo structure**: Keep current flat structure (`src/` + `worker/` + `containers/` + `contracts/` + `infra/`).
+- **Deploy hub**: Move projection-detector to 8GB server (`hetzner-8gb`, `94.130.230.35`). Leave 32GB for axis-spatial projects. Clean 32GB after all work done.
+- **Auto-deploy**: Set up GitHub Actions to deploy on push to `main`.
+- **PF-304 blocker**: Accept 4 concurrent jobs for MVP (increase `maxConcurrentInspections` from 1 to 4).
+- **Frontend**: Move from Vercel to Cloudflare Workers Static Assets now.
+- **Containers**: Build and deploy both vector + raster GDAL containers.
+- **Feature flags**: Flip all to `"1"` in one production deploy.
+
+### 8GB server setup
+
+- Generated SSH deploy key `projection_detector_deploy` and added as read-write deploy key to `najahpokkiri/projection-detector` on GitHub.
+- Cloned `projection-detector` to `/root/projection-detector` on 8GB server.
+- Installed worker dependencies (`npm install` in `worker/api/` and `worker/conversion/`).
+- Verified Cloudflare auth via `/root/.cloudflare/axis-here.env` (account `najah@axisspatial.com`, ID `273beb17528520d93846cfb8a765b5fa`).
+- Created `deploy-env.sh` helper script for sourcing Cloudflare credentials.
+- Verified wrangler can see existing `projectionfinder-api` deployments.
+
+### Documentation
+
+- Updated `TODO.md` with 7-phase production cutover plan.
+- Updated this changelog.
+
 ## 2026-07-15 — Advanced analytics and growth planning
 
 ### Enabled live in Cloudflare
