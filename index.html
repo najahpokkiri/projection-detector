@@ -13,23 +13,23 @@
     <meta name="robots" content="index, follow" />
 
     <!-- Canonical URL -->
-    <link rel="canonical" href="https://www.projectionfinder.com/" />
+    <link rel="canonical" href="https://projectionfinder.com/" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://www.projectionfinder.com/" />
+    <meta property="og:url" content="https://projectionfinder.com/" />
     <meta property="og:title" content="Projection Finder - Detect & Fix Wrong Projections in GIS Files" />
     <meta property="og:description" content="Free browser-based CRS detection tool for GIS professionals. Supports Shapefiles, GeoTIFF, GeoJSON, CSV, and Excel. Instantly identify EPSG codes — even with missing or corrupt .prj files. No install, no signup." />
-    <meta property="og:image" content="https://www.projectionfinder.com/og-image.png" />
+    <meta property="og:image" content="https://projectionfinder.com/og-image.png" />
     <meta property="og:site_name" content="Projection Finder" />
     <meta property="og:locale" content="en_US" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://www.projectionfinder.com/" />
+    <meta property="twitter:url" content="https://projectionfinder.com/" />
     <meta property="twitter:title" content="Projection Finder - Detect & Fix Wrong Projections in GIS Files" />
     <meta property="twitter:description" content="Free browser-based CRS detection tool for GIS professionals. Supports Shapefiles, GeoTIFF, GeoJSON, CSV, and Excel. Instantly identify EPSG codes — even with missing or corrupt .prj files. No install, no signup." />
-    <meta property="twitter:image" content="https://www.projectionfinder.com/og-image.png" />
+    <meta property="twitter:image" content="https://projectionfinder.com/og-image.png" />
 
     <!-- Favicon and Icons -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -47,8 +47,8 @@
       "@context": "https://schema.org",
       "@type": "Organization",
       "name": "Projection Finder",
-      "url": "https://www.projectionfinder.com",
-      "logo": "https://www.projectionfinder.com/favicon.svg",
+      "url": "https://projectionfinder.com",
+      "logo": "https://projectionfinder.com/favicon.svg",
       "description": "Free browser-based tool for detecting and fixing GIS coordinate reference system problems",
       "parentOrganization": {
         "@type": "Organization",
@@ -59,55 +59,7 @@
     }
     </script>
 
-    <!-- FAQPage Schema -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Why is my GIS data showing in the wrong location?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "This usually means the coordinate reference system (CRS) is wrong or missing. Common causes: the .prj file has incorrect projection info, GeoJSON with projected coordinates mislabeled as WGS84, or software defaulting to the wrong CRS. Projection Finder helps you identify the correct CRS by analyzing coordinates and previewing on a map."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I verify if my .prj file is correct?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Upload your shapefile to Projection Finder. We extract the CRS from the .prj file and preview your data on a map. If features appear in the wrong location, the .prj is incorrect. You can then select the correct CRS from our suggestions and download a corrected .prj file."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is a .prj file?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "A .prj file is a projection file that accompanies Shapefiles. It contains the Well-Known Text (WKT) definition of the coordinate reference system (CRS). Problems occur when the .prj is missing, empty, or contains wrong projection info."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Is my data secure?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Detection and current local tools run in your browser by default. Projection Finder does not silently upload files. A native cloud operation, when available, is used only after you explicitly choose it and agree to its stated retention terms."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "What is an EPSG code?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "EPSG codes are unique identifiers for coordinate reference systems maintained by the EPSG Geodetic Parameter Dataset. For example, EPSG:4326 is WGS84 (GPS coordinates), and EPSG:3857 is Web Mercator (used by Google Maps)."
-          }
-        }
-      ]
-    }
-    </script>
+    <!-- FAQPage Schema is rendered dynamically by the FAQ React component to avoid duplicate markup -->
 
     <!-- SoftwareApplication Schema (for AI/LLM discovery) -->
     <script type="application/ld+json">
@@ -116,7 +68,7 @@
       "@type": ["WebApplication", "SoftwareApplication"],
       "name": "Projection Finder",
       "alternateName": ["Find My Projection", "CRS Detector", "PRJ File Fixer"],
-      "url": "https://www.projectionfinder.com",
+      "url": "https://projectionfinder.com",
       "description": "Free online tool to detect, verify, and fix projection problems in GIS files. Identify wrong CRS, fix incorrect .prj files, preview on map.",
       "applicationCategory": ["DeveloperApplication", "UtilitiesApplication"],
       "applicationSubCategory": "GIS Software",
@@ -136,17 +88,16 @@
         "Fix GeoJSON with projected coordinates mislabeled as WGS84",
         "Identify GeoTIFF projection and verify extent",
         "Parse CSV and Excel files with coordinate columns",
-        "Detect CRS from GeoPackage (.gpkg) files",
         "Match WKT strings to EPSG codes",
         "Export corrected .prj files and WKT strings",
         "Reproject vector data to WGS84 GeoJSON",
         "Local-first processing with explicit consent for any native cloud operation",
         "EPSG code identification from thousands of projections"
       ],
-      "screenshot": "https://www.projectionfinder.com/og-image.png",
+      "screenshot": "https://projectionfinder.com/og-image.png",
       "softwareHelp": {
         "@type": "CreativeWork",
-        "url": "https://www.projectionfinder.com/blog/"
+        "url": "https://projectionfinder.com/blog/"
       },
       "creator": {
         "@type": "Organization",
