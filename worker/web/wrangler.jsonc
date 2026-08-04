@@ -1,9 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "projectionfinder-web",
-  "main": "src/index.ts",
   "compatibility_date": "2025-01-01",
   "workers_dev": false,
+  "routes": [
+    { "pattern": "projectionfinder.com", "custom_domain": true },
+    { "pattern": "www.projectionfinder.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "../../dist",
     "not_found_handling": "single-page-application"
@@ -11,8 +14,5 @@
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1
-  },
-  "vars": {
-    "API_ORIGIN": "https://api.projectionfinder.com"
   }
 }

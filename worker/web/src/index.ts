@@ -18,24 +18,35 @@ export default {
   async fetch(request: Request, env: { ASSETS: Fetcher; API_ORIGIN: string }): Promise<Response> {
     const url = new URL(request.url)
 
-    // Content negotiation: serve index.md for Accept: text/markdown at root
-    if (url.pathname === '/' && request.method === 'GET') {
-      const accept = request.headers.get('Accept') ?? ''
-      if (accept.includes('text/markdown')) {
-        const response = await env.ASSETS.fetch(new Request('https://static/index.md', request))
-        return withSecurityHeaders(new Response(response.body, {
-          status: response.status,
-          headers: {
-            'Content-Type': 'text/markdown; charset=utf-8',
-            'Cache-Control': 'public, max-age=3600',
-          },
-        }))
+    try {
+      // Content negotiation: serve index.md for Accept: text/markdown at root
+      if (url.pathname === '/' && request.method === 'GET') {
+        const accept = request.headers.get('Accept') ?? ''
+        if (accept.includes('text/markdown')) {
+          const mdRequest = new Request(new URL('/index.md', url.origin), {
+            method: 'GET',
+            headers: request.headers,
+          })
+          const mdResponse = await env.ASSETS.fetch(mdRequest)
+          if (mdResponse.ok) {
+            return withSecurityHeaders(new Response(mdResponse.body, {
+              status: 200,
+              headers: {
+                'Content-Type': 'text/markdown; charset=utf-8',
+                'Cache-Control': 'public, max-age=3600',
+              },
+            }))
+          }
+        }
       }
-    }
 
-    // Let the assets handler serve the request
-    const response = await env.ASSETS.fetch(request)
-    return withSecurityHeaders(response)
+      // Let the assets handler serve the request
+      const response = await env.ASSETS.fetch(request)
+      return withSecurityHeaders(response)
+    } catch {
+      // Fallback: serve the request directly from assets
+      return env.ASSETS.fetch(request)
+    }
   },
 } satisfies ExportedHandler<{ ASSETS: Fetcher; API_ORIGIN: string }>
 
