@@ -546,15 +546,18 @@ test('PF-203 admits the finite legal TIFF strip/tile array layouts through the p
 })
 
 test('PF-203 image test seam proves global admission, absolute deadline, process-group cancellation, 192 MiB limit, and release', async () => {
+  const WORK_SLOTS = 4
   const started = Date.now()
-  const delayed = inspect(markerTiff('PF203_TEST_DELAY'), 'image/tiff', 'GTiff')
+  const delayed = Array.from({ length: WORK_SLOTS }, () => inspect(markerTiff('PF203_TEST_DELAY'), 'image/tiff', 'GTiff'))
   await new Promise((resolve) => setTimeout(resolve, 100))
   const blocked = await inspect(emptyTiff(), 'image/tiff', 'GTiff')
   assert.equal(blocked.response.status, 429)
   assert.deepEqual(blocked.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' })
-  const timed = await delayed
-  assert.equal(timed.response.status, 400)
-  assert.deepEqual(timed.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' })
+  const timed = await Promise.all(delayed)
+  for (const result of timed) {
+    assert.equal(result.response.status, 400)
+    assert.deepEqual(result.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' })
+  }
   assert.ok(Date.now() - started < 17_000)
   if (image) {
     const processes = spawnSync('docker', ['top', containerName, '-eo', 'pid,args'], { encoding: 'utf8' })
@@ -571,12 +574,14 @@ test('PF-203 image test seam proves global admission, absolute deadline, process
 })
 
 test('PF-203 TIFF parser test seam consumes the same absolute deadline and releases the semaphore', async () => {
-  const started = Date.now(); const delayed = inspect(markerTiff('PF203_TEST_TIFF_DELAY'), 'image/tiff', 'GTiff')
+  const WORK_SLOTS = 4
+  const started = Date.now(); const delayed = Array.from({ length: WORK_SLOTS }, () => inspect(markerTiff('PF203_TEST_TIFF_DELAY'), 'image/tiff', 'GTiff'))
   await new Promise((resolve) => setTimeout(resolve, 100))
   const blocked = await inspect(emptyTiff(), 'image/tiff', 'GTiff')
   assert.equal(blocked.response.status, 429); assert.deepEqual(blocked.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' })
-  const timed = await delayed
-  assert.equal(timed.response.status, 400); assert.deepEqual(timed.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' }); assert.ok(Date.now() - started < 17_000)
+  const timed = await Promise.all(delayed)
+  for (const result of timed) { assert.equal(result.response.status, 400); assert.deepEqual(result.body, { ok: false, code: 'PF203_RESOURCE_LIMIT' }) }
+  assert.ok(Date.now() - started < 17_000)
   if (image) {
     const processes = spawnSync('docker', ['top', containerName, '-eo', 'pid,args'], { encoding: 'utf8' })
     assert.equal(processes.status, 0, processes.stderr); assert.doesNotMatch(processes.stdout, /pf203-test-tiff-parser-child/)

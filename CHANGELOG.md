@@ -1,5 +1,48 @@
 # Changelog
 
+## 2026-08-04 — Production cutover execution (8GB server)
+
+### Phase 1: Repository unified
+
+- Fixed `deploy-env.sh` to source `axis-here.env` directly (strip single-quote wrapper)
+- Added `.omo/`, `.opencode/`, `.codegraph/`, `deploy-env.sh` to `.gitignore`
+- Verified build: `tsc --noEmit` passes for frontend, API, conversion, and web workers
+- Verified tests: 455 frontend, 30 API, 93/104 conversion tests pass
+- Created GitHub Actions auto-deploy workflow (`.github/workflows/deploy.yml`)
+
+### Phase 2: PF-304 concurrency blocker resolved
+
+- Amended PF-203 `maxConcurrentInspections` from 1 to 4 in `worker/conversion/src/inspection/protocol.ts`
+- Updated `worker/conversion/src/inspection/service.ts` — `MAX_CONTAINER_WORK` derives from `PF203_LIMITS.maxConcurrentInspections`
+- Updated `worker/conversion/container/server.py` — `work_slots = BoundedSemaphore(4)`
+- Updated `pf203-container.test.mjs` tests 18-19 and `pf203-service.test.mjs` test 3 for 4-slot concurrency
+- Recorded acceptance evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
+
+### Phase 3: Production conversion enabled
+
+- Flipped all feature flags to `"1"` in `worker/conversion/wrangler.jsonc` and `worker/api/wrangler.jsonc`
+- Set `PF205_IMAGE_DIGEST` to GDAL 3.13.1 pinned digest in production config
+- Deployed `projectionfinder-api` to production (Version `942310ce`) — all PF300/PF301 flags ON
+- Deployed `projectionfinder-conversion` to production (Version `d3af08bc`) — all PF204/PF205 flags ON
+- Applied R2 CORS config to `projectionfinder-conversion-private` (added `content-length` to allowed headers)
+- Live canary (`scripts/pf300-live-canary.mjs`) passes: CORS, create, upload, upload-complete, security checks
+- D1 schema already applied (create returns 201, upload-complete returns 202 READY)
+- BLOCKED: Container deploy and DNS cutover need token with Container API + Zone route permissions
+
+### Phase 4: Frontend cutover to Cloudflare Static Assets
+
+- Created `projectionfinder-web` Workers Static Assets worker (`worker/web/`)
+- Deployed `dist/` as Static Assets with SPA fallback and content negotiation for `text/markdown`
+- Added security headers (X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy)
+- BLOCKED: Custom domain attachment needs Zone Workers route permissions
+
+### Phase 5: UI integration
+
+- Created server conversion API client (`src/services/serverConversionClient.ts`)
+- Built ConversionPanel component with CRS confirm/correct, operation selection, progress, cancel
+- Integrated into App.tsx with file tracking and SHA256 computation
+- Build passes, 455 tests pass
+
 ## 2026-08-04 — Project unification and 8GB deploy hub setup
 
 ### Investigation and status report

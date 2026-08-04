@@ -7,8 +7,9 @@
           "https://projectionfinder.com",
           "https://www.projectionfinder.com"
         ],
-        "methods": ["PUT"],
+        "methods": ["PUT", "GET", "HEAD"],
         "headers": [
+          "content-length",
           "content-type",
           "if-none-match",
           "x-amz-content-sha256",

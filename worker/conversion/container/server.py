@@ -1044,7 +1044,7 @@ class InspectionHandler(BaseHTTPRequestHandler):
         finally: self.server.work_slots.release()
 class InspectionServer(ThreadingHTTPServer):
     daemon_threads = True
-    def __init__(self, *args): super().__init__(*args); import threading; self.work_slots = threading.BoundedSemaphore(1)
+    def __init__(self, *args): super().__init__(*args); import threading; self.work_slots = threading.BoundedSemaphore(4)
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--geojson-helper": geojson_helper(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] == "--pf203-test-gdal" and TEST_MODE and sys.argv[2] in ("delay", "allocate"): test_gdal_helper(sys.argv[2])

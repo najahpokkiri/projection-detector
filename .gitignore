@@ -50,3 +50,11 @@ pnpm-debug.log*
 scripts/transform_results.json
 scripts/crs_definitions.json
 .vercel
+
+# Agent/tooling local state (never commit)
+.omo/
+.opencode/
+.codegraph/
+
+# Deploy helper (server-local, contains no secrets but is environment-specific)
+deploy-env.sh

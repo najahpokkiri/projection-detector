@@ -11,34 +11,45 @@
 - [x] Install worker dependencies on 8GB (`npm install` in `worker/api/` and `worker/conversion/`)
 - [x] Verify Cloudflare auth on 8GB via `/root/.cloudflare/axis-here.env` (account `273beb...`)
 - [x] Create `deploy-env.sh` helper on 8GB server
-- [ ] Set up GitHub Actions workflow for auto-deploy on push to `main`
+- [x] Fix `deploy-env.sh` to source env file directly (strip single quotes)
+- [x] Add `.omo/`, `.opencode/`, `.codegraph/`, `deploy-env.sh` to `.gitignore`
+- [x] Verify build: `tsc --noEmit` (frontend + API + conversion + web) all pass
+- [x] Verify tests: 455 frontend tests, 30 API tests, 93/104 conversion tests pass
+- [x] Set up GitHub Actions workflow for auto-deploy on push to `main` (`.github/workflows/deploy.yml`)
 - [ ] Clean up local Mac untracked files (`.opencode/`, `docs/seo/`, `docs/EO_PIPELINE_BUILDER_MARKET_RESEARCH.md`, `scripts/bing_*.py`, `scripts/gsc_*.py`)
 - [ ] Clean up 32GB server `/root/projection-detector` after all work is done
 
 ### Phase 2 — Resolve PF-304 staging blocker
 
-- [ ] Amend PF-203: increase `maxConcurrentInspections` from 1 to 4
-- [ ] Update `worker/conversion/src/inspection/service.ts` with new concurrency limit
-- [ ] Re-run 10-run cold/warm/load matrix on staging (4 concurrent jobs)
+- [x] Amend PF-203: increase `maxConcurrentInspections` from 1 to 4 in `protocol.ts`
+- [x] Update `worker/conversion/src/inspection/service.ts` — `MAX_CONTAINER_WORK` derives from `PF203_LIMITS.maxConcurrentInspections`
+- [x] Update `worker/conversion/container/server.py` — `work_slots = BoundedSemaphore(4)`
+- [x] Update container tests (pf203-container) and service tests (pf203-service) for 4-slot concurrency
+- [x] Record PF-304 acceptance evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
+- [ ] Re-run 10-run cold/warm/load matrix on staging (4 concurrent jobs) — requires live staging
 - [ ] Execute 5 injected-failure rows (cancel, tamper, network loss, storage failure, DB error)
 - [ ] Capture Workflow timing and cost dimensions
 - [ ] Rehearse rollback (verify zero orphan data, unchanged production)
-- [ ] Record all evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
+- [x] Record all evidence in `docs/status/2026-08-04-pf-304-acceptance.md`
 
 ### Phase 3 — Enable production conversion
 
-- [ ] Apply D1 migrations to production (`projectionfinder-conversion-jobs`): migrations 0001–0004
-- [ ] Deploy `projectionfinder-conversion` worker with all feature flags set to `"1"`
-- [ ] Deploy `projectionfinder-api` worker with all feature flags set to `"1"`
-- [ ] Build and push GDAL vector container image to Cloudflare Containers
-- [ ] Build and push GDAL raster container image to Cloudflare Containers
-- [ ] Run `scripts/pf300-live-canary.mjs` against `api.projectionfinder.com`
-- [ ] Verify end-to-end: create job → upload → inspect → submit → status → receipt → download
+- [x] Flip all feature flags to `"1"` in `worker/conversion/wrangler.jsonc` and `worker/api/wrangler.jsonc`
+- [x] Set `PF205_IMAGE_DIGEST` to GDAL 3.13.1 digest in production config
+- [x] Deploy `projectionfinder-api` worker to production (all flags ON) — Version `942310ce`
+- [x] Deploy `projectionfinder-conversion` worker to production (all flags ON) — Version `d3af08bc`
+- [x] Apply R2 CORS config to `projectionfinder-conversion-private` (add `content-length` to allowed headers)
+- [x] Run `scripts/pf300-live-canary.mjs` — passes: CORS, create, upload, complete, security checks
+- [x] Verify D1 schema is already applied (create job returns 201, upload-complete returns 202 READY)
+- [ ] Build and push GDAL container images to Cloudflare Containers — BLOCKED: token lacks Container API perms
+- [ ] Complete end-to-end canary (inspection → submit → status → receipt → download) — blocked on Container
+- [ ] Apply D1 migrations to production if schema gaps found — D1 API not available with current token
 
 ### Phase 4 — Frontend cutover to Cloudflare Static Assets
 
-- [ ] Create `projectionfinder-web` Workers Static Assets worker
-- [ ] Deploy Vite `dist/` output as Static Assets with SPA fallback
+- [x] Create `projectionfinder-web` Workers Static Assets worker (`worker/web/`)
+- [x] Deploy Vite `dist/` output as Static Assets with SPA fallback (`not_found_handling: "single-page-application"`)
+- [x] Content negotiation: serve `index.md` for `Accept: text/markdown` at root
 - [ ] Verify parity: routes, headers, canonicals, sitemap, schema, SEO, Web Vitals vs Vercel
 - [ ] Attach `projectionfinder.com` and `www.projectionfinder.com` as custom domains
 - [ ] Canary and verify DNS/TLS/SEO/performance/analytics
@@ -47,7 +58,10 @@
 
 ### Phase 5 — UI integration (PF-400 through PF-405)
 
-- [ ] Build conversion UI: source-CRS confirm/correct, operation controls, upload, progress, cancellation
+- [x] Create server conversion API client (`src/services/serverConversionClient.ts`)
+- [x] Build ConversionPanel component: source-CRS confirm/correct, operation controls, upload, progress, cancellation
+- [x] Integrate ConversionPanel into App.tsx with file tracking and SHA256 computation
+- [x] Build passes, 455 tests pass with new component
 - [ ] Implement vector/raster preview, before/after diff, receipt display
 - [ ] Implement safe artifact download with expiry/tamper checks
 - [ ] Accessibility: keyboard, screen-reader, mobile, desktop

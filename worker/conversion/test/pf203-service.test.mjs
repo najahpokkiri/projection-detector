@@ -67,7 +67,10 @@ test('PF-203 service rejects caller time/metadata and keeps the Worker admission
   let release
   const started = new Promise((resolve) => { release = resolve })
   const pending = { ...flags, CONVERSION_JOBS: database(), CONVERSION_PRIVATE: { get: async () => object() }, CONVERSION_CONTAINER: { getByName: () => ({ startAndWaitForPorts: () => started, fetch: async () => reply({ ok: true, result }) }) } }
-  const first = service.inspectPrivateArtifact(pending, request); await new Promise((resolve) => setImmediate(resolve))
+  const WORK_SLOTS = 4
+  const inflight = []
+  for (let i = 0; i < WORK_SLOTS; i++) { inflight.push(service.inspectPrivateArtifact(pending, request)); await new Promise((resolve) => setImmediate(resolve)) }
   assert.deepEqual(await service.inspectPrivateArtifact(pending, request), { ok: false, code: 'PF203_RESOURCE_LIMIT' })
-  release(); assert.deepEqual(await first, { ok: true, result })
+  release()
+  for (const call of inflight) assert.deepEqual(await call, { ok: true, result })
 })

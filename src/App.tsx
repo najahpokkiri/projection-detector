@@ -15,6 +15,7 @@ import { AiExplain } from '@/components/features/AiExplain'
 import { FeedbackPanel } from '@/components/features/FeedbackPanel'
 import { ResultFeedback } from '@/components/features/ResultFeedback'
 import { GeoLibreShare } from '@/components/features/GeoLibreShare'
+import { ConversionPanel } from '@/components/features/ConversionPanel'
 import { LocationHint } from '@/components/features/LocationHint'
 import { Toast } from '@/components/common/Toast'
 import {
@@ -97,6 +98,8 @@ function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [toastType, setToastType] = useState<'success' | 'error'>('success')
   const [inputMode, setInputMode] = useState<'upload' | 'coordinates' | 'wkt'>('upload')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [fileSha256, setFileSha256] = useState<string | null>(null)
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToastMessage(null) // Reset to trigger new toast
@@ -118,6 +121,12 @@ function App() {
     async (file: File) => {
       track.fileSelected(file)
       track.sampleStarted()
+      setSelectedFile(file)
+      try {
+        const buffer = await file.arrayBuffer()
+        const digest = await crypto.subtle.digest('SHA-256', buffer)
+        setFileSha256([...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''))
+      } catch { setFileSha256(null) }
       await parseFile(file)
     },
     [parseFile]
@@ -712,6 +721,16 @@ function App() {
                 )}
               </div>
             </div>
+
+            {/* Server Conversion Panel */}
+            {selectedFile && fileSha256 && (
+              <ConversionPanel
+                file={selectedFile}
+                fileSha256={fileSha256}
+                detectedCrs={result.crs.epsg ? `EPSG:${result.crs.epsg}` : (selectedCandidate?.epsg ? `EPSG:${selectedCandidate.epsg}` : null)}
+                onReset={reset}
+              />
+            )}
 
             {/* Axis Spatial CTA */}
             <AxisSpatialCTA status={result.crs.status} />

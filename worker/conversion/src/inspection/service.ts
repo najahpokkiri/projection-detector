@@ -10,14 +10,14 @@ export type InspectionEnvironment = {
   INSPECTION_GEOJSON_ENABLED: '0' | '1'; INSPECTION_SHAPEFILE_ZIP_ENABLED: '0' | '1'; INSPECTION_GEOTIFF_ENABLED: '0' | '1'
 }
 
-const MAX_CONTAINER_WORK = 1
+const MAX_CONTAINER_WORK = PF203_LIMITS.maxConcurrentInspections
 type ContainerWorkState = { active: number }
 const containerWorkState = (() => {
   const scope = globalThis as typeof globalThis & { __pf302ContainerWork?: ContainerWorkState }
   return scope.__pf302ContainerWork ??= { active: 0 }
 })()
 
-/** Both inspection and PF-204 execute share the single lite Container slot. */
+/** Both inspection and PF-204 execute share the Container work pool. */
 export function acquireContainerWork(): (() => void) | null {
   if (containerWorkState.active >= MAX_CONTAINER_WORK) return null
   containerWorkState.active += 1
@@ -71,7 +71,7 @@ export async function inspectPrivateArtifact(env: InspectionEnvironment, request
   try {
     const object = await env.CONVERSION_PRIVATE.get(`${input.jobId}/input/upload`)
     if (!object || object.size !== input.bytes || object.httpMetadata?.contentType !== input.mimeType) return { ok: false, code: PF203_CODES.INVALID_REQUEST }
-    // The account has one private Container slot. Reuse the same singleton as
+    // The account has a private Container work pool. Reuse the same pool as
     // execution so an idle named instance cannot block inspection scheduling.
     const container = env.CONVERSION_CONTAINER.getByName('projectionfinder-conversion-runtime-v1')
     failureStage = 'start'
