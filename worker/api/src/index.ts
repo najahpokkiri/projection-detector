@@ -6,6 +6,8 @@ import { recordApiRequest, routeName } from './telemetry'
 
 export type { Env } from './env'
 
+const TELEMETRY_RETENTION_MONTHS = 12
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const startedAt = performance.now()
@@ -24,5 +26,13 @@ export default {
 
     recordApiRequest(env, request, url.pathname, method, response, performance.now() - startedAt)
     return response
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      env.DB.prepare(
+        `DELETE FROM events WHERE created_at < datetime('now', '-${TELEMETRY_RETENTION_MONTHS} months')`
+      ).run().catch(() => {})
+    )
   },
 } satisfies ExportedHandler<Env>
