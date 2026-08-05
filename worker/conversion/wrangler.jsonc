@@ -15,18 +15,18 @@
     "SMOKE_PROTOCOL_VERSION": "pf-201-v1",
     "INSPECTION_GEOJSON_ENABLED": "1",
     "INSPECTION_SHAPEFILE_ZIP_ENABLED": "1",
-    "INSPECTION_GEOTIFF_ENABLED": "1"
-    ,"PF204_ASSIGN_CRS_ENABLED": "1"
-    ,"PF204_REPAIR_ENABLED": "1"
-    ,"PF204_REPROJECT_ENABLED": "1"
-    ,"PF204_CONVERT_ENABLED": "1"
-    ,"PF204_PACKAGE_ENABLED": "1"
-    ,"PF205_FINALIZATION_ENABLED": "1"
-    ,"PF205_IMAGE_DIGEST": "sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59"
-    ,"R2_BUCKET_NAME": "projectionfinder-conversion-private"
-    ,"PF300_PUBLIC_API_ORIGIN": "https://api.projectionfinder.com"
-    ,"PF301_CANCEL_ENABLED": "1"
-    ,"PF301_RETRY_ENABLED": "1"
+    "INSPECTION_GEOTIFF_ENABLED": "1",
+    "PF204_ASSIGN_CRS_ENABLED": "1",
+    "PF204_REPAIR_ENABLED": "1",
+    "PF204_REPROJECT_ENABLED": "1",
+    "PF204_CONVERT_ENABLED": "1",
+    "PF204_PACKAGE_ENABLED": "1",
+    "PF205_FINALIZATION_ENABLED": "1",
+    "PF205_IMAGE_DIGEST": "sha256:836d1646ff9ab30d7db947c7b9690de55f34c2fd7cc5af6086a0854ccb378f59",
+    "R2_BUCKET_NAME": "projectionfinder-conversion-private",
+    "PF300_PUBLIC_API_ORIGIN": "https://api.projectionfinder.com",
+    "PF301_CANCEL_ENABLED": "1",
+    "PF301_RETRY_ENABLED": "1"
   },
   "d1_databases": [
     {
@@ -58,7 +58,7 @@
     {
       "class_name": "ProjectionFinderConversionContainer",
       "image": "./container/Dockerfile",
-      "instance_type": "lite",
+      "instance_type": "standard",
       "max_instances": 1,
       "rollout_active_grace_period": 0
     }
@@ -74,7 +74,9 @@
   "migrations": [
     {
       "tag": "pf201-v1-conversion-container",
-      "new_sqlite_classes": ["ProjectionFinderConversionContainer"]
+      "new_sqlite_classes": [
+        "ProjectionFinderConversionContainer"
+      ]
     }
   ]
 }
