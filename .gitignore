@@ -58,3 +58,5 @@ scripts/crs_definitions.json
 
 # Deploy helper (server-local, contains no secrets but is environment-specific)
 deploy-env.sh
+.playwright-mcp/
+redesign-confirm.png

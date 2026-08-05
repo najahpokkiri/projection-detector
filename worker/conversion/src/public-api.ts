@@ -74,12 +74,12 @@ function progress(job: JobRecord, evidence: FailureEvidence = null) {
   const evidenceStage = evidence?.stage === 'finalize' ? 'finalize' : evidence?.stage === 'validate' ? 'validate' : evidence?.stage === 'execute' ? 'execute' : stage
   return { version: '1.0', revision: job.revision, stage: evidenceStage, percent, messageCode: evidence ? `${evidence.stage}.failed` : `job.${job.state.toLowerCase()}`, occurredAt: job.updated_at, retrying: job.state === 'QUEUED' && job.current_attempt > 1, cancellable: isCancellable(job.state), attempt: job.current_attempt }
 }
-function jobProjection(job: JobRecord, artifactIds: string[] = [], operationSummary: string[] = [], receiptId: string | null = null, evidence: FailureEvidence = null) {
+function jobProjection(job: JobRecord, artifactIds: string[] = [], operationSummary: string[] = [], receiptId: string | null = null, evidence: FailureEvidence = null, outputArtifactId: string | null = null) {
   const error = evidence ? { version: '1.0', code: evidence.code, stage: evidence.stage, retryable: evidence.retryable === 1, userAction: evidence.user_action, correlationId: evidence.correlation_id } : null
-  return { version: '1.0', id: job.id, state: job.state, revision: job.revision, attempt: job.current_attempt, createdAt: job.created_at, updatedAt: job.updated_at, progress: progress(job, evidence), operationSummary, artifacts: artifactIds, cancellable: isCancellable(job.state), retryable: job.state === 'FAILED', expiresAt: job.expires_at, error, receiptId }
+  return { version: '1.0', id: job.id, state: job.state, revision: job.revision, attempt: job.current_attempt, createdAt: job.created_at, updatedAt: job.updated_at, progress: progress(job, evidence), operationSummary, artifacts: artifactIds, cancellable: isCancellable(job.state), retryable: job.state === 'FAILED', expiresAt: job.expires_at, error, receiptId, outputArtifactId }
 }
 function sql(env: PublicApiEnv): Sql { return env.CONVERSION_JOBS as unknown as Sql }
-async function projectionMetadata(env: PublicApiEnv, jobId: string, attemptNo: number): Promise<{ artifactIds: string[]; operationSummary: string[]; receiptId: string | null; evidence: FailureEvidence }> {
+async function projectionMetadata(env: PublicApiEnv, jobId: string, attemptNo: number): Promise<{ artifactIds: string[]; operationSummary: string[]; receiptId: string | null; evidence: FailureEvidence; outputArtifactId: string | null }> {
   const [artifacts, expectation, receipt, evidence] = await Promise.all([
     sql(env).prepare('SELECT group_concat(id) AS ids FROM conversion_artifacts WHERE job_id = ? AND attempt_no = ?').bind(jobId, attemptNo).first<{ ids: string | null }>(),
     sql(env).prepare('SELECT operation_summary_json FROM conversion_upload_expectations WHERE job_id = ?').bind(jobId).first<{ operation_summary_json: string | null }>(),
@@ -88,7 +88,9 @@ async function projectionMetadata(env: PublicApiEnv, jobId: string, attemptNo: n
   ])
   let operationSummary: string[] = []
   try { operationSummary = expectation?.operation_summary_json ? JSON.parse(expectation.operation_summary_json) : [] } catch { operationSummary = [] }
-  return { artifactIds: artifacts?.ids ? artifacts.ids.split(',') : [], operationSummary, receiptId: receipt?.id ?? null, evidence: evidence ?? null }
+  const artifactIds = artifacts?.ids ? artifacts.ids.split(',') : []
+  const outputArtifact = artifactIds.length > 1 ? artifactIds[artifactIds.length - 1] : null
+  return { artifactIds, operationSummary, receiptId: receipt?.id ?? null, evidence: evidence ?? null, outputArtifactId: outputArtifact }
 }
 async function signUpload(env: PublicApiEnv, key: string, expected: { bytes: number; sha256: string; contentType: string }, expiresAt: string): Promise<string> {
   const endpoint = new URL(env.R2_S3_ENDPOINT)
@@ -163,7 +165,7 @@ async function complete(env: PublicApiEnv, jobId: string, ownerHash: string | un
   if (!expectation || expectation.artifact_id !== body.artifactId || expectation.byte_count !== body.bytes || expectation.sha256 !== body.sha256) return failure(409, 'UPLOAD_EXPECTATION_CONFLICT', 'upload', false, 'correct_input')
   if (expectation.completed_at) {
     const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
-    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId))
+    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, null, metadata.outputArtifactId))
   }
   if (expectation.upload_expires_at <= iso()) return failure(404, 'NOT_FOUND', 'upload')
   const object = await env.CONVERSION_PRIVATE.get(`${jobId}/input/upload`); const claimedSha = object?.customMetadata?.sha256
@@ -205,7 +207,7 @@ async function status(env: PublicApiEnv, jobId: string, ownerHash: string | unde
   const access = await owned(env, jobId, ownerHash); if (!access) return failure(404, 'NOT_FOUND', 'create')
   const tag = `"${access.job.revision}"`; if (etag === tag) return new Response(null, { status: 304, headers: { etag: tag, 'cache-control': 'no-store' } })
   const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
-  return safe(200, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence), { etag: tag })
+  return safe(200, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence, metadata.outputArtifactId), { etag: tag })
 }
 async function receipt(env: PublicApiEnv, jobId: string, ownerHash: string | undefined): Promise<Response> {
   const access = await owned(env, jobId, ownerHash); if (!access || access.job.state !== 'SUCCEEDED') return failure(404, 'NOT_FOUND', 'finalize')
@@ -284,7 +286,7 @@ async function cancel(env: PublicApiEnv, jobId: string, ownerHash: string | unde
   const access = await owned(env, jobId, ownerHash); if (!access) return failure(404, 'NOT_FOUND', 'execute')
   if (access.job.state === 'CANCELLED') {
     const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
-    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence, metadata.outputArtifactId))
   }
   if (['SUCCEEDED', 'FAILED', 'EXPIRED'].includes(access.job.state)) return failure(409, 'CANCEL_TOO_LATE', 'execute', false, 'none')
   let cancelling = access.job
@@ -330,7 +332,7 @@ async function retry(env: PublicApiEnv, jobId: string, ownerHash: string | undef
     if (replay.attempt_no < access.job.current_attempt) return failure(409, 'IDEMPOTENCY_SUPERSEDED', 'execute', false, 'none')
     if (replay.attempt_no !== access.job.current_attempt) return failure(409, 'IDEMPOTENCY_CONFLICT', 'execute', false, 'none')
     const metadata = await projectionMetadata(env, jobId, access.job.current_attempt)
-    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence))
+    return safe(202, jobProjection(access.job, metadata.artifactIds, metadata.operationSummary, metadata.receiptId, metadata.evidence, metadata.outputArtifactId))
   }
   if (access.job.state !== 'FAILED') return failure(409, 'RETRY_NOT_ALLOWED', 'execute', false, 'none')
   const persisted = await sql(env).prepare('SELECT canonical_plan_json, plan_hash FROM conversion_execution_plans WHERE job_id = ?').bind(jobId).first<{ canonical_plan_json: string; plan_hash: string }>()

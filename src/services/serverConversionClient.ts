@@ -86,6 +86,7 @@ export type ConversionJob = {
   expiresAt: string
   error: JobError
   receiptId: string | null
+  outputArtifactId: string | null
 }
 
 export type CreateResponse = {
@@ -236,6 +237,8 @@ export async function getReceipt(jobId: string, ownerCapability: string): Promis
 export async function requestDownload(jobId: string, ownerCapability: string, artifactId: string): Promise<{ url: string; expiresAt: string }> {
   const response = await apiFetch(`/v1/conversions/${jobId}/downloads/${artifactId}`, {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
   }, ownerCapability)
   if (!response.ok) throw new Error(`download failed: ${response.status}`)
   return response.json()
