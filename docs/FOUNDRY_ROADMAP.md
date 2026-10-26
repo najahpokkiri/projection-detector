@@ -46,7 +46,7 @@ This document is the durable plan, decision log, and handoff for extending Proje
 1. **Build here, not a separate foundry repo.** The foundry's ProjectionFinder Pro is an extension of this repo. Tests already live here. (Operating contract's "no products before setup DoD" rule is founder-overridden for this slice.)
 2. **Use one public frontend.** Vercel serves `projectionfinder.com`; Cloudflare hosts the backend Worker at `api.projectionfinder.com`. The temporary Cloudflare Pages mirror was retired and deleted on 2026-07-15.
 3. **AI is narration only.** The deterministic candidate generator owns CRS truth. Workers AI explains evidence in plain language; it must never invent/override an EPSG code, candidate, or score.
-4. **Default AI model: `@cf/zai-org/glm-4.7-flash`** (fast, multilingual). Alternatives: `@cf/moonshotai/kimi-k2.6`, `@cf/meta/llama-3.1-8b-instruct`. NOT `glm-5.2` (flagship/agentic — overkill for narration). GLM models are reasoning models: budget `max_tokens >= 400` and discard `reasoning_content`.
+4. **Default AI model: `@cf/zai-org/glm-4.7-flash`** (fast, multilingual). Alternatives: `@cf/moonshotai/kimi-k2.6`, `@cf/meta/llama-3.1-8b-instruct-fast`. NOT `glm-5.2` (flagship/agentic — overkill for narration). GLM models are reasoning models: budget `max_tokens >= 400` and discard `reasoning_content`.
 5. **No raw geometry to the model.** The SPA sends a redacted summary (status, EPSG, candidate scores, evidence strings, coordinate stats) — never coordinates.
 6. **GeoLibre is the exploration surface, not a rebuild.** Generate `.geolibre.json` projects; share via R2; open in `web.geolibre.app/?url=...`. Don't rebuild its GIS workspace.
 
@@ -127,7 +127,7 @@ GET  /health     -> { ok, ts, model }
 
 Guardrails enforced server-side:
 - Origin allowlist (`ALLOWED_ORIGINS`): projectionfinder.com and localhost dev servers.
-- AI allowlist: only `glm-4.7-flash`, `kimi-k2.6`, `llama-3.1-8b-instruct`.
+- AI allowlist: only `glm-4.7-flash`, `kimi-k2.6`, `llama-3.1-8b-instruct-fast` (the non-fast id was retired on 30 May 2026).
 - AI system prompt forbids inventing EPSG/candidates; status GUESSED/UNKNOWN must not be presented as certain.
 - All POSTs rate-limited per IP via KV counters.
 - Feedback stored 90 days; projects 30 days; IP hashed with SHA-1.

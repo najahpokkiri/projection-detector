@@ -202,7 +202,7 @@
           "model": {
             "type": "string",
             "maxLength": 80,
-            "description": "Requested AI model. Allowed: @cf/zai-org/glm-4.7-flash, @cf/moonshotai/kimi-k2.6, @cf/meta/llama-3.1-8b-instruct"
+            "description": "Requested AI model. Allowed: @cf/zai-org/glm-4.7-flash, @cf/moonshotai/kimi-k2.6, @cf/meta/llama-3.1-8b-instruct-fast"
           }
         }
       },
