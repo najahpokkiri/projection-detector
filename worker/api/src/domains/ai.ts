@@ -7,10 +7,13 @@ interface ExplainInput {
   question?: unknown
 }
 
-const ALLOWED_AI_MODELS = new Set([
-  '@cf/zai-org/glm-4.7-flash',
-  '@cf/moonshotai/kimi-k2.6',
-  '@cf/meta/llama-3.1-8b-instruct',
+// Reasoning models can spend the whole token budget thinking and return no content,
+// so thinking is switched off. Each model family names the switch differently.
+const ALLOWED_AI_MODELS = new Map<string, Record<string, unknown>>([
+  ['@cf/zai-org/glm-4.7-flash', { chat_template_kwargs: { enable_thinking: false } }],
+  ['@cf/moonshotai/kimi-k2.6', { chat_template_kwargs: { thinking: false } }],
+  // Replaces @cf/meta/llama-3.1-8b-instruct, retired by Workers AI on 30 May 2026.
+  ['@cf/meta/llama-3.1-8b-instruct-fast', {}],
 ])
 
 export async function handleAiExplain(request: Request, env: Env): Promise<Response> {
@@ -50,10 +53,15 @@ export async function handleAiExplain(request: Request, env: Env): Promise<Respo
       { role: 'user', content: userPrompt },
     ],
     max_tokens: 1024,
+    ...ALLOWED_AI_MODELS.get(model),
   })
 
-  const choices = (aiResult as { choices?: Array<{ message?: { content?: string } }> }).choices
-  const explanation = choices?.[0]?.message?.content ?? ''
+  // Chat-completion models return choices[]; older Workers AI models return { response }.
+  const result = aiResult as {
+    choices?: Array<{ message?: { content?: string | null } }>
+    response?: string
+  }
+  const explanation = result.choices?.[0]?.message?.content || result.response || ''
 
   if (!explanation) {
     return json({ ok: false, error: 'ai_empty' }, 502, env, request)

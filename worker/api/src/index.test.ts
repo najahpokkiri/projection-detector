@@ -425,6 +425,78 @@ describe('PF-200 public API route contracts', () => {
     )
   })
 
+  it.each([
+    [
+      '@cf/zai-org/glm-4.7-flash',
+      { choices: [{ message: { content: 'GLM explanation.', reasoning_content: null } }] },
+      { chat_template_kwargs: { enable_thinking: false } },
+      'GLM explanation.',
+    ],
+    [
+      '@cf/moonshotai/kimi-k2.6',
+      { choices: [{ message: { content: 'Kimi explanation.', reasoning: null } }] },
+      { chat_template_kwargs: { thinking: false } },
+      'Kimi explanation.',
+    ],
+    ['@cf/meta/llama-3.1-8b-instruct-fast', { response: 'Llama explanation.' }, {}, 'Llama explanation.'],
+  ])('reads the %s response shape and switches thinking off', async (model, shape, extra, text) => {
+    const store = createContractStore()
+    store.aiRun.mockResolvedValueOnce(shape as never)
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/ai/explain', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ context: { status: 'GUESSED' }, model }),
+      }),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ ok: true, explanation: text, model })
+    const input = (store.aiRun.mock.calls[0] as unknown[])[1] as Record<string, unknown>
+    expect(store.aiRun.mock.calls[0]?.[0]).toBe(model)
+    expect(input).toMatchObject(extra)
+    if (!Object.keys(extra).length) expect(input).not.toHaveProperty('chat_template_kwargs')
+  })
+
+  it('returns ai_empty when a reasoning model gives no content, and never surfaces reasoning', async () => {
+    const store = createContractStore()
+    store.aiRun.mockResolvedValueOnce({
+      choices: [{ message: { content: null, reasoning_content: 'internal thoughts' } }],
+    } as never)
+
+    const response = await worker.fetch(
+      new Request('https://api.projectionfinder.com/ai/explain', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ context: { status: 'GUESSED' } }),
+      }),
+      store.env,
+      context()
+    )
+
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ ok: false, error: 'ai_empty' })
+  })
+
+  it('falls back to the default model for the retired llama-3.1-8b-instruct id', async () => {
+    const store = createContractStore()
+
+    await worker.fetch(
+      new Request('https://api.projectionfinder.com/ai/explain', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: productionOrigin },
+        body: JSON.stringify({ context: { status: 'GUESSED' }, model: '@cf/meta/llama-3.1-8b-instruct' }),
+      }),
+      store.env,
+      context()
+    )
+
+    expect(store.aiRun.mock.calls[0]?.[0]).toBe('@cf/zai-org/glm-4.7-flash')
+  })
+
   it('keeps the unknown-route response and status contract', async () => {
     const store = createContractStore()
 

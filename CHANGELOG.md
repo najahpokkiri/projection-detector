@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-10-26 — "Explain this result" works on every model (AXI-253)
+
+- GLM-4.7-Flash and Kimi K2.6 now run with thinking switched off, so they no longer spend the whole token budget reasoning and return an empty answer (`ai_empty`)
+- Replaced `@cf/meta/llama-3.1-8b-instruct` (retired by Workers AI on 30 May 2026, which caused `internal_error`) with `@cf/meta/llama-3.1-8b-instruct-fast`; the old ID now falls back to the default model
+- The API reads both response shapes: `choices[0].message.content` and the older `{ response }`
+- Added a test for each allowed model's response shape
+
 ## 2026-08-04 — Production cutover execution (8GB + 32GB servers)
 
 ### Phase 1: Repository unified
