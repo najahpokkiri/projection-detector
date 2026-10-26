@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-26 — Axis Spatial attribution (AXI-249)
+
+- Replaced the retired "One-click GIS migration to cloud" and "agentic layer" taglines with "A free tool by Axis Spatial, applied research and engineering for spatial agent systems" in the app footer, all 13 blog footers, JSON-LD, `llms.txt`, `.well-known/llms.txt`, `index.md` and the markdown API. Attribution links now go to `axisspatial.com/work`.
+- Result-page box now reads "Is this part of a larger spatial workflow? Axis Spatial builds AI systems around your team, data and tools." with a "Tell us about the work" link to `/work`. Dropped the old workflow assessment, the repeat-visitor ROI calculator variant and the "AI agents handle the hardest challenges" copy.
+
 ## 2026-08-04 — Production cutover execution (8GB + 32GB servers)
 
 ### Phase 1: Repository unified

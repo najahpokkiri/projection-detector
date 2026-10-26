@@ -752,14 +752,14 @@ function App() {
             <p className="text-sm text-slate-600">
               A free tool by{' '}
               <a
-                href="https://axisspatial.com?utm_source=projectionfinder&utm_medium=footer&utm_campaign=free_tool_funnel"
+                href="https://www.axisspatial.com/work?utm_source=projectionfinder&utm_medium=footer&utm_campaign=free_tool_funnel"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
               >
                 Axis Spatial
-              </a>{' '}
-              — The agentic layer for geospatial teams
+              </a>
+              , applied research and engineering for spatial agent systems
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
               <a
