@@ -3,7 +3,7 @@
 ## 2026-10-26 — Open source
 
 - Added MIT `LICENSE`, `README.md`, `CONTRIBUTING.md` and `SECURITY.md`
-- Repository made public as `najahpokkiri/projection-finder`
+- Repository made public (`najahpokkiri/projection-detector`)
 
 ## 2026-08-04 — Production cutover execution (8GB + 32GB servers)
 
