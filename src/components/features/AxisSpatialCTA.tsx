@@ -1,57 +1,25 @@
-import { useEffect, useState } from 'react'
-
 /**
  * UTM parameters for tracking conversions from Projection Finder
  */
 const UTM_PARAMS =
   '?utm_source=projectionfinder&utm_medium=result_page&utm_campaign=free_tool_funnel'
 
+// Point at https://www.axisspatial.com/work/projection-finder once that page is live (AXI-249)
+const WORK_URL = `https://www.axisspatial.com/work${UTM_PARAMS}`
+
 /**
- * Axis Spatial CTA component that appears after results
+ * Axis Spatial note that appears after results
  *
- * Strategy:
- * - Primary: Assessment Tool (for first-time/occasional users)
- * - Secondary: Savings Estimator (for repeat visitors, 3+ visits)
- * - Failure state: "Talk to an Expert" link
+ * - Default: points people with a larger spatial workflow to Axis Spatial's work page
+ * - Failure state (UNKNOWN): offers to look at a file the tool could not place
  */
 
 interface AxisSpatialCTAProps {
   status: 'FOUND' | 'GUESSED' | 'UNKNOWN'
 }
 
-const VISIT_COUNT_KEY = 'projectionfinder_visit_count'
-const VISIT_THRESHOLD = 3
-
-function getVisitCount(): number {
-  try {
-    const count = localStorage.getItem(VISIT_COUNT_KEY)
-    return count ? parseInt(count, 10) : 0
-  } catch {
-    return 0
-  }
-}
-
-function incrementVisitCount(): number {
-  try {
-    const newCount = getVisitCount() + 1
-    localStorage.setItem(VISIT_COUNT_KEY, String(newCount))
-    return newCount
-  } catch {
-    return 0
-  }
-}
-
 export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
-  const [visitCount, setVisitCount] = useState(0)
-  const [isRepeatVisitor, setIsRepeatVisitor] = useState(false)
-
-  useEffect(() => {
-    const count = incrementVisitCount()
-    setVisitCount(count)
-    setIsRepeatVisitor(count >= VISIT_THRESHOLD)
-  }, [])
-
-  // For UNKNOWN status - show "Talk to Expert" CTA
+  // For UNKNOWN status - offer to look at the file
   if (status === 'UNKNOWN') {
     return (
       <div className="mt-6 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-5">
@@ -73,20 +41,20 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
           </div>
           <div className="flex-1">
             <h4 className="font-display text-lg font-semibold text-amber-900">
-              Stuck with complex spatial data?
+              Still can&apos;t place this file?
             </h4>
             <p className="mt-1 text-sm text-amber-800">
-              Some files are too complex for automated detection. Axis Spatial&apos;s AI agents
-              handle the hardest geospatial data challenges — from CRS discovery to full pipeline
-              automation.
+              Some files don&apos;t carry enough information to work out their projection
+              automatically. If this file is part of a larger spatial workflow, Axis Spatial can
+              look at it with you.
             </p>
             <a
-              href={`https://axisspatial.com/contact${UTM_PARAMS}&utm_content=unknown_crs`}
+              href={`${WORK_URL}&utm_content=unknown_crs`}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white shadow-md transition-all hover:bg-amber-600 hover:shadow-lg"
             >
-              Talk to an Expert
+              Tell us about the work
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
                   strokeLinecap="round"
@@ -102,58 +70,7 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
     )
   }
 
-  // For repeat visitors (3+ visits) - show Savings Estimator
-  if (isRepeatVisitor) {
-    return (
-      <div className="mt-6 rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-cyan-50 p-5">
-        <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h4 className="font-display text-lg font-semibold text-blue-900">
-              You&apos;re doing this a lot.
-            </h4>
-            <p className="mt-1 text-sm text-blue-800">
-              See how Axis Spatial&apos;s agentic platform can automate your geospatial data
-              workflows end-to-end — from CRS detection to pipeline deployment.
-            </p>
-            <a
-              href={`https://axisspatial.com/resources/savings-estimator${UTM_PARAMS}&utm_content=repeat_visitor`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white shadow-md transition-all hover:bg-blue-600 hover:shadow-lg"
-            >
-              Calculate My ROI
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                />
-              </svg>
-            </a>
-            <p className="mt-2 text-xs text-blue-600">Visit #{visitCount} this week</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Default: Assessment Tool CTA for first-time/occasional visitors
+  // Default: Axis Spatial work page
   return (
     <div className="mt-6 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-slate-100 p-5">
       <div className="flex items-start gap-4">
@@ -174,20 +91,18 @@ export function AxisSpatialCTA({ status }: AxisSpatialCTAProps) {
         </div>
         <div className="flex-1">
           <h4 className="font-display text-lg font-semibold text-slate-800">
-            Tired of fixing broken spatial data manually?
+            Is this part of a larger spatial workflow?
           </h4>
           <p className="mt-1 text-sm text-slate-600">
-            Projection issues are just one symptom of an inefficient GIS workflow. Axis
-            Spatial&apos;s agentic platform handles data preparation, analysis, and deployment — so
-            your team can focus on outcomes, not file formats.
+            Axis Spatial builds AI systems around your team, data and tools.
           </p>
           <a
-            href={`https://axisspatial.com/assessment${UTM_PARAMS}&utm_content=workflow_assessment`}
+            href={`${WORK_URL}&utm_content=larger_workflow`}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white shadow-md transition-all hover:bg-slate-900 hover:shadow-lg"
           >
-            Take the Free Workflow Assessment
+            Tell us about the work
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
                 strokeLinecap="round"

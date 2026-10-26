@@ -39,7 +39,7 @@ https://www.projectionfinder.com
 
 ## Creator
 
-Built by Axis Spatial (https://axisspatial.com) - The agentic layer for geospatial teams.
+Built by Axis Spatial (https://www.axisspatial.com/work), applied research and engineering for spatial agent systems.
 
 ## Agent Discovery
 

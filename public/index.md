@@ -74,4 +74,4 @@ Detection outcomes:
 
 ## Creator
 
-Built by [Axis Spatial](https://axisspatial.com) — the agentic layer for geospatial teams.
+Built by [Axis Spatial](https://www.axisspatial.com/work), applied research and engineering for spatial agent systems.
